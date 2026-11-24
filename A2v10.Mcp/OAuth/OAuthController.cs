@@ -161,8 +161,9 @@ public class OAuthController(McpAddress address, OAuthProtector protector, AppUs
 		return await Issue(grant);
 	}
 
-	/* The user is read again on every issue, so a deletion, a lockout (a block is reported as one) or
-	 * changed roles take effect at the next refresh. A deleted user comes back empty, not null. The
+	/* The user is read again on every issue, so a deletion, a lockout (a block is reported as one), a
+	 * password to set (SetPassword: the browser's login, never Claude's) or changed roles take effect
+	 * at the next refresh. A deleted user comes back empty, not null. The
 	 * principal comes from the same factory as the login cookie's; the ticket is sealed with the MCP
 	 * scheme's own protector, so no other scheme of the host can read it.
 	 */
@@ -171,6 +172,8 @@ public class OAuthController(McpAddress address, OAuthProtector protector, AppUs
 		var user = await userManager.FindByIdAsync(grant.UserId.ToString());
 		if (user == null || user.IsEmpty || await userManager.IsLockedOutAsync(user))
 			return Error("invalid_grant", "the user is not available");
+		if (user.SetPassword)
+			return Error("invalid_grant", "the user has to set a password: sign in to the application in a browser first");
 		var principal = await signInManager.CreateUserPrincipalAsync(user);
 		var now = DateTimeOffset.UtcNow;
 		var ticket = new AuthenticationTicket(principal,

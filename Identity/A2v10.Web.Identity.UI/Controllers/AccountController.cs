@@ -207,16 +207,22 @@ public class AccountController(
 			if (!user.EmailConfirmed)
 				return new JsonResult(JsonResponse.Error("EmailNotConfirmed"));
 
+			/* The first password is set before the user is in: PasswordSignInAsync issues the cookie,
+			 * and with it the change page was a suggestion - '/' opened on the old password.
+			 */
+			if (user.SetPassword)
+			{
+				var check = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
+				if (!check.Succeeded)
+					return new JsonResult(JsonResponse.Error(check.ToString()));
+				var changePasswordToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+				var token = GetInitPasswordToken(user, changePasswordToken, model.ReturnUrl);
+				return new JsonResult(JsonResponse.Redirect($"/account/initpassword?token={token}"));
+			}
+
 			var result = await _signInManager.PasswordSignInAsync(model.Login, model.Password, model.IsPersistent, lockoutOnFailure: true);
 			if (result.Succeeded)
 			{
-				if (user.SetPassword)
-				{
-					var changePasswordToken = await _userManager.GeneratePasswordResetTokenAsync(user);
-					var token = GetInitPasswordToken(user, changePasswordToken);
-					return new JsonResult(JsonResponse.Redirect($"/account/initpassword?token={token}"));
-				}
-
 				var llprms = new ExpandoObject()
 				{
 					{ "Id", user.Id },
@@ -790,12 +796,13 @@ public class AccountController(
 		return Redirect("/");
 	}
 
-    private String GetInitPasswordToken(AppUser<Int64> user, String token)
+    private String GetInitPasswordToken(AppUser<Int64> user, String token, String? returnUrl)
     {
 		var tokenData = new InitPasswordModel(
 			UserId: user.Id,
 			Token: token,
-			Time: DateTime.UtcNow);
+			Time: DateTime.UtcNow,
+			ReturnUrl: returnUrl);
         var dataBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(tokenData));
         var protectedData = _protector.Protect(dataBytes);
 		return WebEncoders.Base64UrlEncode(protectedData);
@@ -879,7 +886,9 @@ public class AccountController(
 				};
 				await _dbContext.ExecuteExpandoAsync(CatalogDataSource, $"[{SecuritySchema}].[User.SetSetPassword]", llprms);
 				RemoveAntiforgeryCookie();
-				return new JsonResult(JsonResponse.Redirect("/"));
+				// not signed in yet (Login): in with the new password, back where the login was going - an OAuth authorize too
+				var login = initPwd.ReturnUrl != null ? $"/account/login?returnUrl={_urlEncoder.Encode(initPwd.ReturnUrl)}" : "/account/login";
+				return new JsonResult(JsonResponse.Redirect(login));
 			}
 			else
 				return new JsonResult(JsonResponse.Error(String.Join(", ", identityResult.Errors.Select(e => e.Description))));

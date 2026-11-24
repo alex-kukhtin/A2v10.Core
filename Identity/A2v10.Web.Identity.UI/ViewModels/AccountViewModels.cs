@@ -56,7 +56,7 @@ public record ForgotPasswordChangeViewModel : SimpleIdentityViewModel
     public String Password { get; init; } = String.Empty;
 }
 
-public record InitPasswordModel(Int64 UserId, String Token, DateTime Time);
+public record InitPasswordModel(Int64 UserId, String Token, DateTime Time, String? ReturnUrl);
 
 
 public record InitPasswordViewModel : SimpleIdentityViewModel
