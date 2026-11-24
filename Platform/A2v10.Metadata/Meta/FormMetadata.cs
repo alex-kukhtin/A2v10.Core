@@ -165,9 +165,6 @@ public sealed record FormElement
      * Only the list-valued keys, because only they can be told apart from an absent key. 'axis' and
      * 'labelAt' are enums whose first member is the default, so 'written' and 'not written' are one
      * value - the same reason 'kinds' is examined for emptiness alone (TableMetadata.CheckKinds).
-     *
-     * 'tab' is absent: its content is drawn by the strip as one table of its rows, and what else it
-     * may carry has not been decided. A kind is described here only from the renderer as it stands.
      */
     private static String[]? ContentKeys(FormElementKind kind) => kind switch
     {

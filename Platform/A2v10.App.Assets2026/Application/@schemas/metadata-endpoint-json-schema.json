@@ -52,7 +52,6 @@
 
         "fields": { "$ref": "#/definitions/fields" },
         "details": { "$ref": "#/definitions/details" },
-        "kinds": { "$ref": "#/definitions/kinds" },
         "traits": {
             "type": "array",
             "items": { "$ref": "#/definitions/trait" }
@@ -173,7 +172,6 @@
                 "fields": { "$ref": "#/definitions/fields" },
                 "details": { "$ref": "#/definitions/details" },
                 "kinds": { "$ref": "#/definitions/kinds" },
-                "initialValues": { "$ref": "#/definitions/initialValues" },
                 "rules": { "$ref": "#/definitions/rules" },
                 "properties": { "$ref": "#/definitions/modelProperties" },
                 "array": { "$ref": "#/definitions/array" }
@@ -669,7 +667,7 @@
                 "axis": { "$ref": "#/definitions/flowAxis" },
                 "labelAt": { "$ref": "#/definitions/labelAt" }
             },
-            "$comment": "The branches below are a second reading of FormElement.ContentKeys and CheckElement and of nothing else: what each kind's render reads, and where it may stand. Refused here in the editor, one step before the load refuses the same thing. 'axis'/'labelAt' are refused off a group as well - only CreateGroupPanel reads them, and a schema, unlike the loader, can tell a written enum from an absent one. 'tab' keeps its list keys: the platform has not described what else a tab may carry, and a schema is not the place to decide it - but a tab inside a tab is placement, which is decided (CheckElement: 'a tab is drawn only by its strip'), so a tab's 'elements' take the same node as a body's. An empty strip is refused for the same reason the load refuses it (StripState: 'tabs: no tab declared'). 'is' is required and never defaulted: FormElementKind.Group is C#'s zero, so a node that leaves it out becomes a group in silence, and this file is the only place that can tell an absent key from a written one.",
+            "$comment": "The branches below are a second reading of FormElement.ContentKeys and CheckElement and of nothing else: what each kind's render reads, and where it may stand. Refused here in the editor, one step before the load refuses the same thing. 'axis'/'labelAt' are refused off a group as well - only CreateGroupPanel reads them, and a schema, unlike the loader, can tell a written enum from an absent one. An empty strip is refused for the same reason the load refuses it (StripState: 'tabs: no tab declared'). 'is' is required and never defaulted: FormElementKind.Group is C#'s zero, so a node that leaves it out becomes a group in silence, and this file is the only place that can tell an absent key from a written one.",
             "allOf": [
                 {
                     "if": { "properties": { "is": { "const": "group" } }, "required": [ "is" ] },
@@ -695,8 +693,8 @@
                     "then": {
                         "required": [ "scope" ],
                         "properties": {
-                            "axis": false, "labelAt": false,
-                            "elements": { "items": { "$ref": "#/definitions/formNode" } }
+                            "elements": false, "filters": false, "commands": false,
+                            "axis": false, "labelAt": false
                         }
                     }
                 },

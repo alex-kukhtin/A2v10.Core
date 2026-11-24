@@ -155,6 +155,17 @@ public class OwnerTests
         Assert.Contains("[Agent] is 'owner'", ex.Message);
     }
 
+    // with no target the column is skipped by the linking, and the first read of its target fails nameless
+    [Fact]
+    public async Task An_owner_without_a_target_is_refused()
+    {
+        var contract = await LoadNormalAsync("catalog", "contract");
+        var column = new TableColumn("Agent", ColumnType.Owner);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckUntargeted(contract, [column]));
+        Assert.Contains("[Agent] is 'Owner' and declares no 'target'", ex.Message);
+    }
+
     // a record whose owner is empty is everyone's: both roads of the picker offer it
     [Fact]
     public async Task A_record_with_no_owner_is_offered_to_every_owner()

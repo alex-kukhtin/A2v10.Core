@@ -509,6 +509,10 @@ internal static class DeclarationBake
             throw new InvalidOperationException(
                 $"forms: declared on '{table.DetailsKey}', which is a collection. A form belongs to the "
                 + "endpoint that shows it and reaches the rows through 'scope'.");
+        if (declaration.InitialValues.Count > 0)
+            throw new InvalidOperationException(
+                $"initialValues: declared on '{table.DetailsKey}', which is a collection. A new row is made on the client, "
+                + "and the load of a record has no row to carry starting values to.");
         NoLeftovers(table, declaration.Kinds.Keys, table.Kinds.Keys, "kinds");
         return declaration.BakeNode(table, root) with
         {

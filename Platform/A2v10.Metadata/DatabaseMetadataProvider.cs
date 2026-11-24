@@ -1292,14 +1292,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
             if (column.Target == null)
             {
-                // a type that names what it points at has nothing to point at without one
-                if (group.FirstOrDefault(c => TargetOf(c.Type) != null) is { } untargeted)
-                    throw new InvalidOperationException(
-                        $"{endpoint.Path}: [{untargeted.Name}] is '{untargeted.Type}' and declares no 'target' - it has to name {TargetOf(untargeted.Type)!.Value.What}");
-                // any kind, so not in TargetOf - but it points somewhere, and without a target it is skipped here and read as nothing
-                if (group.FirstOrDefault(c => c.Type == ColumnType.Ref) is { } unnamed)
-                    throw new InvalidOperationException(
-                        $"{endpoint.Path}: [{unnamed.Name}] is 'ref' and declares no 'target' - it has to name the endpoint it points at (/catalog/<name>, /document/<name>)");
+                CheckUntargeted(endpoint, group);
                 continue;
             }
 
@@ -1486,6 +1479,19 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                 if (column.Type != domain)
                     throw new InvalidOperationException($"{head}: '{role}' is '{domain}', and [{name}] of {target.Path} is '{column.Type}'");
             }
+    }
+
+    /* A column that points somewhere and names no target is skipped by the linking and read as nothing.
+     * Ref and Owner may point at any kind, so they are not in TargetOf.
+     */
+    internal static void CheckUntargeted(EndpointMetadata endpoint, IEnumerable<TableColumn> group)
+    {
+        if (group.FirstOrDefault(c => TargetOf(c.Type) != null) is { } untargeted)
+            throw new InvalidOperationException(
+                $"{endpoint.Path}: [{untargeted.Name}] is '{untargeted.Type}' and declares no 'target' - it has to name {TargetOf(untargeted.Type)!.Value.What}");
+        if (group.FirstOrDefault(c => c.Type is ColumnType.Ref or ColumnType.Owner) is { } unnamed)
+            throw new InvalidOperationException(
+                $"{endpoint.Path}: [{unnamed.Name}] is '{unnamed.Type}' and declares no 'target' - it has to name the endpoint it points at (/catalog/<name>, /document/<name>)");
     }
 
     internal static void CheckTargetKind(EndpointMetadata endpoint, TableColumn column, TableMetadata target)
