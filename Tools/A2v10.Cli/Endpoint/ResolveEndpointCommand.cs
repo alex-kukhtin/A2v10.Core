@@ -7,6 +7,7 @@ using System.Dynamic;
 using System.CommandLine;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 using A2v10.Infrastructure;
 using A2v10.Data.Core.Extensions;
@@ -16,6 +17,7 @@ namespace A2v10.Cli;
 internal class ResolveEndpointCommand(IServiceProvider services)
 {
     private readonly IDataService _dataService = services.GetRequiredService<IDataService>();
+    private readonly AppOptions _appOptions = services.GetRequiredService<IOptions<AppOptions>>().Value;
 
     private const String NoRecordId = "No record id: the structure of the response is checked, not its data from the database.";
 
@@ -71,6 +73,7 @@ internal class ResolveEndpointCommand(IServiceProvider services)
     {
         // the id is the path's: a route may carry a query (a dialog under 'base' does not open without one)
         var element = route.Split('?')[0];
+        CheckModuleFiles(element);
         var path = $"{prefix}/{element.RemoveHeadSlash()}/0{route[element.Length..]}";
         var dr = await _dataService.LoadAsync(path, p =>
         {
@@ -94,6 +97,21 @@ internal class ResolveEndpointCommand(IServiceProvider services)
             { "sqlProcedures", meta ? MetaSqlProcedures(element) : BuildSqlProcedures(dr.View) },
             { "dataModel", dr.Model.BuildDataModelMeta() }
         };
+    }
+
+    /* The CLI keeps a module built into an assembly without files (Program.cs): the files are
+     * there, inside the assembly, and the load would fall through to the metadata layer and
+     * answer 'neither model.json nor metadata.json' - a lie.
+     */
+    private void CheckModuleFiles(String element)
+    {
+        var path = element.RemoveHeadSlash();
+        if (!path.StartsWith('$'))
+            return;
+        var fx = path.IndexOf('/');
+        var key = fx == -1 ? path[1..] : path[1..fx];
+        if (_appOptions.Modules?.GetValueOrDefault(key)?.Path == ModuleInfo.NoFilesPath)
+            throw new InvalidOperationException($"Module '${key}' is built into an assembly and the CLI does not read it: its addresses can be invoked and linked, its contract is not available here");
     }
 
     /* By the action's name, not by model.json's 'index' flag: on '$meta' nobody writes the flag,

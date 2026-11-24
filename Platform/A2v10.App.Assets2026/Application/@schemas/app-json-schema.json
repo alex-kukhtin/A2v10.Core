@@ -1,7 +1,7 @@
 ﻿{
 	"$schema": "http://json-schema.org/draft-04/schema",
-	"$version": "10.1.8670",
-	"$date": "2026-10-06",
+	"$version": "10.1.8675",
+	"$date": "2026-11-24",
 	"title": "JSON Schema for app.json",
 	"type": "object",
 
@@ -66,27 +66,7 @@
 				},
 				"additionalProperties": false
 			}
-		},
-		"profileMenu": {
-			"type": "array",
-			"items": {
-				"type": "object",
-				"properties": {
-					"title": { "type": "string" },
-					"icon": { "type": "string" },
-					"type": {
-						"type": "string",
-						"enum": [ "dialog", "page", "external", "separator" ]
-					},
-					"url": {
-						"type": "string",
-						"pattern": "^[\/|http|https].+"
-					}
-				},
-				"additionalProperties": false
-			}
 		}
-
 	},
 	"additionalProperties": false,
 	"definitions": {

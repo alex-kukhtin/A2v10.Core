@@ -57,7 +57,7 @@ internal class AppConfigCommand(IServiceProvider services)
             // nullables is significant for LLM
             if (mi.Path is null || !String.IsNullOrEmpty(mi.Assembly))
                 return null;
-            if (mi.Path.Contains("clr-type:") || mi.Path.StartsWith("null:"))
+            if (mi.Path.Contains("clr-type:") || mi.Path.StartsWith(ModuleInfo.NoFilesPath))
                 return null;
             if (mi.Path.Contains("A2v10."))
                 return null;

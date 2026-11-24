@@ -116,13 +116,12 @@ internal sealed partial class Program
         {
             String? getModulePath(ModuleInfo mi)
             {
-                const String NULL_MARKER = "null:";
                 if (mi.Path == null)
-                    return NULL_MARKER;
+                    return ModuleInfo.NoFilesPath;
                 if (!String.IsNullOrEmpty(mi.Assembly))
-                    return NULL_MARKER;
+                    return ModuleInfo.NoFilesPath;
                 if (mi.Path.StartsWith("clr-type:"))
-                    return NULL_MARKER;
+                    return ModuleInfo.NoFilesPath;
                 return webAppFolder != null ? Path.Combine(webAppFolder, mi.Path) : null;
             }
 

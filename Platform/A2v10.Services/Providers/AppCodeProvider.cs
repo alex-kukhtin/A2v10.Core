@@ -37,7 +37,7 @@ public class AppCodeProvider : IAppCodeProvider
 
     IAppCodeProviderImpl CreateProvider(String path)
 	{
-		if (path == "null:")
+		if (path == ModuleInfo.NoFilesPath)
 			return new InternalNullCodeProvider();
 		else if (ClrHelpers.IsClrPath(path))
 			return new InternalAppCodeProviderClr(CreateContainer(path));

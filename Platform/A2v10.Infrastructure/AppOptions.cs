@@ -39,6 +39,8 @@ public static class ClientFrameworkExtensions
 
 public sealed record ModuleInfo
 {
+    // a module whose files this host does not read (the CLI and an assembly): its addresses stay, its files are none
+    public const String NoFilesPath = "null:";
     public String? Path { get; init; }
     public String? Assembly { get; init; }
     public Boolean Default { get; init; }
