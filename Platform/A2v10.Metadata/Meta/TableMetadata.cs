@@ -301,13 +301,14 @@ public record TableColumn
     internal void SetName(String name) => Name = name;
 }
 
+/* No 'debit'/'credit': a journal has no side of an account, and a ledger names its legs 'dt'/'ct'
+ * and refuses 'dir'. As aliases they turned an accounting guess into a silent 'in'.
+ */
 public enum PostDirection
 {
     None,
     In,
-    Out,
-    Debit = In,
-    Credit = Out
+    Out
 }
 
 /* What a posting iterates: ONE details collection, and which of its kinds.

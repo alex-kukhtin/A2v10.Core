@@ -2,7 +2,10 @@
 
 using System.Text.RegularExpressions;
 
+using Newtonsoft.Json;
+
 using A2v10.Metadata;
+using A2v10.Services;
 
 namespace A2v10.Metadata.Tests;
 
@@ -101,4 +104,12 @@ public class PostStatementsTests
     [InlineData(ColumnType.Decimal, false)]
     public void Only_what_adds_up_is_additive(ColumnType type, Boolean additive) =>
         Assert.Equal(additive, new TableColumn("X", type).IsAdditive);
+
+    // a journal has no side of an account; the ledger's 'dt'/'ct' are legs, not a 'dir'
+    [Theory]
+    [InlineData("debit")]
+    [InlineData("credit")]
+    public void An_accounting_side_is_not_a_direction(String dir) =>
+        Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<PostMetadata>(
+            $$"""{ "journal": "/journal/stock", "dir": "{{dir}}" }""", JsonSettings.CamelCaseSerializerSettings));
 }

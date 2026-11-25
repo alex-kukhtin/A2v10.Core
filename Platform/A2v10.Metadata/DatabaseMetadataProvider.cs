@@ -276,14 +276,16 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     /* Columns the platform declares itself and reads by their platform name: a key, the presentation
      * (SqlModelColumnName spells [Name] for a column of that type whatever it is called), a link the
-     * platform emits, a stamp the statements write by name. An author column of such a type is a
-     * second one standing under the first's name - refused rather than spelled wrong.
+     * platform emits, a stamp the statements write by name, a flag they filter or set (Void, IsSystem,
+     * Done), the number of a row. An author column of such a type is a second one standing under the
+     * first's name - refused rather than spelled wrong.
      */
     private static readonly ColumnType[] _platformTypes = [ColumnType.Id, ColumnType.NaturalKey, ColumnType.Name,
         ColumnType.Master, ColumnType.Parent, ColumnType.Folder, ColumnType.RowVersion, ColumnType.PlatformId,
-        ColumnType.StampUser, ColumnType.StampDate, ColumnType.StampUserNull, ColumnType.StampDateNull];
+        ColumnType.StampUser, ColumnType.StampDate, ColumnType.StampUserNull, ColumnType.StampDateNull,
+        ColumnType.Void, ColumnType.IsSystem, ColumnType.Done, ColumnType.RowNumber];
 
-    private static void CheckPlatformColumns(TableMetadata storage, String schema, String table)
+    internal static void CheckPlatformColumns(TableMetadata storage, String schema, String table)
     {
         foreach (var (where, columns) in new[] { ("", storage.Columns) }.Concat(storage.Details.Select(d => ($"details '{d.Key}': ", d.Value.Columns))))
             if (columns.FirstOrDefault(c => _platformTypes.Contains(c.Type)) is { } column)

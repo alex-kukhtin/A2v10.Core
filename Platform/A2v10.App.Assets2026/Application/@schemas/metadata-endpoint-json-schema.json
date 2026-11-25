@@ -806,9 +806,9 @@
         },
 
         "postDirection": {
-            "description": "'debit' and 'credit' are aliases of 'in' and 'out'.",
+            "description": "The side of a journal leg. A ledger has no 'dir': it names its legs 'dt' and 'ct'.",
             "type": "string",
-            "enum": [ "none", "in", "out", "debit", "credit" ]
+            "enum": [ "none", "in", "out" ]
         },
 
         "formKind": {
