@@ -75,6 +75,55 @@ public class RegistryCellsTests
             TableAsync(TableKind.Enum, "enum", "kind", json.Replace("{{value}}", """{ "id": "a", "color": "Green" }""")));
     }
 
+    /* 'origin' is the value's key, as it is a table's and a column's: the name in the system the
+     * value was carried over from, read from the file by the loader that moves the data. It needs no
+     * column and leaves no trace in what is deployed.
+     */
+    [Theory]
+    [InlineData(TableKind.Enum, "enum", "vatrate", """
+        { "table": "VatRates", "model": "VatRate", "values": [{ "id": "VAT20", "origin": "НДС20" }] }
+        """)]
+    [InlineData(TableKind.State, "state", "order", """
+        { "table": "OrderStates", "model": "OrderState", "values": [
+            { "id": "New", "role": "Initial", "origin": "Новый" }, { "id": "Done", "role": "Success", "Origin": "Выполнен" }] }
+        """)]
+    public async Task A_value_carries_its_origin_with_no_column(TableKind kind, String schema, String table, String json)
+    {
+        var set = await TableAsync(kind, schema, table, json);
+
+        Assert.All(set.Values, v => Assert.NotNull(v.Origin));
+        Assert.All(set.Rows, r => Assert.DoesNotContain(r.Values.Keys, k => k.Equals("origin", StringComparison.OrdinalIgnoreCase)));
+
+        var deployed = SqlDbGenerator.CreateRowsScript([set]) + set.Xtra();
+        Assert.DoesNotContain("origin", deployed, StringComparison.OrdinalIgnoreCase);
+        foreach (var v in set.Values)
+            Assert.DoesNotContain(v.Origin!, deployed);
+    }
+
+    // the key is spelled exactly; a misspelling is a cell, and no column has that name
+    [Fact]
+    public async Task A_misspelled_origin_is_refused_as_a_cell()
+    {
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TableAsync(TableKind.Enum, "enum", "vatrate", """
+            { "table": "VatRates", "model": "VatRate", "values": [{ "id": "VAT20", "orign": "НДС20" }] }
+            """));
+        Assert.Contains("value 'VAT20' - 'orign' is not a column of enm.[VatRates]. A column the rows fill is declared in 'fields'", ex.Message);
+    }
+
+    // a column 'origin' is one no value can fill: the key binds to the value, so the field is refused
+    [Theory]
+    [InlineData("origin")]
+    [InlineData("Origin")]
+    public async Task A_set_cannot_declare_origin_as_its_field(String field)
+    {
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TableAsync(TableKind.Enum, "enum", "vatrate", $$"""
+            { "table": "VatRates", "model": "VatRate", "fields": { "{{field}}": { "type": "string", "length": 150 } },
+              "values": [{ "id": "VAT20", "origin": "НДС20" }] }
+            """));
+        Assert.Contains($"'fields' declares '{field}'", ex.Message);
+        Assert.Contains("Delete the field", ex.Message);
+    }
+
     // the same reading for a numbering: a key beside 'pattern' is a column of the author or nothing
     [Fact]
     public async Task A_numbering_fills_the_columns_its_author_declared()

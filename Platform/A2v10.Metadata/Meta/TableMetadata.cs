@@ -1050,12 +1050,18 @@ public record OperationMetadata(String Id, String Document, String Path, Int32 O
  * StateRole; 'color' goes straight into a CSS class, so it is lower case. One is a name of the
  * platform and the other a name of the stylesheet - hence the two registers in one row.
  *
+ * 'origin' is the name of the value in the system it was carried over from ("НДС20"), written by
+ * the model that migrates and read from the file by the loader that moves the data, outside the
+ * platform. It is the same key a table, a column and a collection carry, and nothing here reads it:
+ * it has no column. It is a member only so that the parser does not take it for a cell - which also
+ * makes it the value's key and no author's, so a set's 'fields' cannot declare it (SetRows.Check).
+ *
  * Every other key is a cell of the author's 'fields', spelled as the column ("Rate": 0.2), and goes
  * to the one reading of a cell (RowCells) - a key that is no column fails the load instead of being
  * dropped by the parser.
  */
 public record SetValueMetadata(String Id, String? Name, String? Memo, Boolean Void,
-    String? Color, StateRole? Role)
+    String? Color, StateRole? Role, String? Origin)
 {
     [JsonExtensionData]
     public Dictionary<String, JToken> Cells { get; init; } = [];

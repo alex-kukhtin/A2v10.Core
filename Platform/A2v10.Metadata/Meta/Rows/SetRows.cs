@@ -41,6 +41,16 @@ internal static class SetRows
             return;
         }
 
+        /* 'origin' is a key of the value (SetValueMetadata), so a column of that name is one no
+         * value can fill: the key binds to the member, case-insensitively as every member does, and
+         * the column stays empty without a word. It was the way around a load that refused the key.
+         */
+        if (storage.Columns.FirstOrDefault(c => c.Name.Equals(nameof(SetValueMetadata.Origin), StringComparison.OrdinalIgnoreCase)) is { } origin)
+            throw new InvalidOperationException($"""
+                {file}: 'fields' declares '{origin.Name}', and 'origin' is a key of the value itself - the name it had in the system it was carried over from, which the platform does not store.
+                  Delete the field; the values keep writing 'origin' as they do. A column already deployed stays in the table: the deploy drops no column.
+                """);
+
         foreach (var value in storage.Values)
             if (String.IsNullOrEmpty(value.Id))
                 throw new InvalidOperationException($"{file}: a value with no 'id'. The id is the code the referencing column stores");
