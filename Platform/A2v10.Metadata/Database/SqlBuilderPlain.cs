@@ -579,7 +579,7 @@ internal partial class SqlBuilder
         var autonumDate = autonumColumn == null
             ? null
             : Table.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Date);
-        // the company splits the counter; at most one, checked at load (CheckCompanyColumn)
+        // the company splits the counter; at most one, checked at load (CheckOnePerTable)
         var autonumCompany = autonumColumn == null
             ? null
             : Table.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Company);

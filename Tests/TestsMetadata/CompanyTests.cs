@@ -57,7 +57,7 @@ public class CompanyTests
     [Fact]
     public void Two_companies_in_one_record_are_refused()
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckCompanyColumn(Table("/document/x", """
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckOnePerTable(Table("/document/x", """
             { "table": "T", "fields": { "Number": { "type": "autonum" },
                 "Company": { "type": "company", "target": "/catalog/company" },
                 "CompanyTo": { "type": "company", "target": "/catalog/company" } } }

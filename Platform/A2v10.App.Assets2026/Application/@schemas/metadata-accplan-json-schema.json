@@ -28,6 +28,7 @@
             "description": "The author's own attributes of an account, next to the baseline."
         },
         "forms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/formSet" },
-        "grants": { "$ref": "metadata-endpoint-json-schema.json#/definitions/grants" }
+        "grants": { "$ref": "metadata-endpoint-json-schema.json#/definitions/grants" },
+        "mcp": { "$ref": "metadata-endpoint-json-schema.json#/definitions/mcp" }
     }
 }

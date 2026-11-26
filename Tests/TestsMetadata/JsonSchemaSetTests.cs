@@ -58,6 +58,18 @@ public class JsonSchemaSetTests
         Assert.NotNull(Rates("""{ "id": "20", "Rate": { "value": 20 } }"""));
     }
 
+    // mcp.json lists a chart of accounts, and the index reads its 'mcp' as it reads a catalog's (McpIndex)
+    [Fact]
+    public void A_chart_of_accounts_takes_the_mcp_key()
+    {
+        const String AccPlan = "metadata-accplan-json-schema.json";
+        var finding = JsonSchemaSet.Load(ReadOriginal, AccPlan).Validate(AccPlan, JsonSchemaSet.Parse("""
+            { "table": "Accounts", "seed": "seed.json", "mcp": { "description": "The national chart of accounts" } }
+            """));
+
+        Assert.Null(finding);
+    }
+
     // the collection's own scope; 'total' it replaced is no key at all, and nothing special says so
     [Fact]
     public void A_collection_declares_its_array_and_no_total()

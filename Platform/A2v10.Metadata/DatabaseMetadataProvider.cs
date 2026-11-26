@@ -265,10 +265,11 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         storage.SetDefaults(kind, folderKind, schema, table);
         CheckNames(storage, schema, table);
         CheckPlatformColumns(storage, schema, table);
+        CheckOnePerTable(storage, schema, table);
         CheckCompanyColumn(storage, schema, table);
         CheckOwnerColumn(storage, schema, table);
         CheckImageColumns(storage, schema, table);
-        CheckAttachments(storage, schema, table);
+        CheckTraits(storage, schema, table);
         CheckAccPlan(storage, schema, table);
         await RegistryRows.LoadAsync(storage, schema, table, _codeProvider);
         return storage;
@@ -293,17 +294,30 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                     $"{MetadataFileName(schema, table)}: {where}[{column.Name}] is '{column.Type}', a column the platform declares itself - it is in the record already, under its own name");
     }
 
-    /* The company is found by type - the counter is split by it and '{p}' is read through it - so
-     * two of them make which one a guess. A collection carries none: a row belongs to its record,
-     * and the record to one company.
+    /* Columns the platform finds by their type, so a table holds one: with two, the first in 'fields'
+     * silently wins. The company splits the counter and gives '{p}', the autonum takes the issued
+     * number, the row kind says which collection a row lands in. The text says what the other one is.
      */
+    private static readonly Dictionary<ColumnType, String> _onePerTable = new()
+    {
+        [ColumnType.Company] = "A record belongs to one company; another reference to the same catalog is a 'ref'",
+        [ColumnType.Autonum] = "The platform issues one number per table; a number typed by hand is a 'string'",
+        [ColumnType.RowKind] = "A row is of one kind",
+    };
+
+    internal static void CheckOnePerTable(TableMetadata storage, String schema, String table)
+    {
+        foreach (var (where, t) in new[] { ("", storage) }.Concat(storage.Details.Select(d => ($"details '{d.Key}': ", d.Value))))
+            foreach (var (type, why) in _onePerTable)
+                if (t.AllColumns(c => c.Type == type).ToList() is { Count: > 1 } found)
+                    throw new InvalidOperationException(
+                        $"{MetadataFileName(schema, table)}: {where}{String.Join(", ", found.Select(c => $"[{c.Name}]"))} are all '{type}'. {why}");
+    }
+
+    // a row belongs to its record, and the record to one company
     internal static void CheckCompanyColumn(TableMetadata storage, String schema, String table)
     {
         var file = MetadataFileName(schema, table);
-        var companies = storage.AllColumns(c => c.Type == ColumnType.Company).ToList();
-        if (companies.Count > 1)
-            throw new InvalidOperationException(
-                $"{file}: {String.Join(", ", companies.Select(c => $"[{c.Name}]"))} are all 'company'. A record belongs to one company; another reference to the same catalog is a 'ref'");
         foreach (var (key, details) in storage.Details)
             if (details.Columns.FirstOrDefault(c => c.Type == ColumnType.Company) is { } column)
                 throw new InvalidOperationException(
@@ -339,12 +353,25 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                 $"{file}: [{sized.Name}] has 'maxSize', which is the upload limit of an 'image' alone");
     }
 
-    // attachments hang on a record the user keeps, and the button is on its card - which only these have
-    internal static void CheckAttachments(TableMetadata storage, String schema, String table)
+    /* The kinds a trait works on. Elsewhere it is silent (hierarchy: Parent comes with a catalog's
+     * baseline alone) or breaks late (folders: the list filters by the Folder column a catalog alone
+     * has). Tags and attachments hang on a record the user keeps, with its card. Audit is absent: it
+     * does nothing on any kind yet.
+     */
+    private static readonly Dictionary<TableTrait, TableKind[]> _traitKinds = new()
     {
-        if (storage.Traits.Contains(TableTrait.Attachments) && storage.Kind is not (TableKind.Catalog or TableKind.Document))
-            throw new InvalidOperationException(
-                $"{MetadataFileName(schema, table)}: 'attachments' is a trait of a catalog or a document");
+        [TableTrait.Hierarchy] = [TableKind.Catalog],
+        [TableTrait.Folders] = [TableKind.Catalog],
+        [TableTrait.Tags] = [TableKind.Catalog, TableKind.Document],
+        [TableTrait.Attachments] = [TableKind.Catalog, TableKind.Document],
+    };
+
+    internal static void CheckTraits(TableMetadata storage, String schema, String table)
+    {
+        foreach (var trait in storage.Traits)
+            if (_traitKinds.TryGetValue(trait, out var kinds) && !kinds.Contains(storage.Kind))
+                throw new InvalidOperationException(
+                    $"{MetadataFileName(schema, table)}: '{trait.ToString().ToLowerInvariant()}' is a trait of {String.Join(" or ", kinds.Select(k => $"a {k.ToString().ToLowerInvariant()}"))}");
     }
 
     /* A ledger posts against one chart, and nothing names it but this key - no default, and not the
