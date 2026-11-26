@@ -38,7 +38,7 @@ internal class AppConfigCommand(IServiceProvider services)
         var info = new ExpandoObject()
         {
             { "multiTenant", _config.GetValue<Boolean>("Application:MultiTenant") },
-            { "metadataEnabled", MetadataSupport.Create(services).IsEnabled },
+            { "metadataEnabled", HostProject.Create(services).IsMetadataEnabled },
             { "hostRoot", _rootHost.Host },
             { "modules", GetModules() }
         };

@@ -58,7 +58,7 @@ internal sealed class MaterializeCommand(IServiceProvider services)
 
     private async Task<Object> Materialize(String endpoint, String action, String what)
     {
-        MetadataSupport.Create(services).EnsureEnabled();
+        HostProject.Create(services).EnsureForMeta();
 
         if (!Enum.TryParse<MaterializeWhat>(what, ignoreCase: true, out var kind))
             throw new InvalidOperationException($"'{what}': write 'view' or 'template'");

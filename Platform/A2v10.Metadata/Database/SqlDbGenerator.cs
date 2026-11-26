@@ -105,7 +105,7 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
         var dbVersion = (await _dbContext.LoadAsync<DbHash>(dataSource, "a2meta.[GetDbHash]"))?.Version;
         if (dbVersion != PlatformVersion)
             throw new InvalidOperationException(
-                $"The a2meta procedures in the database are {dbVersion ?? "of no version (the script before its stamp)"}, this deploy is {PlatformVersion}. The host's A2v10.Metadata and the a2 CLI must be one version; with them matching, build the host and run 'a2 meta deploy --full', then deploy again.");
+                $"The a2meta procedures in the database are {dbVersion ?? "of no version (the script before its stamp)"}, this deploy is {PlatformVersion}. Build the host and run 'a2 meta deploy --full', then deploy again.");
     }
 
     /* Generate and write deploydatabase.sql, without executing it. On its own - for

@@ -37,7 +37,7 @@ internal sealed class ValidateCommand(IServiceProvider services)
 
     private async Task<Object> Validate(String endpoint)
     {
-        MetadataSupport.Create(services).EnsureEnabled();
+        HostProject.Create(services).EnsureForMeta();
 
         return await _validator.ValidateAsync(endpoint);
     }

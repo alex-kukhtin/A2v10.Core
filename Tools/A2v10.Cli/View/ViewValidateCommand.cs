@@ -48,6 +48,7 @@ internal class ViewValidateCommand(IServiceProvider services)
     {
         try
         {
+            HostProject.Create(services).EnsureForView();
             // a leading slash reads as "from the application root", but resolves as an absolute
             // path - the argument is always relative to the module root, so drop it
             path = path.TrimStart('/', '\\');

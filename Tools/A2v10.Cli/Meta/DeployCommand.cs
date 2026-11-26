@@ -73,7 +73,7 @@ public sealed class DeployCommand(IServiceProvider services)
 
     void EnsureTarget()
     {
-        MetadataSupport.Create(services).EnsureEnabled();
+        HostProject.Create(services).EnsureForMeta();
         // the only command that writes to the database - it must never write to a system one
         DbTarget.Create(services).EnsureNotSystem();
     }
