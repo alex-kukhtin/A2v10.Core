@@ -232,18 +232,39 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
     internal static String MetadataFileName(String schema, String table) =>
         Path.Combine(schema, table, "metadata.json").NormalizeSlash();
 
-    private async Task<(String Text, String? Hash)> ReadMetadataFileAsync(String schema, String table)
+    /* A missing file is an address with nothing behind it, not an empty declaration: read as '{}' it
+     * was refused for a 'table' the author can see in the very file they meant - when the address
+     * itself was wrong (a '\r' from a shell loop). Written out with what cannot be seen.
+     */
+    private async Task<(String Text, String Hash)> ReadMetadataFileAsync(String schema, String table)
     {
         var fileName = MetadataFileName(schema, table);
-        using var stream = _codeProvider.FileStreamRO(fileName);
-        if (stream == null)
-            return ("{}", null); // empty value
+        using var stream = _codeProvider.FileStreamRO(fileName)
+            ?? throw new InvalidOperationException(
+                $"No endpoint at {Literal(Path.Combine(schema, table).NormalizeSlash().TrimEnd('/'))}: {Literal(fileName)} does not exist.");
         using var sr = new StreamReader(stream);
         var text = await sr.ReadToEndAsync();
         // a file of nothing is not '{}': there is nothing to parse, and 'deserialization fails' would send the author to look for a syntax error
         if (String.IsNullOrWhiteSpace(text))
             throw new InvalidOperationException($"{fileName} is empty");
         return (text, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant());
+    }
+
+    // a name as it reached us, quoted, with every character that prints as nothing written out
+    private static String Literal(String text)
+    {
+        var sb = new StringBuilder("\"");
+        foreach (var c in text)
+            sb.Append(c switch
+            {
+                '\r' => "\\r",
+                '\n' => "\\n",
+                '\t' => "\\t",
+                _ when Char.IsControl(c) || Char.GetUnicodeCategory(c) == UnicodeCategory.Format
+                    || (Char.IsWhiteSpace(c) && c != ' ') => $"\\u{(Int32)c:x4}",
+                _ => c.ToString()
+            });
+        return sb.Append('"').ToString();
     }
 
     /* One of our tables, built from the file that declares it and defaulted from its own
@@ -953,9 +974,9 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
      * silent, so the file is asked instead of guessed at. The same reasoning brought the report
      * in here: an unasked report built an empty shape out of its own file and reported nothing.
      *
-     * A missing metadata.json and an empty {} arrive here as the same text and get the same
-     * message on purpose: 'the file is empty' would say less than 'nothing says where the shape
-     * comes from', and the fix is identical.
+     * An empty {} gets the same message as a file with other keys and none of these: 'the file is
+     * empty' would say less than 'nothing says where the shape comes from'. A missing file never
+     * gets here (ReadMetadataFileAsync) - its fix is the address, not a key.
      *
      * The rules are asked by kind and the messages name the folder: under an alias the two differ.
      */
@@ -1400,6 +1421,10 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         if (String.IsNullOrEmpty(autonum))
             return;
 
+        var registryFile = MetadataFileName(Constants.SchemaNames.Autonum, String.Empty);
+        if (!_codeProvider.IsFileExists(registryFile))
+            throw new InvalidOperationException(
+                $"{endpoint.Path}: 'autonum' names '{autonum}', and the application has no {registryFile}");
         var registry = (await GetNormalEndpointAsync(load, dataSource,
             Constants.SchemaNames.Autonum, String.Empty)).Storage;
         if (registry.Autonums.FirstOrDefault(a => a.Id == autonum) is { } numbering)
@@ -1412,7 +1437,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
             ? "it declares none"
             : $"declared: {String.Join(", ", registry.Autonums.Select(a => $"'{a.Id}'"))}";
         throw new InvalidOperationException(
-            $"{endpoint.Path}: 'autonum' names '{autonum}', which {MetadataFileName(Constants.SchemaNames.Autonum, String.Empty)} does not declare - {declared}");
+            $"{endpoint.Path}: 'autonum' names '{autonum}', which {registryFile} does not declare - {declared}");
     }
 
     /* '{p}' is read at the far end of a chain - the company column of this table, the catalog it
