@@ -159,7 +159,7 @@ internal record JsonMenu
     public String Title { get; init; } = default!;
     // the action and the id are the menu's to add: a full address here would get them twice
     public String? Endpoint { get; init; }
-    // the key's former name: a menu.json written before the rename, set-only so that 'endpoint' wins in any order
+    // former name, for old menu.json files; left out of the norm and the schema on purpose
     public String? Url { init => Endpoint ??= value; }
     public String? Category { get; init; }
     public String? Id { get; init; }
