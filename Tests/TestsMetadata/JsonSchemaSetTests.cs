@@ -102,6 +102,23 @@ public class JsonSchemaSetTests
             """)));
     }
 
+    // the shell opens 'http…' in a new tab and navigates to '/…' inside the app (appLink) - nothing else is a link
+    [Theory]
+    [InlineData("/catalog/agent", true)]
+    [InlineData("https://a2v10.com", true)]
+    [InlineData("http://localhost:5000", true)]
+    [InlineData("catalog/agent", false)]
+    [InlineData("site.com", false)]
+    [InlineData("ftp://host", false)]
+    public void An_app_link_is_inside_the_app_or_http(String url, Boolean passes)
+    {
+        const String App = "app-json-schema.json";
+        var finding = JsonSchemaSet.Load(ReadOriginal, App).Validate(App, JsonSchemaSet.Parse($$"""
+            { "links": [ { "title": "Site", "url": "{{url}}" } ] }
+            """));
+        Assert.Equal(passes, finding == null);
+    }
+
     // no 'endpoints' is an empty list to McpIndex, and a misspelt key is still an unknown one
     [Fact]
     public void Mcp_json_without_endpoints_opens_nothing()

@@ -56,6 +56,7 @@
 		"copyright": { "type": "string" },
 		"appLogo": { "type": "string" },
 		"links": {
+			"description": "Footer links of the classic shell (no 'Layout' in appsettings); the tabbed shell does not draw them. A url starting with 'http' opens in a new tab, one starting with '/' navigates inside the application.",
 			"type": "array",
 			"items": {
 				"type": "object",
@@ -63,7 +64,7 @@
 					"title": { "type": "string" },
 					"url": {
 						"type": "string",
-						"pattern": "^[\/|http|https].+"
+						"pattern": "^(/|https?://).+"
 					}
 				},
 				"additionalProperties": false
