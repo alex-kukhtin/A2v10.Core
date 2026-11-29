@@ -290,11 +290,15 @@ public sealed class EndpointValidator(DatabaseMetadataProvider _metadataProvider
      * Only the name spelled one way nowhere and another way somewhere is refused. An untranslated
      * endpoint has no such name and is not a finding; a name present in both spellings is read
      * correctly, whatever the second one is for.
+     *
+     * The model stands first in a key - whole ('@[Order]') or before a dot ('@[VatRate.All]') - so
+     * only first segments are read. A later one is another name, lower case by rule: a folder
+     * ('@Documents.order', '@Reports.stockturnover'), an operation's code.
      */
     private void Localize(TableMetadata table)
     {
         var segments = _localizer.Dictionary.Keys
-            .SelectMany(k => k.TrimStart('@').Split('.'))
+            .Select(k => k.TrimStart('@').Split('.')[0])
             .ToHashSet(StringComparer.Ordinal);
         foreach (var name in new[] { table.Model, table.CollectionName })
         {

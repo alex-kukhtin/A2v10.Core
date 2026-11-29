@@ -112,6 +112,16 @@ public class EndpointValidateTests
         Assert.Contains("'LinkOwner'", result.Error);
     }
 
+    // the model before a dot - a set's 'All', a value's key - is read as the whole key is
+    [Fact]
+    public async Task A_model_spelled_otherwise_before_a_dot_is_a_finding()
+    {
+        var result = await ValidateAsync("/catalog/linkowner", new DictionaryLocalizer("@LinkOwner.All"));
+
+        Assert.Equal("failed", result.Checks["localization"]);
+        Assert.Contains("the dictionary has 'LinkOwner'", result.Error);
+    }
+
     /* Refused is only the name spelled one way nowhere and another way somewhere. Untranslated is
      * not a finding - the dictionary simply lacks the endpoint - and a second spelling beside the
      * one the keys read takes nothing away from the screen.
@@ -120,6 +130,8 @@ public class EndpointValidateTests
     [InlineData]
     [InlineData("@Linkowner", "@Linkowners")]
     [InlineData("@Linkowner", "@Linkowners", "@LinkOwner")]
+    // a folder after 'Documents.' is lower case by rule and is not the model
+    [InlineData("@Documents.linkowner", "@Reports.linkowner")]
     public async Task Untranslated_or_spelled_as_read_passes(params String[] keys)
     {
         var result = await ValidateAsync("/catalog/linkowner", new DictionaryLocalizer(keys));
