@@ -1,7 +1,7 @@
 ﻿{
 	"$schema": "http://json-schema.org/draft-04/schema",
 	"$version": "10.1.8675",
-	"$date": "2026-11-24",
+	"$date": "2026-11-29",
 	"title": "JSON Schema for app.json",
 	"type": "object",
 
@@ -46,7 +46,9 @@
 				"enum": { "$ref": "#/definitions/aliasFolders" },
 				"state": { "$ref": "#/definitions/aliasFolders" },
 				"accplan": { "$ref": "#/definitions/aliasFolders" },
-				"ledger": { "$ref": "#/definitions/aliasFolders" }
+				"ledger": { "$ref": "#/definitions/aliasFolders" },
+				"autonum": { "$ref": "#/definitions/aliasFolders" },
+				"profile": { "$ref": "#/definitions/aliasFolders" }
 			},
 			"additionalProperties": false
 		},

@@ -4,7 +4,6 @@
     "description": "In the application root: which endpoints are open to the model connected through MCP. Everything else is derived from the endpoints; an 'mcp' key of an endpoint's metadata.json corrects what derives wrong. The instructions are the plain-text file mcp-instructions.txt beside this one.",
     "type": "object",
     "additionalProperties": false,
-    "required": [ "endpoints" ],
     "properties": {
         "$schema": { "type": "string" },
         "endpoints": {

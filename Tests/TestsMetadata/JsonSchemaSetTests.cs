@@ -83,6 +83,34 @@ public class JsonSchemaSetTests
         Assert.NotNull(Validate("""{ "table": "Docs", "details": { "Rows": { "rules": { "total": [ "Sum" ] } } } }"""));
     }
 
+    // the loader takes a letter of any script (DatabaseMetadataProvider.IsIdentifier), so the schema does too
+    [Fact]
+    public void An_operation_is_named_in_any_script()
+    {
+        Assert.Null(Validate("""{ "table": "Docs", "operations": [ "прихід", "receipt_2" ] }"""));
+        Assert.NotNull(Validate("""{ "table": "Docs", "operations": [ "2nd" ] }"""));
+        Assert.NotNull(Validate("""{ "table": "Docs", "operations": [ "receipt.gratis" ] }"""));
+    }
+
+    // every folder kind the platform reads (MetadataExtensions.FolderKinds) takes an alias
+    [Fact]
+    public void An_alias_is_given_to_every_folder_kind()
+    {
+        const String App = "app-json-schema.json";
+        Assert.Null(JsonSchemaSet.Load(ReadOriginal, App).Validate(App, JsonSchemaSet.Parse("""
+            { "aliases": { "autonum": [ "numbering" ], "profile": [ "settings" ] } }
+            """)));
+    }
+
+    // no 'endpoints' is an empty list to McpIndex, and a misspelt key is still an unknown one
+    [Fact]
+    public void Mcp_json_without_endpoints_opens_nothing()
+    {
+        const String Mcp = "mcp-json-schema.json";
+        Assert.Null(JsonSchemaSet.Load(ReadOriginal, Mcp).Validate(Mcp, JsonSchemaSet.Parse("{}")));
+        Assert.NotNull(JsonSchemaSet.Load(ReadOriginal, Mcp).Validate(Mcp, JsonSchemaSet.Parse("""{ "endpoint": [] }""")));
+    }
+
     [Fact]
     public void A_file_that_passes_has_no_finding()
     {

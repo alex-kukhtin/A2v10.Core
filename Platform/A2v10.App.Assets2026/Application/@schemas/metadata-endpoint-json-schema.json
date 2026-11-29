@@ -87,7 +87,7 @@
             "description": "Document only, never on the storage. Operation names in selector order; the first is where a new document starts. Each name is a file '<name>.operation.json' beside this one (metadata-operation-json-schema.json), and every such file is listed here; both checked at load. Requires a field of type 'operation' in the shape; 'post' is then written in the operation files, and 'initialValues' may not name that field.",
             "items": {
                 "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                "pattern": "^[\\p{L}_][\\p{L}\\p{Nd}_]*$"
             },
             "minItems": 1,
             "uniqueItems": true

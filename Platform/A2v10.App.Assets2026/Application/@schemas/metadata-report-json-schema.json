@@ -61,7 +61,7 @@
         },
         "initialValues": {
             "$ref": "metadata-endpoint-json-schema.json#/definitions/initialValues",
-            "description": "What a filter is set to when the page opens; a run takes its url as is, so a filter the user cleared stays cleared and report_query gets none. Keys repeat names from 'filters'. Sources: 'sql', 'literal', 'context' - 'query' is what a filter already is, 'profile' and 'policy' are not served."
+            "description": "What a filter is set to when the page opens; a run takes its url as is, so a filter the user cleared stays cleared and report_query gets none. Keys repeat names from 'filters'. Sources: 'sql', 'literal', 'context', 'profile' (a slot of the user's profile); 'query' is what a filter already is, 'policy' is not served."
         },
         "mcp": { "$ref": "metadata-endpoint-json-schema.json#/definitions/mcp" },
         "grants": {
