@@ -21,4 +21,16 @@ public class CollectionDeclarationTests
         var ex = Assert.Throws<InvalidOperationException>(() => declaration.Bake(storage));
         Assert.StartsWith(message, ex.Message);
     }
+
+    // a second level reaches neither the deploy nor the load, so it is refused rather than lost
+    [Fact]
+    public void A_collection_inside_a_collection_is_refused()
+    {
+        var table = JsonConvert.DeserializeObject<TableMetadata>("""
+            { "fields": { "Number": { "type": "autonum" } }, "details": { "Rows": { "details": { "Lots": {} } } } }
+            """, JsonSettings.CamelCaseSerializerSettings)!;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => table.SetDefaults(TableKind.Document, "document", "waybill"));
+        Assert.Contains("details 'Rows' declares 'details' of its own (Lots)", ex.Message);
+    }
 }

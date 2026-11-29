@@ -38,4 +38,47 @@ public class OnePerTableTests
         var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckOnePerTable(table, "document", "x"));
         Assert.Contains("details 'Rows': [Kind], [Sort] are all 'RowKind'", ex.Message);
     }
+
+    static TableMetadata Journal(String fields)
+    {
+        var table = JsonConvert.DeserializeObject<TableMetadata>($$"""{ "fields": {{{fields}}} }""", JsonSettings.CamelCaseSerializerSettings)!;
+        table.SetDefaults(TableKind.Journal, "journal", "stock");
+        return table;
+    }
+
+    [Fact]
+    public void Two_direction_columns_are_refused()
+    {
+        var table = Journal("""
+            "Document": { "type": "document", "target": "/document" }, "InOut": { "type": "direction" }, "Sign": { "type": "direction" }
+            """);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckOnePerTable(table, "journal", "stock"));
+        Assert.Contains("[InOut], [Sign] are all 'Direction'", ex.Message);
+    }
+
+    // the unpost deletes by it, so a journal says it at its own load, not at the first document posting there
+    [Theory]
+    [InlineData(TableKind.Journal, "journal")]
+    [InlineData(TableKind.Ledger, "ledger")]
+    public void A_journal_without_its_document_is_refused(TableKind kind, String folder)
+    {
+        var table = JsonConvert.DeserializeObject<TableMetadata>("""{ "fields": { "Qty": { "type": "qty" } } }""", JsonSettings.CamelCaseSerializerSettings)!;
+        table.SetDefaults(kind, folder, "stock");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckProvenance(table, folder, "stock"));
+        Assert.Contains("has no field of type 'document'", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(TableKind.Journal, "journal")]
+    [InlineData(TableKind.Catalog, "catalog")]
+    public void Only_a_document_posts(TableKind kind, String folder)
+    {
+        var table = JsonConvert.DeserializeObject<TableMetadata>("""{ "fields": { "Qty": { "type": "qty" } } }""", JsonSettings.CamelCaseSerializerSettings)!;
+        table.SetDefaults(kind, folder, "x");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckPoster(table, $"{folder}/x/metadata.json"));
+        Assert.Contains($"{folder}/x/metadata.json: declares 'post', and a {folder} does not post", ex.Message);
+    }
 }

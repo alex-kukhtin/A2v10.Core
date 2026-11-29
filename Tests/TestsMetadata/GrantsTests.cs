@@ -37,6 +37,15 @@ public class GrantsTests
         Assert.Contains("lower case", ex.Message);
     }
 
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("admin")]
+    public void Admin_is_never_granted(String role)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("catalog/agent/metadata.json", new() { [role] = ["view"] }));
+        Assert.Contains($"catalog/agent/metadata.json: 'grants' names '{role}'", ex.Message);
+    }
+
     [Fact]
     public async Task A_catalog_holds_its_grants()
     {

@@ -114,14 +114,18 @@ internal class ReportGrouping
     internal String FullDataFields()
         => String.Join(", ", Data.Select(c => $"[Start{c.Column}], [In{c.Column}], [Out{c.Column}], End{c.Column} = [Start{c.Column}] + [In{c.Column}] - [Out{c.Column}]"));
 
+    // the sign is the surface's Direction column, found by type: the name is the author's (ReportTypes - a turnover has one)
     internal String InsertIntoDataFields(String alias)
-        => String.Join(", ", Data.Select(c =>
-            $"""                        
-            [Start{c.Column}] = sum(case when {alias}.[Date] < @From then {alias}.[{c.Column}]* j.[InOut] else 0 end),
-            [In{c.Column}] = sum(case when {alias}.Date >= @From and InOut = 1 then {alias}.[{c.Column}] else 0 end),
-            [Out{c.Column}] = sum(case when {alias}.Date >= @From and InOut = -1 then {alias}.[{c.Column}] else 0 end)
+    {
+        var dir = _surface.AllColumns().Single(c => c.Type == ColumnType.Direction).Name;
+        return String.Join(", ", Data.Select(c =>
+            $"""
+            [Start{c.Column}] = sum(case when {alias}.[Date] < @From then {alias}.[{c.Column}] * {alias}.[{dir}] else 0 end),
+            [In{c.Column}] = sum(case when {alias}.[Date] >= @From and {alias}.[{dir}] = 1 then {alias}.[{c.Column}] else 0 end),
+            [Out{c.Column}] = sum(case when {alias}.[Date] >= @From and {alias}.[{dir}] = -1 then {alias}.[{c.Column}] else 0 end)
             """)
         );
+    }
 
     internal String SqlWhereClause(String alias)
     {

@@ -7,7 +7,7 @@ using A2v10.Xaml;
 
 namespace A2v10.Metadata;
 
-internal class TrialBalanceReportPage(ReportMetadata report, String label, ReportGrouping grouping) : LedgerReportPage(report, label, grouping)
+internal class TrialBalanceReportPage(ReportMetadata report, String label, ReportGrouping grouping) : ReportPage(report, label, grouping)
 {
     /* The layout of the hand-written trial balance: code, name over two columns, three debit/credit
      * pairs on gray-banded columns; a flat section, one row per account, the total row above it.

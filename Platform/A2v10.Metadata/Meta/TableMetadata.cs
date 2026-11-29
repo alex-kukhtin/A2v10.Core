@@ -844,6 +844,10 @@ public sealed record TableMetadata
 
     internal void SetDetailDefaults(TableMetadata table, String key)
     {
+        // neither the deploy nor the load walks a second level: unrefused, its rows are lost without a word
+        if (Details.Count > 0)
+            throw new InvalidOperationException(
+                $"{table.Path}: details '{key}' declares 'details' of its own ({String.Join(", ", Details.Keys)}). A collection inside a collection is not built yet");
         Schema = table.Schema;
         Kind = TableKind.Details;
         DetailsKey = key;

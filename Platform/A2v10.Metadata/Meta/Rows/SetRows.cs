@@ -141,8 +141,12 @@ internal static class SetRows
             if (value.Memo != null)
                 values[Constants.FieldNames.Memo] = value.Memo;
             if (value.Color != null)
-                values[Constants.FieldNames.Color] = RowCells.Read(head, set, Constants.FieldNames.Color,
-                    value.Color, [Constants.FieldNames.Color]);
+            {
+                // the column the badge is drawn from, whatever its name - a state's is its baseline's
+                var column = color ?? throw new InvalidOperationException(
+                    $"{head} - 'color' is written, and {set.SqlTableName} has no column of type 'color' to hold it (or two, and which one is a guess)");
+                values[column.Name] = RowCells.Read(head, set, column.Name, value.Color, [column.Name]);
+            }
             if (value.Role != null)
                 values[Constants.FieldNames.Role] = value.Role.ToString();
             foreach (var (name, token) in value.Cells)

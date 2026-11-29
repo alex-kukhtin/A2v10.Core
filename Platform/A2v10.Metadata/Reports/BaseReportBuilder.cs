@@ -93,9 +93,9 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     internal static BaseReportBuilder Create(IServiceProvider serviceProvider,
         ReportEndpointMetadata endpoint, AppPlatformId platformId, Boolean useGrants) => endpoint.Report.Type switch
     {
-        "turnover" => new TurnoverReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
-        "trialBalance" => new TrialBalanceReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
-        "chessboard" => new ChessboardReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.Turnover => new TurnoverReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.TrialBalance => new TrialBalanceReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.Chessboard => new ChessboardReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
     };
 
@@ -108,7 +108,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     public abstract Task<IDataModel> LoadReportModelAsync(String? dataSource, ExpandoObject prms);
 
     // what the user picks besides the period and the filters: groups and data; a fixed report has none
-    protected virtual Boolean HasChoices => true;
+    protected Boolean HasChoices => _report.HasChoices;
 
     /* What a type means to the model, the third half beside the query and the page. Here and not in the tools
      * so that they never ask the type; abstract, so a fourth type does not build without it.

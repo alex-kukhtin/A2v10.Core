@@ -2,7 +2,10 @@
 
 using System.Dynamic;
 
+using Newtonsoft.Json;
+
 using A2v10.Metadata;
+using A2v10.Services;
 
 namespace A2v10.Metadata.Tests;
 
@@ -72,10 +75,66 @@ public class ReportFilterTests
         return Assert.Throws<InvalidOperationException>(() => report.Check("report/x/metadata.json", surface)).Message;
     }
 
+    // what a type reads and whether it offers a choice is one table (ReportMetadata) - asked at load
+    [Fact]
+    public async Task A_turnover_over_a_ledger_is_refused_at_load() =>
+        Assert.Contains("a 'turnover' report reads a journal, and surface /ledger/national is a ledger",
+            await RefusedAsync(new ReportMetadata() { Type = ReportType.Turnover }));
+
+    [Theory]
+    [InlineData("groups")]
+    [InlineData("data")]
+    [InlineData("defaults")]
+    public async Task A_fixed_report_offers_no_choice(String key)
+    {
+        var report = key switch
+        {
+            "groups" => new ReportMetadata() { Type = ReportType.TrialBalance, Groups = ["Agent"] },
+            "data" => new ReportMetadata() { Type = ReportType.TrialBalance, Data = ["Sum"] },
+            _ => new ReportMetadata() { Type = ReportType.TrialBalance, Defaults = new() { Groups = ["Agent"] } }
+        };
+        Assert.Contains($"'{key}' on a 'trialBalance' report", await RefusedAsync(report));
+    }
+
+    [Fact]
+    public async Task A_report_with_no_type_is_refused_at_load() =>
+        Assert.Contains("'type' is not written", await RefusedAsync(JsonConvert.DeserializeObject<ReportMetadata>("{}", JsonSettings.CamelCaseSerializerSettings)!));
+
+    static TableMetadata Journal(String fields)
+    {
+        var table = JsonConvert.DeserializeObject<TableMetadata>($$"""{ "fields": {{{fields}}} }""", JsonSettings.CamelCaseSerializerSettings)!;
+        table.SetDefaults(TableKind.Journal, "journal", "stock");
+        return table;
+    }
+
+    [Fact]
+    public void A_default_not_offered_is_refused_at_load()
+    {
+        var surface = Journal("""
+            "InOut": { "type": "direction" }, "Qty": { "type": "qty" }, "Sum": { "type": "amount" }
+            """);
+        var report = new ReportMetadata() { Type = ReportType.Turnover, Data = ["Qty"], Defaults = new() { Data = ["Sum"] } };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => report.Check("report/x/metadata.json", surface));
+        Assert.Contains("defaults.data: 'Sum' is not in 'data'", ex.Message);
+    }
+
+    // a journal may go without a sign (the measure carries it), and then there is no in and out to report
+    [Fact]
+    public void A_turnover_over_a_journal_without_a_direction_is_refused_at_load()
+    {
+        var report = new ReportMetadata() { Type = ReportType.Turnover, Data = ["Qty"] };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => report.Check("report/x/metadata.json", Journal("""
+            "Qty": { "type": "qty" }
+            """)));
+        Assert.Contains("has no field of type 'direction'", ex.Message);
+    }
+
     [Fact]
     public async Task A_required_name_not_offered_is_refused_at_load()
     {
-        var message = await RefusedAsync(new ReportMetadata() { Type = "trialBalance", Filters = ["Company"], Required = ["Agent"] });
+        var message = await RefusedAsync(new ReportMetadata() { Type = ReportType.TrialBalance, Filters = ["Company"], Required = ["Agent"] });
 
         Assert.Contains("required: 'Agent' is not in 'filters'", message);
     }
@@ -85,7 +144,7 @@ public class ReportFilterTests
     {
         var message = await RefusedAsync(new ReportMetadata()
         {
-            Type = "trialBalance",
+            Type = ReportType.TrialBalance,
             Filters = ["Company"],
             InitialValues = new() { ["Agent"] = new InitialMetadata(InitialSource.Sql, "1") }
         });
@@ -131,7 +190,7 @@ public class ReportFilterTests
     {
         var message = await RefusedAsync(new ReportMetadata()
         {
-            Type = "trialBalance",
+            Type = ReportType.TrialBalance,
             Filters = ["Company"],
             InitialValues = new() { ["Company"] = new InitialMetadata(InitialSource.Context, "currentUser") }
         });

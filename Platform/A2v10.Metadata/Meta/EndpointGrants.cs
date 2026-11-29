@@ -33,7 +33,14 @@ internal static class EndpointGrants
 
     // null - the key is not written, which "grants": {} is not
     internal static IReadOnlyList<EndpointGrant>? From(String fileName, Dictionary<String, String[]>? grants) =>
-        grants?.Select(kv => new EndpointGrant(kv.Key, kv.Value.Aggregate(default(PermissionFlag), (flags, verb) => flags | Verb(fileName, kv.Key, verb)))).ToList();
+        grants?.Select(kv => new EndpointGrant(Role(fileName, kv.Key), kv.Value.Aggregate(default(PermissionFlag), (flags, verb) => flags | Verb(fileName, kv.Key, verb)))).ToList();
+
+    // the gate passes Admin everywhere, so a row for it is a grant that grants nothing and reads as a limit
+    private static String Role(String fileName, String role) =>
+        String.Equals(role, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
+            ? throw new InvalidOperationException(
+                $"{fileName}: 'grants' names '{role}'. Admin passes every endpoint without a grant; remove the line")
+            : role;
 
     private static PermissionFlag Verb(String fileName, String role, String verb) =>
         _verbs.TryGetValue(verb, out var flag)

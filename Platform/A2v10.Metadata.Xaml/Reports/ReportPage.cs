@@ -30,9 +30,9 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
         var label = MetadataExtensions.ReportLabel(endpoint.Name);
         return endpoint.Report.Type switch
         {
-            "turnover" => new TurnoverReportPage(endpoint.Report, label, grouping),
-            "trialBalance" => new TrialBalanceReportPage(endpoint.Report, label, grouping),
-            "chessboard" => new ChessboardReportPage(endpoint.Report, label, grouping),
+            ReportType.Turnover => new TurnoverReportPage(endpoint.Report, label, grouping),
+            ReportType.TrialBalance => new TrialBalanceReportPage(endpoint.Report, label, grouping),
+            ReportType.Chessboard => new ChessboardReportPage(endpoint.Report, label, grouping),
             _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
         };
     }
@@ -40,7 +40,7 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
     public abstract UIElement CreatePage();
 
     // what the user picks besides the period and the filters: groups and data; a fixed report has none
-    protected virtual Boolean HasChoices => true;
+    protected Boolean HasChoices => _report.HasChoices;
 
     protected Toolbar CreateToolbar()
     {

@@ -75,6 +75,26 @@ public class RegistryCellsTests
             TableAsync(TableKind.Enum, "enum", "kind", json.Replace("{{value}}", """{ "id": "a", "color": "Green" }""")));
     }
 
+    // the column is found by its type, as the badge finds it - the name is the author's
+    [Fact]
+    public async Task An_enum_colour_lands_in_the_colour_column_whatever_its_name()
+    {
+        var kinds = await TableAsync(TableKind.Enum, "enum", "kind", """
+            { "table": "Kinds", "model": "Kind", "fields": { "Badge": { "type": "color" } }, "values": [{ "id": "a", "color": "green" }] }
+            """);
+        Assert.Equal("green", kinds.Rows.Single(r => r.Id == "a").Values["Badge"]);
+        Assert.False(kinds.Rows.Single(r => r.Id == "a").Values.ContainsKey("Color"));
+    }
+
+    [Fact]
+    public async Task An_enum_colour_with_no_colour_column_is_refused()
+    {
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TableAsync(TableKind.Enum, "enum", "kind", """
+            { "table": "Kinds", "model": "Kind", "values": [{ "id": "a", "color": "green" }] }
+            """));
+        Assert.Contains("no column of type 'color'", ex.Message);
+    }
+
     /* 'origin' is the value's key, as it is a table's and a column's: the name in the system the
      * value was carried over from, read from the file by the loader that moves the data. It needs no
      * column and leaves no trace in what is deployed.
