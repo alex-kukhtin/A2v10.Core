@@ -1002,12 +1002,17 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
      *
      * The rules are asked by kind and the messages name the folder: under an alias the two differ.
      */
-    private static void CheckShapeSource(String kind, String schema, String table, DeclarationMetadata declaration)
+    internal static void CheckShapeSource(String kind, String schema, String table, DeclarationMetadata declaration)
     {
         var hasTable = !String.IsNullOrEmpty(declaration.Table);
         var hasStorage = !String.IsNullOrEmpty(declaration.Storage);
         var hasSurface = !String.IsNullOrEmpty(declaration.Surface);
         var file = MetadataFileName(schema, table);
+
+        // asked of every kind, before the early returns: on an own table 'fixed' hid rows that no other address shows
+        if (declaration.Fixed.Count > 0 && !hasStorage)
+            throw new InvalidOperationException(
+                $"{file}: declares 'fixed' without 'storage'. 'fixed' limits this endpoint over the table it shares ('storage'); without 'storage' the endpoint is the whole of its table, and there is nothing to limit.");
 
         /* One registry at one address: its names default and a written 'table' wins (SetDefaults).
          * Nothing to point elsewhere with - a second address to it would address nothing, as for a

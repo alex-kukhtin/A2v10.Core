@@ -215,7 +215,8 @@ public sealed record DeclarationMetadata
      * says with this which SUBSET it is a window on; without it, it is the same rows. Per endpoint,
      * never layered from 'storage': which rows an address is about is the address's own act.
      * Values come as JSON writes them (true, 5, "code") and are spelled by the COLUMN - see
-     * DeclarationBake.CheckFixed.
+     * DeclarationBake.BuildInitials. Only beside 'storage' (CheckShapeSource): an own table has no
+     * other endpoint to be a subset against.
      */
     public Dictionary<String, Object> Fixed { get; init; } = [];
 
