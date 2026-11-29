@@ -188,10 +188,7 @@ public record TableColumn
     public IRefTarget RefTableCheck => RefTable ?? throw new InvalidOperationException($"RefTable for '{Name}' is null");
 
     [JsonIgnore]
-    internal Boolean IsRef => IsRefType(Type);
-
-    // of the type alone, because a '$' property has a type and no column (DeclarationBake.CheckProperties)
-    internal static Boolean IsRefType(ColumnType type) => type is ColumnType.Ref or ColumnType.Master
+    internal Boolean IsRef => Type is ColumnType.Ref or ColumnType.Master
         or ColumnType.User or ColumnType.Document
         or ColumnType.Company or ColumnType.Owner or ColumnType.BasedOn or ColumnType.Operation
         or ColumnType.Enum or ColumnType.State or ColumnType.Account

@@ -145,10 +145,21 @@ internal static class DeclarationBake
                     : $"properties: '{operand.Column.Name}' is read by 'vat' as '{role}', and a getter emits no '.change' - the rows would never be recomputed");
     }
 
+    /* What a '$' name may be: a value the form shows, so the type says format and control and nothing
+     * else. Listed, not refused one by one - the norm says it this way, and a type nobody thought of
+     * passes a list of refusals. Out by the same rule: a reference or an image (drawn through its map,
+     * and nothing loads one for a name with no column), a type the platform finds a column by (its
+     * meaning is the column), the raw tier (a SQL spelling chooses storage, and there is none).
+     */
+    private static readonly ColumnType[] _propertyTypes = [ColumnType.String, ColumnType.Memo,
+        ColumnType.Amount, ColumnType.Price, ColumnType.Qty, ColumnType.Percent, ColumnType.Factor, ColumnType.Money,
+        ColumnType.Date, ColumnType.DateTime, ColumnType.Boolean, ColumnType.Integer, ColumnType.Color];
+
+    private static String Camel(ColumnType type) => Char.ToLowerInvariant(type.ToString()[0]) + type.ToString()[1..];
+
     /* A property over a field stands in for its column, so the field must be one, and its type is
      * the one in 'fields'. A '$' name has no column to take a type from, and the form takes format
-     * and control from the type, so it is written here - a value the client holds, never a
-     * reference: a reference is drawn through the map, and a name nothing loads has none.
+     * and control from the type, so it is written here - one of _propertyTypes.
      *
      * 'inherit' on the same field is refused: inherited, the value is the record's snapshot; under a
      * property it is the getter's. One field, one source of value.
@@ -164,9 +175,9 @@ internal static class DeclarationBake
                 if (p.Type is not { } type)
                     throw new InvalidOperationException(
                         $"properties: '{key}' has no column, so 'type' says what it is - the form takes its format and control from it");
-                if (TableColumn.IsRefType(type))
+                if (!_propertyTypes.Contains(type))
                     throw new InvalidOperationException(
-                        $"properties: '{key}' is of type '{type}'. A '$' name is a value the client holds; a reference is drawn through the map, and nothing loads one for it");
+                        $"properties: '{key}' is of type '{Camel(type)}'. A '$' name holds a value the form shows - one of {String.Join(", ", _propertyTypes.Select(t => $"'{Camel(t)}'"))}");
                 continue;
             }
             if (!table.AllColumns().Any(c => c.Name == key))

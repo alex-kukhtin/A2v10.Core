@@ -142,7 +142,11 @@ public class PropertiesTests
 
     [Theory]
     [InlineData("""{ "properties": { "$Due": { "get": "this.Sum" } } }""", "'$Due' has no column, so 'type' says what it is")]
-    [InlineData("""{ "properties": { "$Who": { "type": "Ref", "get": "this.Agent" } } }""", "'$Who' is of type 'Ref'")]
+    [InlineData("""{ "properties": { "$Who": { "type": "Ref", "get": "this.Agent" } } }""", "'$Who' is of type 'ref'. A '$' name holds a value the form shows")]
+    [InlineData("""{ "properties": { "$Who": { "type": "user", "get": "this.UserCreated" } } }""", "'$Who' is of type 'user'")]
+    [InlineData("""{ "properties": { "$Pic": { "type": "image", "get": "this.Agent.Logo" } } }""", "'$Pic' is of type 'image'")]
+    [InlineData("""{ "properties": { "$No": { "type": "autonum", "get": "this.Number" } } }""", "'$No' is of type 'autonum'")]
+    [InlineData("""{ "properties": { "$K": { "type": "decimal", "get": "1" } } }""", "'$K' is of type 'decimal'")]
     [InlineData("""{ "properties": { "Total": { "get": "1" } } }""", "field 'Total' not found")]
     [InlineData("""{ "properties": { "Sum": { "type": "Amount", "get": "1" } } }""", "'Sum' declares 'type'")]
     [InlineData("""{ "properties": { "Sum": { "set": "this.Qty = value" } } }""", "'Sum' declares no 'get'")]
@@ -155,6 +159,21 @@ public class PropertiesTests
 
         var ex = Assert.Throws<InvalidOperationException>(() => declaration.Bake(storage));
         Assert.Contains(message, ex.Message);
+    }
+
+    // a value the form shows: listed, so a colour passes and so does every domain of the list
+    [Theory]
+    [InlineData("color")]
+    [InlineData("dateTime")]
+    [InlineData("memo")]
+    [InlineData("integer")]
+    public async Task A_property_holds_a_value_of_the_list(String type)
+    {
+        var storage = (await LoadNormalAsync("document", String.Empty)).Storage;
+        var declaration = JsonConvert.DeserializeObject<DeclarationMetadata>(
+            $$"""{ "properties": { "$X": { "type": "{{type}}", "get": "null" } } }""", JsonSettings.CamelCaseSerializerSettings)!;
+
+        declaration.Bake(storage);
     }
 
     // one type serves every operation of a document, so a property of one is a test nobody writes yet

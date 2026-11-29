@@ -315,11 +315,9 @@
             "required": [ "type", "get" ],
             "properties": {
                 "type": {
-                    "description": "A value the client holds, never a reference: a reference is drawn through the map, and nothing loads one for a name with no column.",
-                    "allOf": [
-                        { "$ref": "#/definitions/columnType" },
-                        { "not": { "enum": [ "ref", "user", "document", "company", "owner", "basedOn", "operation", "enum", "state", "account", "folder", "image" ] } }
-                    ]
+                    "description": "A value the form shows: the type says format and control, and there is no column to store it. Not a reference or an image (drawn through the map, and nothing loads one for a name with no column), not a type the platform finds a column by, not a SQL spelling.",
+                    "type": "string",
+                    "enum": [ "string", "memo", "amount", "price", "qty", "percent", "factor", "money", "date", "dateTime", "boolean", "integer", "color" ]
                 },
                 "get": { "$ref": "#/definitions/propertyGet" },
                 "set": { "$ref": "#/definitions/propertySet" }

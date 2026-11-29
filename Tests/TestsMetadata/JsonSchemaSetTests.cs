@@ -83,6 +83,16 @@ public class JsonSchemaSetTests
         Assert.NotNull(Validate("""{ "table": "Docs", "details": { "Rows": { "rules": { "total": [ "Sum" ] } } } }"""));
     }
 
+    // the list the loader holds a '$' name to (DeclarationBake._propertyTypes)
+    [Theory]
+    [InlineData("color", true)]
+    [InlineData("dateTime", true)]
+    [InlineData("image", false)]
+    [InlineData("user", false)]
+    [InlineData("decimal", false)]
+    public void A_property_of_its_own_holds_a_value_of_the_list(String type, Boolean passes) =>
+        Assert.Equal(passes, Validate($$"""{ "table": "Docs", "properties": { "$X": { "type": "{{type}}", "get": "null" } } }""") == null);
+
     // the loader takes a letter of any script (DatabaseMetadataProvider.IsIdentifier), so the schema does too
     [Fact]
     public void An_operation_is_named_in_any_script()
