@@ -1,4 +1,4 @@
-(function (platform$3, vue) {
+(function (platform$3, vue, primitives) {
     'use strict';
 
     // What the XAML components take from the platform (a2v10-core.js, loaded before): the vocabulary they register into,
@@ -294,7 +294,7 @@
     // Vue 3: beforeDestroy is beforeUnmount; $children is gone (deferUpdate: forceUpdateChildren). itemToValidate and
     // propToValidate are a derived control's, when it declares them: read from $props, where an undeclared one is
     // undefined as in Vue 2, not through the instance, where Vue 3 warns while it renders.
-    const utils$j = require$1('std:utils');
+    const utils$k = require$1('std:utils');
     const mask$1 = require$1('std:mask');
     const maccel = require$1('std:accel');
     // Vue 2's $children: the component instances of a component's own render, not deeper. Each is updated.
@@ -311,6 +311,15 @@
                     walk(c);
         };
         walk(instance.subTree);
+    }
+    // The level a control's errors show by (control-group's val-warning / val-info, data-sheet's cell mark): every one a
+    // warning, 'warning'; every one info, 'info'; else 'error'.
+    function errorLevel(errs) {
+        if (errs.every(e => e.severity === 'warning'))
+            return 'warning';
+        if (errs.every(e => e.severity === 'info'))
+            return 'info';
+        return 'error';
     }
     const control = vue.defineComponent({
         props: {
@@ -349,7 +358,7 @@
                     return null;
                 const val = self.item[self.prop];
                 if (this.dataType)
-                    return utils$j.format(val, this.dataType, { hideZeros: this.hideZeros, format: this.format });
+                    return utils$k.format(val, this.dataType, { hideZeros: this.hideZeros, format: this.format });
                 else if (this.mask && val)
                     return mask$1.getMasked(this.mask, val);
                 return val;
@@ -361,7 +370,7 @@
                 const val = self.item[self.prop];
                 if (!val)
                     return false;
-                if (utils$j.isObjectExact(val))
+                if (utils$k.isObjectExact(val))
                     return !!val.Id;
                 return true;
             },
@@ -453,8 +462,9 @@
                 if (!err)
                     return false;
                 if (out) {
-                    out.warn = err.every((r) => r.severity === 'warning');
-                    out.info = err.every((r) => r.severity === 'info');
+                    const level = errorLevel(err);
+                    out.warn = level === 'warning';
+                    out.info = level === 'info';
                     out.all = err.length;
                 }
                 return err.length > 0;
@@ -502,7 +512,7 @@
     // Vue 3: an event a component does not declare in emits is also a native listener on its root, and the input's own
     // change bubbles to it: the handler would run twice. change is declared.
     // password-- fake fields are a workaround for chrome autofill getting the wrong fields
-    const utils$i = require$1('std:utils');
+    const utils$j = require$1('std:utils');
     const mask = require$1('std:mask');
     const textBoxTemplate = `<div :class="cssClass()" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
@@ -593,14 +603,14 @@
         },
         methods: {
             doFilter(value) {
-                return utils$i.text.applyFilters(this.filters, value);
+                return utils$j.text.applyFilters(this.filters, value);
             },
             updateValue(value) {
                 const item = this.item;
                 if (this.mask)
                     item[this.prop] = mask.getUnmasked(this.mask, this.doFilter(value));
                 else
-                    item[this.prop] = utils$i.parse(this.doFilter(value), this.dataType);
+                    item[this.prop] = utils$j.parse(this.doFilter(value), this.dataType);
                 const mv = this.modelValue;
                 const input = this.$refs.input;
                 if (input.value !== mv) {
@@ -672,7 +682,7 @@
         methods: {
             updateValue(value) {
                 const item = this.item;
-                value = utils$i.text.applyFilters(this.filters, value);
+                value = utils$j.text.applyFilters(this.filters, value);
                 if (item[this.prop] === value)
                     return;
                 item[this.prop] = value;
@@ -743,14 +753,15 @@
     //   reads ItemsSource, a computed;
     // - Vue 2's $root was the page (base.js): $root.$emit('cwChange') and $root[prop] are the page's controller
     //   (inject $page, page.ts): __cwChange, $data;
-    // - $on('sort') is gone: doSort is called by the data grid (the data-grid step);
+    // - $on('sort') is gone: doSort is called by the data grid (the data-grid step), by data-sheet through provide
+    //   ('collectionView': the nearest one, however deep the sheet sits);
     // - updateFilter watches ItemsSource.$ModelInfo: Vue 2's watcher on ItemsSource also fired on a mutation of the array,
     //   by then a lazy load's $ModelInfo was set; Vue 3's fires on a new array only. Not deep: 1: an empty answer mutates
     //   nothing.
-    const utils$h = require$1('std:utils');
+    const utils$i = require$1('std:utils');
     const period = require$1('std:period');
     const eventBus$b = require$1('std:eventBus');
-    const eqlower$1 = utils$h.text.equalNoCase;
+    const eqlower$1 = utils$i.text.equalNoCase;
     function getModelInfoProp(src, propName) {
         if (!src)
             return undefined;
@@ -776,12 +787,12 @@
                 if (period.isPeriod(iv)) {
                     filter[x] = iv.fromUrl(q[x]);
                 }
-                else if (utils$h.isDate(iv)) {
-                    filter[x] = utils$h.date.tryParse(q[x]);
+                else if (utils$i.isDate(iv)) {
+                    filter[x] = utils$i.date.tryParse(q[x]);
                 }
-                else if (utils$h.isObjectExact(iv))
+                else if (utils$i.isObjectExact(iv))
                     iv.Id = q[x];
-                else if (utils$h.isNumber(iv))
+                else if (utils$i.isNumber(iv))
                     filter[x] = +q[x];
                 else {
                     filter[x] = q[x];
@@ -799,6 +810,9 @@
 `,
         inject: {
             page: { from: '$page', default: null }
+        },
+        provide() {
+            return { collectionView: this };
         },
         props: {
             itemsSource: [Array, Object],
@@ -828,7 +842,7 @@
                 return this.itemsSource;
             },
             jsonFilter() {
-                return utils$h.toJson(this.filter);
+                return utils$i.toJson(this.filter);
             },
             thisPager() {
                 return this;
@@ -906,7 +920,7 @@
                         else {
                             for (const pp of this.persistentFilter) {
                                 const te = topElem[lastProp];
-                                if (!utils$h.isEqual(te.$ModelInfo.Filter[pp], this.filter[pp])) {
+                                if (!utils$i.isEqual(te.$ModelInfo.Filter[pp], this.filter[pp])) {
                                     te.$ModelInfo.Filter[pp] = this.filter[pp];
                                     if ('Offset' in te.$ModelInfo)
                                         te.$ModelInfo.Offset = 0;
@@ -997,11 +1011,11 @@
     // - a ref in v-for is an array in no promised order: the selected row is found by its index;
     // - $parent.$emit('sort') was heard by the collection view's $on('sort', doSort): $parent.doSort;
     // - $scopedSlots is $slots; Vue.set is an assignment; $root ($data, inDialog) is the page's controller (inject).
-    const utils$g = require$1('std:utils');
+    const utils$h = require$1('std:utils');
     const log = require$1('std:log');
     const eventBus$a = require$1('std:eventBus');
     const locale$b = window.$$locale;
-    const eqlower = utils$g.text.equalNoCase;
+    const eqlower = utils$h.text.equalNoCase;
     const dataGridTemplate = `
 <div v-lazy="itemsSource" :class="{'data-grid-container':true, 'fixed-header': fixedHeader, 'bordered': border, 'compact': compact}" :test-id="testId">
 	<div class="data-grid-header-border" v-if="fixedHeader" />
@@ -1206,7 +1220,7 @@
             cellCssClass(row, editable) {
                 let cssClass = this.classAlign;
                 if (this.mark) {
-                    const mark = utils$g.simpleEval(row, this.mark);
+                    const mark = utils$h.simpleEval(row, this.mark);
                     if (mark)
                         cssClass += ' ' + mark;
                 }
@@ -1219,7 +1233,7 @@
                         cssClass += cls;
                     else if (bind.startsWith('{')) {
                         const prop = bind.substring(1, bind.length - 1);
-                        if (utils$g.simpleEval(row, prop))
+                        if (utils$h.simpleEval(row, prop))
                             cssClass += cls;
                     }
                 }
@@ -1255,9 +1269,9 @@
                 const col = this.col;
                 const icoSingle = !col.content ? ' ico-single' : '';
                 if (col.bindIcon)
-                    return 'ico-' + utils$g.eval(this.row, col.bindIcon) + icoSingle;
+                    return 'ico-' + utils$h.eval(this.row, col.bindIcon) + icoSingle;
                 else if (col.done)
-                    return (utils$g.eval(this.row, col.done) ? 'ico-success-outline-green' : 'ico-warning-outline-yellow') + icoSingle;
+                    return (utils$h.eval(this.row, col.done) ? 'ico-success-outline-green' : 'ico-warning-outline-yellow') + icoSingle;
                 else if (col.icon)
                     return 'ico-' + col.icon + icoSingle;
                 return null;
@@ -1267,7 +1281,7 @@
             doCommand() {
                 this.col.command.cmd(...this.args);
             },
-            eval: utils$g.eval,
+            eval: utils$h.eval,
             getHref() {
                 const col = this.col;
                 if (!col.command)
@@ -1278,7 +1292,7 @@
                     return '';
                 const [arg1, arg2] = this.args;
                 let id = arg2;
-                if (utils$g.isObjectExact(arg2))
+                if (utils$h.isObjectExact(arg2))
                     id = arg2.$id;
                 return arg1 + '/' + id;
             }
@@ -1304,7 +1318,7 @@
             return vue.h(tag, cellProps);
         }
         function normalizeArg(arg, doEval) {
-            if (utils$g.isBoolean(arg) || utils$g.isNumber(arg) || utils$g.isObjectExact(arg))
+            if (utils$h.isBoolean(arg) || utils$h.isNumber(arg) || utils$h.isObjectExact(arg))
                 return arg;
             arg = arg || '';
             if (arg === 'this')
@@ -1312,7 +1326,7 @@
             else if (arg.startsWith('{')) {
                 arg = arg.substring(1, arg.length - 1);
                 if (arg.indexOf('.') !== -1)
-                    arg = utils$g.eval(row, arg);
+                    arg = utils$h.eval(row, arg);
                 else {
                     if (!(arg in row))
                         throw new Error(`Property '${arg}' not found in ${row.constructor.name} object`);
@@ -1320,7 +1334,7 @@
                 }
             }
             else if (arg && doEval) {
-                arg = utils$g.eval(row, arg, col.dataType, col.evalOpts);
+                arg = utils$h.eval(row, arg, col.dataType, col.evalOpts);
             }
             return arg;
         }
@@ -1336,17 +1350,17 @@
             return vue.h(tag, cellProps, [ix + 1]);
         function isNegativeRed(col) {
             if (col.dataType === 'Number' || col.dataType === 'Currency') {
-                const val = utils$g.eval(row, col.content, col.dataType, col.evalOpts, true /*skip format*/);
+                const val = utils$h.eval(row, col.content, col.dataType, col.evalOpts, true /*skip format*/);
                 if (val < 0)
                     return true;
             }
             return false;
         }
-        let content = utils$g.eval(row, col.content, col.dataType, col.evalOpts);
+        let content = utils$h.eval(row, col.content, col.dataType, col.evalOpts);
         const spanProps = { class: { 'dg-cell': true, 'negative-red': isNegativeRed(col), 'line-clamp': col.lineClamp > 0 } };
         if (col.maxChars) {
             spanProps.title = content;
-            content = utils$g.text.maxChars(content, col.maxChars);
+            content = utils$h.text.maxChars(content, col.maxChars);
         }
         else if (col.lineClamp > 0) {
             spanProps.title = content;
@@ -1357,9 +1371,9 @@
         if (col.icon)
             chElems.unshift(vue.h('i', { class: 'ico ico-' + col.icon + icoSingle }));
         else if (col.bindIcon)
-            chElems.unshift(vue.h('i', { class: 'ico ico-' + utils$g.eval(row, col.bindIcon) + icoSingle }));
+            chElems.unshift(vue.h('i', { class: 'ico ico-' + utils$h.eval(row, col.bindIcon) + icoSingle }));
         else if (col.done)
-            chElems.unshift(vue.h('i', { class: 'ico ico-' + (utils$g.eval(row, col.done) ? 'success-outline-green' : 'warning-outline-yellow') + icoSingle }));
+            chElems.unshift(vue.h('i', { class: 'ico ico-' + (utils$h.eval(row, col.done) ? 'success-outline-green' : 'warning-outline-yellow') + icoSingle }));
         /*TODO: validate ???? */
         if (col.validate) {
             chElems.push(vue.h(cellValidator, { path: col.validate, item: row }));
@@ -1408,7 +1422,7 @@
                 console.error('implement me');
             },
             markClass() {
-                return this.mark ? utils$g.simpleEval(this.row, this.mark) : '';
+                return this.mark ? utils$h.simpleEval(this.row, this.mark) : '';
             },
             _itemActive() {
                 return this.isItemActive ? this.isItemActive(this.index, this.row) : !!this.row.$selected;
@@ -1431,7 +1445,7 @@
                 if (isActive)
                     cssClass += ' active';
                 if (this.grid.isMarkRow && this.mark) {
-                    cssClass += ' ' + utils$g.simpleEval(row, this.mark);
+                    cssClass += ' ' + utils$h.simpleEval(row, this.mark);
                 }
                 if ((this.index + 1) % 2)
                     cssClass += ' even';
@@ -1481,7 +1495,7 @@
                 return this.grid.isMarkCell;
             },
             markClass() {
-                return this.mark ? utils$g.simpleEval(this.row, this.mark) : '';
+                return this.mark ? utils$h.simpleEval(this.row, this.mark) : '';
             },
             detailsMarker() {
                 return this.grid.isRowDetailsCell;
@@ -1600,9 +1614,9 @@
             },
             $groupCount() {
                 const groupBy = this.groupBy;
-                if (utils$g.isString(groupBy))
+                if (utils$h.isString(groupBy))
                     return groupBy.split('-').length;
-                else if (utils$g.isObjectExact(groupBy))
+                else if (utils$h.isObjectExact(groupBy))
                     return 1;
                 else
                     return groupBy.length;
@@ -1637,23 +1651,23 @@
                 const startTime = performance.now();
                 const grmap = {};
                 let grBy = this.groupBy;
-                if (utils$g.isString(grBy)) {
+                if (utils$h.isString(grBy)) {
                     const rarr = [];
                     for (const vs of grBy.split('-'))
                         rarr.push({ prop: vs.trim(), count: true });
                     grBy = rarr;
                 }
-                else if (utils$g.isObjectExact(grBy))
+                else if (utils$h.isObjectExact(grBy))
                     grBy = [grBy];
                 if (!this.$items)
                     return null;
                 for (const itm of this.$items) {
                     let root = grmap;
                     for (const gr of grBy) {
-                        let key = utils$g.eval(itm, gr.prop);
-                        if (utils$g.isDate(key))
-                            key = utils$g.format(key, 'Date');
-                        if (!utils$g.isDefined(key))
+                        let key = utils$h.eval(itm, gr.prop);
+                        if (utils$h.isDate(key))
+                            key = utils$h.format(key, 'Date');
+                        if (!utils$h.isDefined(key))
                             key = '';
                         if (key === '')
                             key = locale$b.$Unknown || 'Unknown';
@@ -1727,7 +1741,7 @@
             rowDetailsShow(item) {
                 if (!this.rowDetails)
                     return false;
-                if (utils$g.isBoolean(this.rowDetailsVisible))
+                if (utils$h.isBoolean(this.rowDetailsVisible))
                     return this.rowDetailsVisible; // unset
                 const vis = item[this.rowDetailsVisible];
                 return !!vis;
@@ -1736,7 +1750,7 @@
                 let cls = '';
                 if (column.fit || column.controlType === 'validator')
                     cls += 'fit';
-                if (this.sort && column.isSortable && utils$g.isDefined(column.dir))
+                if (this.sort && column.isSortable && utils$h.isDefined(column.dir))
                     cls += ' sorted';
                 if (column.backColor) {
                     cls += ` ${column.backColor}`;
@@ -1745,8 +1759,8 @@
             },
             columnStyle(column) {
                 return {
-                    width: utils$g.isDefined(column.width) ? column.width : undefined,
-                    minWidth: utils$g.isDefined(column.minWidth) ? column.minWidth : undefined
+                    width: utils$h.isDefined(column.width) ? column.width : undefined,
+                    minWidth: utils$h.isDefined(column.minWidth) ? column.minWidth : undefined
                 };
             },
             doSort(order) {
@@ -1800,7 +1814,7 @@
                 g.expanded = !g.expanded;
             },
             isGroupCountVisible(g) {
-                if (g && g.source && utils$g.isDefined(g.source.count))
+                if (g && g.source && utils$h.isDefined(g.source.count))
                     return g.source.count;
                 return true;
             },
@@ -2089,7 +2103,7 @@
     // a2-calendar (Net48 components/calendar.js), unchanged in behaviour: a month of days, or a year of months; the owner
     // (date picker, period picker) moves it and takes the day (setMonth, setDay).
     // Vue 3's compiler refuses children under v-text: the weekday header has none.
-    const utils$f = require$1('std:utils');
+    const utils$g = require$1('std:utils');
     const locale$a = window.$$locale;
     platform$3.vocabulary.component('a2-calendar', vue.defineComponent({
         template: `
@@ -2162,8 +2176,8 @@
                     const ia = [];
                     for (let m = 0; m < 3; m++) {
                         const mno = q * 3 + m;
-                        const dt = utils$f.date.create(this.model.getFullYear(), mno + 1, 1);
-                        const mname = utils$f.text.capitalize(dt.toLocaleDateString(locale$a.$Locale, { month: 'long' }));
+                        const dt = utils$g.date.create(this.model.getFullYear(), mno + 1, 1);
+                        const mname = utils$g.text.capitalize(dt.toLocaleDateString(locale$a.$Locale, { month: 'long' }));
                         ia.push({ date: dt, month: mno + 1, name: mname });
                     }
                     ma.push(ia);
@@ -2178,13 +2192,13 @@
             },
             title() {
                 const mn = this.model.toLocaleString(locale$a.$Locale, { month: 'long', year: 'numeric' });
-                return utils$f.text.capitalize(mn);
+                return utils$g.text.capitalize(mn);
             },
             todayText() {
                 return locale$a.$Today;
             },
             todayDate() {
-                return utils$f.date.today();
+                return utils$g.date.today();
             }
         },
         methods: {
@@ -2192,7 +2206,7 @@
             nextMonth() {
                 let dt = new Date(this.model);
                 if (this.isDayView)
-                    dt = utils$f.date.add(dt, 1, 'month');
+                    dt = utils$g.date.add(dt, 1, 'month');
                 else
                     dt.setFullYear(dt.getFullYear() + 1);
                 this.setMonth(dt, this.pos);
@@ -2200,7 +2214,7 @@
             prevMonth() {
                 let dt = new Date(this.model);
                 if (this.isDayView)
-                    dt = utils$f.date.add(dt, -1, 'month');
+                    dt = utils$g.date.add(dt, -1, 'month');
                 else
                     dt.setFullYear(dt.getFullYear() - 1);
                 this.setMonth(dt, this.pos);
@@ -2223,7 +2237,7 @@
                     cls += this.getDayClass(day);
                     return cls;
                 }
-                const tls = utils$f.date;
+                const tls = utils$g.date;
                 if (tls.equal(day, this.todayDate))
                     cls += ' today';
                 if (tls.equal(day, this.model))
@@ -2252,10 +2266,10 @@
     // <path>.<prop>.change. A popup: a click outside closes it.
     // Vue 3's compiler refuses attributes with no space between them (one calendar's style and :show-today): spaced.
     const popup$7 = require$1('std:popup');
-    const utils$e = require$1('std:utils');
+    const utils$f = require$1('std:utils');
     const eventBus$9 = require$1('std:eventBus');
     const uPeriod = require$1('std:period');
-    const du$1 = utils$e.date;
+    const du$1 = utils$f.date;
     const DEFAULT_DEBOUNCE = 150;
     platform$3.vocabulary.component('a2-period-picker', vue.defineComponent({
         extends: control,
@@ -2498,7 +2512,7 @@
     // list fetched as typed (fetch, fetchCommand through the page's $invoke, or itemsSource); a popup.
     // Vue 3: $root was the page (base.js): here the page's controller (inject $page): fetchData's plain-object $vm.
     const popup$6 = require$1('std:popup');
-    const utils$d = require$1('std:utils');
+    const utils$e = require$1('std:utils');
     const platform$2 = require$1('std:platform');
     const locale$9 = window.$$locale;
     const eventBus$8 = require$1('std:eventBus');
@@ -2592,12 +2606,12 @@
                         return this.textItem[this.textProp];
                 }
                 let el = item[this.prop];
-                if (utils$d.isNumber(el) && this.itemsSource) {
+                if (utils$e.isNumber(el) && this.itemsSource) {
                     el = this.itemsSource.find(x => x.$id === el);
                     if (!el)
                         return '';
                 }
-                return utils$d.simpleEval(el, this.display);
+                return utils$e.simpleEval(el, this.display);
             },
             hasValue() {
                 if (!this.highlight)
@@ -2605,7 +2619,7 @@
                 if (!this.item)
                     return false;
                 const el = this.item[this.prop];
-                if (utils$d.isObjectExact(el) && el.Id && el.Id != -1)
+                if (utils$e.isObjectExact(el) && el.Id && el.Id != -1)
                     return true;
                 return undefined;
             },
@@ -2620,9 +2634,9 @@
                     return false;
                 if (this.useAll && to.Id === -1)
                     return false;
-                if (utils$d.isDefined(to.$isEmpty))
+                if (utils$e.isDefined(to.$isEmpty))
                     return !to.$isEmpty;
-                return !utils$d.isPlainObjectEmpty(to);
+                return !utils$e.isPlainObjectEmpty(to);
             },
             hasText() { return !!this.textProp; },
             newText() {
@@ -2665,7 +2679,7 @@
             },
             debouncedUpdate() {
                 const delay = this.delay || DEFAULT_DELAY$1;
-                return utils$d.debounce(() => {
+                return utils$e.debounce(() => {
                     this.current = -1;
                     this.filter = this.query;
                     this.update();
@@ -2695,7 +2709,7 @@
             colorOf(el) {
                 if (!this.colorProp)
                     return undefined;
-                const clr = utils$d.simpleEval(el, this.colorProp);
+                const clr = utils$e.simpleEval(el, this.colorProp);
                 return clr ? `color color-${clr}` : undefined;
             },
             cssClass2() {
@@ -2721,9 +2735,9 @@
                 return this.items[this.current] === row;
             },
             itemName(itm) {
-                const v = utils$d.simpleEval(itm, this.display);
+                const v = utils$e.simpleEval(itm, this.display);
                 if (this.maxChars)
-                    return utils$d.text.maxChars(v, this.maxChars);
+                    return utils$e.text.maxChars(v, this.maxChars);
                 return v;
             },
             blur() {
@@ -2849,7 +2863,7 @@
                     }
                     if (obj && obj.$merge)
                         obj.$merge(itm, true /*fire*/);
-                    else if (utils$d.isNumber(obj))
+                    else if (utils$e.isNumber(obj))
                         item[this.prop] = itm.$id;
                     else
                         platform$2.set(item, this.prop, itm);
@@ -2869,8 +2883,8 @@
                 }
                 if (obj.$empty)
                     obj.$empty();
-                else if (utils$d.isObjectExact(obj))
-                    utils$d.clearObject(obj);
+                else if (utils$e.isObjectExact(obj))
+                    utils$e.clearObject(obj);
             },
             scrollIntoView() {
                 this.$nextTick(() => {
@@ -2902,7 +2916,7 @@
                         this.items = this.itemsSource;
                     let fi = -1;
                     const el = this.item[this.prop];
-                    if (utils$d.isNumber(el))
+                    if (utils$e.isNumber(el))
                         fi = this.items.findIndex((x) => x.Id === el);
                     else
                         fi = this.items.indexOf(el);
@@ -2928,7 +2942,7 @@
                     });
                 }
                 else {
-                    if (utils$d.isArray(fData)) {
+                    if (utils$e.isArray(fData)) {
                         if (this.items != fData) {
                             if (this.items.length != fData.length)
                                 this.current = -1; // reset current element
@@ -2983,7 +2997,7 @@
     // a2-date-picker (Net48 components/datepicker.js), unchanged in behaviour: over control; a date typed, or picked on a
     // calendar (a month, for view 'month'); the time of the model's date is kept. A popup.
     const popup$5 = require$1('std:popup');
-    const utils$c = require$1('std:utils');
+    const utils$d = require$1('std:utils');
     const eventBus$7 = require$1('std:eventBus');
     const locale$8 = window.$$locale;
     const dateLocale$2 = locale$8.$DateLocale || locale$8.$Locale;
@@ -3036,21 +3050,21 @@
                 if (!this.isOpen) {
                     // close other popups
                     eventBus$7.$emit('closeAllPopups');
-                    if (utils$c.date.isZero(this.modelDate))
-                        this.viewDate = utils$c.date.today();
+                    if (utils$d.date.isZero(this.modelDate))
+                        this.viewDate = utils$d.date.today();
                 }
                 this.isOpen = !this.isOpen;
             },
             clear() {
                 this.isOpen = false;
-                this.updateModel(utils$c.date.zero());
+                this.updateModel(utils$d.date.zero());
             },
             updateModel(date) {
                 this.item[this.prop] = date;
                 this.viewDate = date;
             },
             fitDate(dt) {
-                const du = utils$c.date;
+                const du = utils$d.date;
                 if (du.isZero(dt))
                     return dt;
                 if (dt < du.minDate)
@@ -3083,7 +3097,7 @@
             },
             dayClass(day) {
                 let cls = '';
-                const tls = utils$c.date;
+                const tls = utils$d.date;
                 if (tls.equal(day, tls.today()))
                     cls += ' today';
                 if (tls.equal(day, this.modelDate))
@@ -3113,21 +3127,21 @@
                 return this.disabled || this.view === 'month';
             },
             clearVisible() {
-                return this.hasClear && !utils$c.date.isZero(this.modelDate);
+                return this.hasClear && !utils$d.date.isZero(this.modelDate);
             },
             model: {
                 get() {
-                    if (utils$c.date.isZero(this.modelDate))
+                    if (utils$d.date.isZero(this.modelDate))
                         return ' '; /* avoid baseline problem */
                     if (this.view === 'month')
-                        return utils$c.text.capitalize(this.modelDate.toLocaleString(monthLocale$1, { year: 'numeric', month: 'long' }));
+                        return utils$d.text.capitalize(this.modelDate.toLocaleString(monthLocale$1, { year: 'numeric', month: 'long' }));
                     else
                         return this.modelDate.toLocaleString(dateLocale$2, { year: 'numeric', month: '2-digit', day: '2-digit' });
                 },
                 set(str) {
-                    let md = utils$c.date.parse(str, this.yearCutOff);
+                    let md = utils$d.date.parse(str, this.yearCutOff);
                     md = this.fitDate(md);
-                    if (utils$c.date.isZero(md)) {
+                    if (utils$d.date.isZero(md)) {
                         this.updateModel(md);
                         this.isOpen = false;
                     }
@@ -3151,7 +3165,7 @@
     // options in the slot), grouped by groupby; the value is always the itemsSource's element. The server writes it as
     // <select is="vue:combobox"> (ComboBox.cs). v-if beside v-for tests groupby, a prop: Vue 3's order (v-if first)
     // gives the same.
-    const utils$b = require$1('std:utils');
+    const utils$c = require$1('std:utils');
     const comboBoxTemplate = `<div :class="cssClass()" v-lazy="itemsSource" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
@@ -3218,8 +3232,8 @@
                     return this.itemsSource;
                 const prop = this.groupby;
                 const items = this.itemsSource;
-                const set = new Set(items.map((x) => utils$b.eval(x, prop)));
-                return Array.from(set).map(key => { return { name: key, items: items.filter((val) => key == utils$b.eval(val, prop)) }; });
+                const set = new Set(items.map((x) => utils$c.eval(x, prop)));
+                return Array.from(set).map(key => { return { name: key, items: items.filter((val) => key == utils$c.eval(val, prop)) }; });
             },
             wrapClass() {
                 let cls = '';
@@ -3230,16 +3244,16 @@
         },
         methods: {
             getName(itm) {
-                return this.nameProp ? utils$b.eval(itm, this.nameProp) : itm.$name;
+                return this.nameProp ? utils$c.eval(itm, this.nameProp) : itm.$name;
             },
             getValue(itm) {
-                return this.valueProp ? utils$b.eval(itm, this.valueProp) : itm;
+                return this.valueProp ? utils$c.eval(itm, this.valueProp) : itm;
             },
             getClass(itm) {
                 if (this.boldProp)
-                    return utils$b.eval(itm, this.boldProp) ? 'bold' : undefined;
+                    return utils$c.eval(itm, this.boldProp) ? 'bold' : undefined;
                 if (this.cssClassProp)
-                    return utils$b.eval(itm, this.cssClassProp);
+                    return utils$c.eval(itm, this.cssClassProp);
                 return undefined;
             },
             getWrapText() {
@@ -3247,7 +3261,7 @@
             },
             getComboValue() {
                 const val = this.item ? this.item[this.prop] : null;
-                if (!utils$b.isObjectExact(val))
+                if (!utils$c.isObjectExact(val))
                     return val;
                 const vProp = this.valueProp || '$id';
                 if (!(vProp in val))
@@ -3262,7 +3276,7 @@
                 const cv = this.getComboValue();
                 if (cv === null)
                     return '';
-                if (utils$b.isObjectExact(cv))
+                if (utils$c.isObjectExact(cv))
                     return this.getName(cv);
                 if (this.itemsSource && this.itemsSource.length) {
                     const vProp = this.valueProp || '$id';
@@ -3565,7 +3579,7 @@
     // a2-list (Net48 components/list.js), unchanged in behaviour: the elements of an array by the slot 'items', grouped
     // by a property if asked, selected by mouse and arrows; the first, the last or the model's element selected at start.
     // Vue 3: $root was the page (base.js): its $modelInfo is the page's controller's (inject $page).
-    const utils$a = require$1('std:utils');
+    const utils$b = require$1('std:utils');
     const locale$5 = window.$$locale;
     platform$3.vocabulary.component('a2-list', vue.defineComponent({
         template: `
@@ -3621,10 +3635,10 @@
                     return this.items;
                 const grmap = {};
                 for (const itm of this.items) {
-                    let key = utils$a.eval(itm, this.groupBy);
-                    if (utils$a.isDate(key))
-                        key = utils$a.format(key, 'Date');
-                    if (!utils$a.isDefined(key))
+                    let key = utils$b.eval(itm, this.groupBy);
+                    if (utils$b.isDate(key))
+                        key = utils$b.format(key, 'Date');
+                    if (!utils$b.isDefined(key))
                         key = '';
                     if (key === '')
                         key = locale$5.$Unknown || 'Unknown';
@@ -3655,7 +3669,7 @@
                 const getMark = (el) => {
                     if (!this.mark)
                         return '';
-                    let cls = utils$a.eval(el, this.mark);
+                    let cls = utils$b.eval(el, this.mark);
                     if (this.markStyle === 'row')
                         cls += ' no-marker';
                     else if (this.markStyle === 'marker')
@@ -3700,7 +3714,7 @@
                 }
                 else if (this.autoSelect === 'item-id') {
                     const rootId = this.page.$modelInfo.Id;
-                    if (!utils$a.isDefined(rootId)) {
+                    if (!utils$b.isDefined(rootId)) {
                         console.error('Id not found in Root.modelInfo');
                         return;
                     }
@@ -3746,7 +3760,7 @@
                     case 34: // pgDn
                         break;
                     case 13: // Enter
-                        if (utils$a.isFunction(this.command)) {
+                        if (utils$b.isFunction(this.command)) {
                             this.command();
                         }
                         break;
@@ -3892,7 +3906,7 @@
     const popup$3 = require$1('std:popup');
     const eventBus$5 = require$1('std:eventBus');
     const platform$1 = require$1('std:platform');
-    const utils$9 = require$1('std:utils');
+    const utils$a = require$1('std:utils');
     const colorComboboxTemplate = `<div class="color-picker" :class="cssClass()" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
@@ -3948,13 +3962,13 @@
             cmbValue: {
                 get() {
                     const v = this.item[this.prop];
-                    if (utils$9.isObjectExact(v))
+                    if (utils$a.isObjectExact(v))
                         return v;
                     return this.itemsSource.find((s) => s[this.valueProp] === v);
                 },
                 set(val) {
                     const v = this.item[this.prop];
-                    if (utils$9.isObjectExact(v))
+                    if (utils$a.isObjectExact(v))
                         platform$1.set(this.item, this.prop, val);
                     else
                         this.item[this.prop] = val[this.valueProp];
@@ -4022,7 +4036,7 @@
     // a2-pdfreport-viewer (Net48 components/report.js), unchanged in behaviour: the report as pdf in an <object>, from
     // report/show/<the argument's id>?base=<url>&rep=<report>.
     const url$2 = require$1('std:url');
-    const utils$8 = require$1('std:utils');
+    const utils$9 = require$1('std:utils');
     platform$3.vocabulary.component('a2-pdfreport-viewer', vue.defineComponent({
         template: `
 <div class="a2-pdfreport-viewer">
@@ -4038,7 +4052,7 @@
             source() {
                 const root = window.$$rootUrl;
                 let arg = this.argument || 0;
-                if (utils$8.isObjectExact(this.argument)) {
+                if (utils$9.isObjectExact(this.argument)) {
                     arg = this.argument.$id || 0;
                 }
                 return url$2.combine(root, 'report/show', arg) + url$2.makeQueryString({ base: this.url, rep: this.report });
@@ -4050,9 +4064,9 @@
     // (item) shown while it is $expanded; the rows, header and columns are the page's slots, given the grid as 'that'.
     // Vue 3: <col> is void; $parent.$emit('sort') was heard by a collection view's $on('sort') only, else by none:
     // $parent.doSort, when the parent has one.
-    const utils$7 = require$1('std:utils');
+    const utils$8 = require$1('std:utils');
     const eventBus$4 = require$1('std:eventBus');
-    const debouncedUpdate = utils$7.debounce((pane) => {
+    const debouncedUpdate = utils$8.debounce((pane) => {
         if (!pane)
             return;
         const elem = pane.querySelector('.active');
@@ -4154,7 +4168,7 @@
                     this.doubleclick();
             },
             hasChildren(itm) {
-                const hc = utils$7.isDefined(itm.$hasChildren) && itm.$hasChildren;
+                const hc = utils$8.isDefined(itm.$hasChildren) && itm.$hasChildren;
                 const ch = itm[this.item];
                 return hc || (ch && ch.length > 0);
             },
@@ -4162,17 +4176,17 @@
                 if (this.hasChildren(elm))
                     return true;
                 if (this.isFolder)
-                    return utils$7.simpleEval(elm, this.isFolder);
+                    return utils$8.simpleEval(elm, this.isFolder);
                 return '';
             },
             rowMarkClass(itm) {
                 if (this.isMarkRow && this.mark)
-                    return utils$7.simpleEval(itm.elem, this.mark) + ' ' + this.gridLines;
+                    return utils$8.simpleEval(itm.elem, this.mark) + ' ' + this.gridLines;
                 return this.gridLines;
             },
             rowMarker(itm) {
                 if (this.isMarkRow && this.mark)
-                    return utils$7.simpleEval(itm.elem, this.mark);
+                    return utils$8.simpleEval(itm.elem, this.mark);
                 return '';
             },
             rowClass(itm) {
@@ -4220,7 +4234,7 @@
     // toggles a folder that options.folderSelect does not let select; options name the label, icon, title, css props.
     // Vue 3: tree-item resolves itself by its name; _toggling, a data key Vue 2 did not proxy (so not reactive), is set
     // on the instance in created; $children → ref 'items'.
-    const utils$6 = require$1('std:utils');
+    const utils$7 = require$1('std:utils');
     const eventBus$3 = require$1('std:eventBus');
     const platform = require$1('std:platform');
     //stop for toggle is required!
@@ -4259,7 +4273,7 @@
         methods: {
             isFolderSelect(item) {
                 const fs = this.options.folderSelect;
-                if (utils$6.isFunction(fs))
+                if (utils$7.isFunction(fs))
                     return fs(item);
                 return !!this.options.folderSelect;
             },
@@ -4308,9 +4322,9 @@
         },
         computed: {
             isFolder() {
-                if (utils$6.isDefined(this.item.$hasChildren) && this.item.$hasChildren)
+                if (utils$7.isDefined(this.item.$hasChildren) && this.item.$hasChildren)
                     return true;
-                if (utils$6.isDefined(this.options.isFolder))
+                if (utils$7.isDefined(this.options.isFolder))
                     return this.item[this.options.isFolder];
                 const ch = this.item[this.options.subitems];
                 return ch && ch.length;
@@ -4341,7 +4355,7 @@
             isItemGroup() {
                 const gp = this.options ? this.options.isGroup : undefined;
                 if (gp)
-                    return utils$6.eval(this.item, gp);
+                    return utils$7.eval(this.item, gp);
                 else
                     return this.isGroup && this.isGroup(this.item);
             },
@@ -5475,7 +5489,7 @@
     // open. A popup. beforeDestroy is beforeUnmount. The sheet's headers lose their text under v-text (Години, Хвилини):
     // Vue 2's v-text replaced it, Vue 3's compiler refuses it.
     const popup$1 = require$1('std:popup');
-    const utils$5 = require$1('std:utils');
+    const utils$6 = require$1('std:utils');
     const eventBus = require$1('std:eventBus');
     const locale$4 = window.$$locale;
     const dateLocale$1 = locale$4.$DateLocale || locale$4.$Locale;
@@ -5589,8 +5603,8 @@
                 if (!this.isOpen) {
                     // close other popups
                     eventBus.$emit('closeAllPopups');
-                    if (utils$5.date.isZero(this.modelDate))
-                        this.item[this.prop] = utils$5.date.today();
+                    if (utils$6.date.isZero(this.modelDate))
+                        this.item[this.prop] = utils$6.date.today();
                 }
                 this.isOpen = !this.isOpen;
             },
@@ -5634,16 +5648,16 @@
             model: {
                 get() {
                     const md = this.modelDate;
-                    if (utils$5.date.isZero(md))
+                    if (utils$6.date.isZero(md))
                         return '';
                     return md.toLocaleTimeString(dateLocale$1, { hour: '2-digit', minute: "2-digit" });
                 },
                 set(str) {
                     let md = new Date(this.modelDate);
                     if (str) {
-                        if (utils$5.date.isZero(md))
-                            md = utils$5.date.today();
-                        const time = utils$5.date.parseTime(str);
+                        if (utils$6.date.isZero(md))
+                            md = utils$6.date.today();
+                        const time = utils$6.date.parseTime(str);
                         md.setHours(time.getHours(), time.getMinutes());
                     }
                     else {
@@ -6060,7 +6074,7 @@
     const url$1 = require$1('std:url');
     const http = require$1('std:http');
     const tools = require$1('std:tools');
-    const utils$4 = require$1('std:utils');
+    const utils$5 = require$1('std:utils');
     const locale$3 = window.$$locale;
     platform$3.vocabulary.component('a2-upload', vue.defineComponent({
         template: `
@@ -6122,7 +6136,7 @@
                 const item = this.item;
                 const root = window.$$rootUrl;
                 let id = item[this.prop];
-                if (utils$4.isObjectExact(id))
+                if (utils$5.isObjectExact(id))
                     id = id.$id;
                 const imgUrl = url$1.combine(root, '_image', this.base, this.prop, id);
                 const fd = new FormData();
@@ -6152,7 +6166,7 @@
                         }
                         else {
                             const elem = item[this.prop];
-                            if (utils$4.isObjectExact(elem)) {
+                            if (utils$5.isObjectExact(elem)) {
                                 elem[elem._meta_.$id] = result.elems[0].Id;
                                 elem[elem._meta_.$token] = result.elems[0].Token;
                             }
@@ -6219,15 +6233,18 @@
         }
     }));
 
-    // a2-image, a2-file-preview (Net48 components/image.js), unchanged in behaviour. a2-file-image and a2-static-image of
-    // image.js are not ported yet.
+    // a2-image, a2-static-image, a2-file-image, a2-file-preview (Net48 components/image.js), unchanged in behaviour.
     // - a2-image: item[prop] (a reference with $id and $token, or an id with the token beside it in item) at
     //   /_image/<base>/<prop>/<id>?token=…, removed by ✕ ($empty, or $remove inArray); none: a2-upload (upload.ts).
+    // - a2-static-image: the site's image at /_static_image/<url, dots as dashes>. B40: no url, no src (Net48 threw
+    //   TypeError on render).
+    // - a2-file-image: the file value (an id, or an object with its $id and $token) at /_file/<url>/<id>?token=…,
+    //   width and height as its max size.
     // - a2-file-preview: the file value (an object with Mime) at /_file/<url>/<id>?token=…, an <img> for image/*, an
     //   <object> for a pdf, else "preview is unavailable". Net48's template had a stray quote after v-if="isImage" and
     //   v-else-if="isPdf": Vue 2's parser took it, Vue 3's compiler refuses it; dropped.
     const url = require$1('std:url');
-    const utils$3 = require$1('std:utils');
+    const utils$4 = require$1('std:utils');
     const locale$2 = window.$$locale;
     platform$3.vocabulary.component('a2-image', vue.defineComponent({
         template: `
@@ -6303,7 +6320,7 @@
                 const elem = item[this.prop];
                 if (!elem)
                     return undefined;
-                if (utils$3.isObjectExact(elem))
+                if (utils$4.isObjectExact(elem))
                     return { id: elem.$id, token: elem[elem._meta_.$token] };
                 else
                     return { id: elem, token: item[item._meta_.$token] };
@@ -6319,7 +6336,7 @@
                     item.$remove();
                 else {
                     const elem = item[this.prop];
-                    if (utils$3.isObjectExact(elem))
+                    if (utils$4.isObjectExact(elem))
                         elem.$empty();
                     else
                         item[this.prop] = undefined;
@@ -6333,6 +6350,52 @@
             const source = this.source;
             if (this.newItem && source && source.$new) {
                 this.newElem = source.$new();
+            }
+        }
+    }));
+    platform$3.vocabulary.component('a2-static-image', vue.defineComponent({
+        template: '<img :src="href" :alt="alt"/>',
+        props: {
+            url: String,
+            alt: String
+        },
+        computed: {
+            href() {
+                if (!this.url)
+                    return undefined; // B40
+                const root = window.$$rootUrl;
+                return url.combine(root, '_static_image', this.url.replace(/\./g, '-'));
+            }
+        }
+    }));
+    platform$3.vocabulary.component('a2-file-image', vue.defineComponent({
+        template: '<img :src="href" :style="cssStyle" />',
+        props: {
+            url: String,
+            width: String,
+            height: String,
+            value: [String, Number, Object]
+        },
+        computed: {
+            href() {
+                const root = window.$$rootUrl;
+                const value = this.value;
+                let id = value;
+                const qry = {};
+                if (utils$4.isObjectExact(value)) {
+                    id = utils$4.getStringId(value);
+                    if (value._meta_ && value._meta_.$token)
+                        qry.token = value[value._meta_.$token];
+                }
+                return url.combine(root, '_file', this.url, id) + url.makeQueryString(qry);
+            },
+            cssStyle() {
+                const r = {};
+                if (this.width)
+                    r.maxWidth = this.width;
+                if (this.height)
+                    r.maxHeight = this.height;
+                return r;
             }
         }
     }));
@@ -6354,7 +6417,7 @@
         },
         computed: {
             mime() {
-                if (utils$3.isObjectExact(this.value))
+                if (utils$4.isObjectExact(this.value))
                     return this.value.Mime;
                 console.error('value must be an Object');
                 return undefined;
@@ -6373,8 +6436,8 @@
                 const value = this.value;
                 let id = value;
                 const qry = {};
-                if (utils$3.isObjectExact(value)) {
-                    id = utils$3.getStringId(value);
+                if (utils$4.isObjectExact(value)) {
+                    id = utils$4.getStringId(value);
                     if (value._meta_ && value._meta_.$token)
                         qry.token = value[value._meta_.$token];
                 }
@@ -6402,9 +6465,9 @@
     const locale$1 = window.$$locale;
     const dateLocale = locale$1.$DateLocale || locale$1.$Locale;
     const monthLocale = locale$1.$Locale; // for text
-    const utils$2 = require$1('std:utils');
-    const tu = utils$2.text;
-    const du = utils$2.date;
+    const utils$3 = require$1('std:utils');
+    const tu = utils$3.text;
+    const du = utils$3.date;
     platform$3.vocabulary.component('a2-big-calendar', vue.defineComponent({
         template: `
 <div class="a2-big-calendar">
@@ -6691,7 +6754,7 @@
     // Vue 3: $root was the page (base.js): here the page's controller (inject $page); Vue.nextTick is $nextTick;
     // destroyed is beforeUnmount.
     const popup = require$1('std:popup');
-    const utils$1 = require$1('std:utils');
+    const utils$2 = require$1('std:utils');
     const locale = window.$$locale;
     const DEFAULT_DELAY = 300;
     platform$3.vocabulary.component('a2-multiselect', vue.defineComponent({
@@ -6761,7 +6824,7 @@
             },
             debouncedUpdate() {
                 const delay = DEFAULT_DELAY;
-                return utils$1.debounce(async () => {
+                return utils$2.debounce(async () => {
                     if (!this.query) {
                         this.items.splice(0);
                         return;
@@ -7077,7 +7140,7 @@
 
     // mega-menu (Net48 components/megamenu.js), unchanged in behaviour: a dropdown's menu of an array's elements in
     // groups by a property (groupBy), the groups in columns; an element by the slot 'item', one named '-' a divider.
-    const utils = require$1('std:utils');
+    const utils$1 = require$1('std:utils');
     platform$3.vocabulary.component('mega-menu', vue.defineComponent({
         template: `<div class="dropdown-menu menu" role="menu">
 	<div class="super-menu" :class="cssClass" :style="cssStyle">
@@ -7113,7 +7176,7 @@
                 if (!this.itemsSource)
                     return {};
                 return this.itemsSource.reduce((acc, itm) => {
-                    const g = utils.simpleEval(itm, this.groupBy) || '';
+                    const g = utils$1.simpleEval(itm, this.groupBy) || '';
                     const ma = acc[g];
                     if (ma)
                         ma.menu.push(itm);
@@ -7130,5 +7193,853 @@
         }
     }));
 
-})(a2v10.platform, a2v10.platform.Vue);
+    // The cell kinds of data-sheet (PLAN.md, "The 1C dialect"): the one place that knows a column's ControlType. A kind
+    // says how its cell shows (the text, the alignment, an icon), the text it is searched by, and how it edits: an editor
+    // over the cell (an existing control, its tag and props) or a toggle in place. The sheet asks a kind and nothing
+    // else: a new kind or a column attribute is an entry here. No ControlType: the text kind, the column does not edit.
+    const NUMERIC = ['Number', 'Currency'];
+    const utils = () => require$1('std:utils');
+    const raw = (obj, path) => utils().eval(obj, path, undefined, undefined, true /*skip format*/);
+    function targetOf(row, col) {
+        if (!col.content || !row)
+            return null;
+        const ix = col.content.lastIndexOf('.');
+        const item = ix < 0 ? row : raw(row, col.content.substring(0, ix));
+        return item ? { item, prop: col.content.substring(ix + 1) } : null;
+    }
+    function evalText(row, path, dataType, col) {
+        if (!path || !row)
+            return '';
+        const val = utils().eval(row, path, dataType, { hideZeros: col.hideZeros, format: col.format });
+        return val == null ? '' : String(val);
+    }
+    const alignBy = (col) => col.align || (NUMERIC.includes(col.dataType) ? 'right' : 'left');
+    const textKind = {
+        text: (row, col) => evalText(row, col.content, col.dataType, col),
+        align: alignBy
+    };
+    const textBoxKind = {
+        ...textKind,
+        editor: {
+            tag: 'textbox',
+            props: (t, col) => ({ item: t.item, prop: t.prop, dataType: col.dataType, format: col.format, hideZeros: col.hideZeros, align: alignBy(col) })
+        }
+    };
+    const datePickerKind = {
+        text: (row, col) => evalText(row, col.content, col.dataType || 'Date', col),
+        align: col => col.align || 'center', // the date picker's own
+        editor: {
+            tag: 'a2-date-picker',
+            props: (t, col) => ({ item: t.item, prop: t.prop, align: col.align || 'center' }),
+            open: vm => vm.toggle()
+        }
+    };
+    const SELECTOR_DISPLAY = 'Name'; // as Core renders a Selector without DisplayProperty
+    const selectorKind = {
+        text: (row, col) => col.content ? evalText(row, `${col.content}.${col.display || SELECTOR_DISPLAY}`, undefined, col) : '',
+        align: col => col.align || 'left',
+        editor: {
+            tag: 'a2-selector',
+            props: (t, col) => ({
+                item: t.item, prop: t.prop, display: col.display || SELECTOR_DISPLAY,
+                itemsSource: col.itemsSource, fetch: col.fetch, fetchCommand: col.fetchCommand
+            }),
+            open: vm => { if (!vm.isOpen)
+                vm.open(); }
+        }
+    };
+    // The combobox's own text: an option's name (DisplayProperty, else $name); by ValueProperty, the option with the value.
+    const comboBoxKind = {
+        text(row, col) {
+            if (!col.content || !row)
+                return '';
+            const val = raw(row, col.content);
+            const name = (opt) => opt == null ? '' : String((col.display ? raw(opt, col.display) : opt.$name) ?? '');
+            if (!col.valueProp)
+                return name(val);
+            return name((col.itemsSource || []).find(x => raw(x, col.valueProp) === val));
+        },
+        align: col => col.align || 'left',
+        editor: {
+            tag: 'combobox',
+            props: (t, col) => ({ item: t.item, prop: t.prop, itemsSource: col.itemsSource || [], nameProp: col.display, valueProp: col.valueProp }),
+            open: vm => vm.$refs.sel?.showPicker?.()
+        }
+    };
+    const checkBoxKind = {
+        text: () => '',
+        align: col => col.align || 'center',
+        icon: (row, col) => col.content && row && raw(row, col.content) ? 'ds-check checked' : 'ds-check',
+        toggle: true
+    };
+    const KINDS = {
+        '': textKind,
+        TextBox: textBoxKind,
+        DatePicker: datePickerKind,
+        Selector: selectorKind,
+        ComboBox: comboBoxKind,
+        CheckBox: checkBoxKind
+    };
+    function kindOf(col) {
+        const kind = KINDS[col.controlType || ''];
+        if (!kind)
+            throw new Error(`data-sheet-column: ControlType "${col.controlType}" is not a cell kind (${Object.keys(KINDS).filter(k => k).join(', ')})`);
+        return kind;
+    }
+
+    // data-sheet, data-sheet-column, a2-sheet-scrollbar: new, not a Net48 port (PLAN.md, "The 1C dialect"). A table of
+    // records as cells, Excel style: the cursor is a cell, the row is highlighted; one row height; scrolled by whole rows
+    // and columns, only the shown ones rendered; the header and the first `fixed-columns` always shown. The positions are
+    // the core's arithmetic (@a2v10/primitives, sheet.ts); what a cell shows is its kind's (cellkinds.ts).
+    // The cursor's row IS the array's $selected: moving the cursor selects, a selection made elsewhere (a command's
+    // $append, $remove) moves the cursor. The sheet never adds or removes rows: the keys of rows raise the commands bound
+    // to it (Enter and a double click `open`, Ins `add`, F9 `copy`, Del `remove`; a list binds new / copy / mark for
+    // deletion, a table part append / copy / remove), each called with the cursor's element. Typing searches by the
+    // cursor's column, its cell kind's text. The row picture: `row-picture`, a row's property holding an icon's name.
+    // Editing: a column with ControlType (cellkinds.ts). Enter, a typed character (the edit starts with it) or F4 (the
+    // editor's choice) mount the kind's editor, an existing control, over the cursor's cell; the control writes to the model
+    // itself, the sheet keeps the value the edit started with: Esc writes it back. Enter / Tab end the edit and go on to the
+    // next editable cell (Shift+Tab back); focus leaving the editor, a click elsewhere, the wheel end it in place. A toggle
+    // kind (CheckBox) edits in place: Space, a click on its icon; Enter goes on. Without ControlType: Enter opens, typing
+    // searches. Sorting: a click on a header, by the collection view holding the sheet's array (on the server: its
+    // $ModelInfo's SortOrder / SortDir, as data-grid's); no collection view, no sort: a sorted copy would part the rows
+    // shown from the model's (the cursor is $selected), and reordering the model's rows is a command's, not the sheet's.
+    // Row mode (`cursor-mode="row"`, 1C's RowSelectionMode=Row): the cursor is the row, no cell: the column stays the
+    // first (search by typing goes by it), ArrowLeft / Right scroll the columns, Home / End go to the first / last row;
+    // every column read-only.
+    // Read-only: the sheet's `read-only` (Core: the model's), a column's (static or bound in the page's scope): a column
+    // with ControlType shows by its kind and edits not, as one without: Enter opens, typing searches, Tab passes it
+    // (editKind, the one gate).
+    // Validation: a cell shows its value's errors as a control bound to it would (its target's $errors): a corner mark by
+    // their level (errorLevel, control.ts), the messages as its title. The cursor's cell, the sheet focused, no edit: the
+    // control's validator below the cell (an overlay of a control's DOM, so that Core's CSS shows it); in the edit, the
+    // editor's own.
+    // A column's width: its `width`, then the user's, dragged by the header's right edge (any column, the fixed too). The
+    // user's widths, px by the column's key (its content's path; a repeated one `path#2`; none: `#` and its position), to
+    // be kept by whoever wants: $widths() gives them, $setWidths() puts them (before the columns register too), the event
+    // widths-change raised at a drag's end. Not kept by the sheet: the page's lifetime.
+    // Its CSS: datasheet.css, beside.
+    const DEFAULT_WIDTH = '8rem';
+    const PICTURE_WIDTH = '1.75rem';
+    const SEARCH_PAUSE = 1000; // ms: typing adds up to one prefix; its badge shown as long
+    const MIN_WIDTH = 20; // px: a column dragged narrower stops here
+    // The keys of rows (no Ctrl, no Shift): the command each raises, a prop of the sheet.
+    const ROW_KEYS = {
+        Enter: 'open', Insert: 'add', F9: 'copy', Delete: 'remove'
+    };
+    // Row mode: the keys that scroll the columns by one, the cursor having none.
+    const HORZ_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
+    // A column's width in px: the core counts in px. px, rem, em, or a bare number (px); anything else is the default.
+    function toPx(width, rem, em) {
+        const m = /^\s*([\d.]+)\s*(px|rem|em)?\s*$/.exec(width || '');
+        if (!m)
+            return toPx(DEFAULT_WIDTH, rem, em);
+        const n = parseFloat(m[1]);
+        switch (m[2]) {
+            case 'rem': return Math.round(n * rem);
+            case 'em': return Math.round(n * em);
+            default: return Math.round(n);
+        }
+    }
+    const px = (n) => `${n}px`;
+    // --- the scrollbar, counted in steps (rows, columns): min / max / pos / page; the thumb placed by CSS, no measuring
+    platform$3.vocabulary.component('a2-sheet-scrollbar', vue.defineComponent({
+        template: `
+<div class="ds-sb" :class="horz ? 'horz' : 'vert'" @pointerdown.self="clickTrack" ref="track">
+	<div class="ds-thumb" v-if="active" :class="{drag: drag}" :style="thumbStyle"
+		@pointerdown.stop="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @lostpointercapture="dragEnd"></div>
+</div>`,
+        props: {
+            horz: Boolean,
+            min: { type: Number, default: 0 },
+            max: { type: Number, default: 0 },
+            pos: { type: Number, default: 0 },
+            page: { type: Number, default: 1 }
+        },
+        emits: ['update:pos'],
+        data() {
+            return { drag: null };
+        },
+        computed: {
+            size() { return this.max - this.min; },
+            active() { return this.size > this.page; },
+            thumbStyle() {
+                const len = `max(${(this.page / this.size * 100).toFixed(3)}%, 1.5rem)`;
+                const frac = (this.pos - this.min) / (this.size - this.page);
+                const at = `calc((100% - ${len}) * ${frac.toFixed(5)})`;
+                return this.horz ? { left: at, width: len } : { top: at, height: len };
+            }
+        },
+        methods: {
+            setPos(pos) {
+                const np = Math.min(Math.max(this.min, pos), this.max - this.page);
+                if (np !== this.pos)
+                    this.$emit('update:pos', np);
+            },
+            clickTrack(ev) {
+                const thumb = this.$el.firstElementChild;
+                if (!thumb)
+                    return;
+                const r = thumb.getBoundingClientRect();
+                const before = this.horz ? ev.clientX < r.left : ev.clientY < r.top;
+                this.setPos(this.pos + (before ? -this.page : this.page));
+            },
+            dragStart(ev) {
+                const thumb = ev.target;
+                thumb.setPointerCapture(ev.pointerId);
+                const t = this.$refs.track.getBoundingClientRect();
+                const r = thumb.getBoundingClientRect();
+                this.drag = {
+                    from: this.horz ? ev.clientX : ev.clientY,
+                    pos: this.pos,
+                    span: this.horz ? t.width - r.width : t.height - r.height
+                };
+            },
+            dragMove(ev) {
+                const d = this.drag;
+                if (!d || d.span <= 0)
+                    return;
+                const moved = (this.horz ? ev.clientX : ev.clientY) - d.from;
+                this.setPos(Math.round(d.pos + moved / d.span * (this.size - this.page)));
+            },
+            dragEnd() {
+                this.drag = null;
+            }
+        }
+    }));
+    // --- the column: a field (PLAN.md), no content; registers with its sheet and renders nothing. Its props are evaluated
+    // by the sheet's render (the columns are its slot): a prop a cell reads (ItemsSource) made anew there, a literal array,
+    // renders the sheet again without end; a binding to the model is stable.
+    platform$3.vocabulary.component('data-sheet-column', vue.defineComponent({
+        inject: { sheet: { from: 'dataSheet' } },
+        props: {
+            header: String,
+            content: String,
+            dataType: String,
+            format: String,
+            hideZeros: Boolean,
+            align: String,
+            width: String,
+            controlType: String,
+            display: String, // DisplayProperty
+            itemsSource: Array,
+            fetch: Function,
+            fetchCommand: String,
+            valueProp: String,
+            readOnly: Boolean,
+            sort: { type: Boolean, default: undefined }, // the sheet's `sort` overridden
+            sortProp: String // the order the server sorts by; the content's path by default
+        },
+        created() {
+            this.sheet.$addColumn(this);
+        },
+        unmounted() {
+            this.sheet.$removeColumn(this);
+        },
+        render() {
+            return null;
+        }
+    }));
+    // --- the sheet
+    platform$3.vocabulary.component('data-sheet', vue.defineComponent({
+        template: `
+<div class="data-sheet" :class="{'ds-row-mode': rowMode, 'ds-resizing': resizing}" tabindex="0" :test-id="testId" @keydown="keydown">
+	<div class="ds-view" ref="view" @wheel="wheel" @pointerdown="pointerdown" @dblclick="dblclick">
+		<table class="ds-table" :style="{width: px(tableWidth)}">
+			<colgroup><col v-if="rowPicture" :style="{width: px(lead)}"/><col v-for="c in shownCols" :key="c" :style="{width: px(widths[c])}"/></colgroup>
+			<thead><tr><th v-if="rowPicture" class="ds-picture"></th><th v-for="c in shownCols" :key="c" :class="headClass(c)" @click="sortBy(c)">{{columns[c].header}}<span class="ds-resize" @pointerdown.stop="resizeStart($event, c)" @pointermove="resizeMove" @pointerup="resizeEnd" @lostpointercapture="resizeEnd" @click.stop></span></th></tr></thead>
+			<tbody>
+				<tr v-for="r in shownRows" :key="r" :class="{active: r === cursorRow}">
+					<td v-if="rowPicture" class="ds-picture"><i v-if="picture(r)" :class="'ico ico-' + picture(r)"></i></td>
+					<td v-for="c in shownCols" :key="c" :class="cellClass(r, c)" :title="cellTitle(r, c)"><i v-if="cellIcon(r, c)" class="ds-icon" :class="cellIcon(r, c)"></i>{{cellText(r, c)}}</td>
+				</tr>
+			</tbody>
+		</table>
+		<div class="ds-search" v-if="search.text" :class="{fail: search.fail}" v-text="search.text"></div>
+	</div>
+	<div class="ds-editor" v-if="editing" ref="editor" tabindex="-1" :style="editorStyle" @keydown="editorKeydown" @focusout="editorFocusout">
+		<component :is="editing.tag" v-bind="editing.props" ref="editorVm"></component>
+	</div>
+	<div class="ds-validator control-group invalid" v-if="cursorErrors()" :class="'val-' + errorLevel(cursorErrors())" :style="validatorStyle">
+		<div class="input-group focus"><validator :invalid="cursorErrors" :errors="cursorErrors()"></validator></div>
+	</div>
+	<a2-sheet-scrollbar class="ds-vscroll" :min="0" :max="rowCount" :page="page" :pos="pos" @update:pos="setPos"/>
+	<a2-sheet-scrollbar class="ds-hscroll" :horz="true" :min="fixed" :max="columns.length" :page="colPage" :pos="colPos" @update:pos="setColPos"/>
+	<div class="ds-columns"><slot></slot></div>
+</div>`,
+        props: {
+            itemsSource: Array,
+            fixedColumns: { type: Number, default: 0 },
+            sort: Boolean, // the columns sort (each may say otherwise), when a collection view holds the array
+            rowPicture: String,
+            autoSelect: { type: String, default: 'first-item' }, // 'last-item': a list, the newest at the bottom
+            cursorMode: { type: String, default: 'cell' }, // 'row': the cursor is the row
+            readOnly: Boolean,
+            open: Function,
+            add: Function,
+            copy: Function,
+            remove: Function,
+            testId: String
+        },
+        inject: {
+            collectionView: { from: 'collectionView', default: null }
+        },
+        emits: ['widths-change'],
+        provide() {
+            return { dataSheet: this };
+        },
+        data() {
+            return {
+                columns: [],
+                pos: 0, // the first scrolled row shown
+                colPos: 0, // the first scrolled column shown (>= fixed)
+                col: 0, // the cursor's column; its row is the array's $selected
+                viewWidth: 0,
+                viewHeight: 0,
+                headerHeight: 0,
+                rowHeight: 0,
+                rem: 16,
+                em: 16,
+                search: { text: '', fail: false },
+                userWidths: new Map(), // the column's key → px: dragged or put by $setWidths
+                resizing: null,
+                // the edit: the cell, its kind's editor (tag, props); the value it started with is _undo's, not reactive
+                editing: null
+            };
+        },
+        computed: {
+            items() {
+                return this.itemsSource || [];
+            },
+            rowCount() {
+                return this.items.length;
+            },
+            cursorRow() {
+                const ix = this.items.$selectedIndex;
+                return typeof ix === 'number' ? ix : -1;
+            },
+            page() {
+                return primitives.rowPage(this.viewHeight, this.headerHeight, this.rowHeight);
+            },
+            shownRows() {
+                const n = primitives.renderedRowCount(this.pos, this.page, this.rowCount);
+                return Array.from({ length: n }, (_, i) => this.pos + i);
+            },
+            widths() {
+                return this.columns.map((c, i) => this.userWidths.get(this.keys[i]) ?? toPx(c.width, this.rem, this.em));
+            },
+            // The columns' keys of the user's widths: the content's path, a repeated one `path#2`…; no content: `#` and the position.
+            keys() {
+                const seen = {};
+                return this.columns.map((c, i) => {
+                    if (!c.content)
+                        return `#${i}`;
+                    const n = seen[c.content] = (seen[c.content] || 0) + 1;
+                    return n === 1 ? c.content : `${c.content}#${n}`;
+                });
+            },
+            fixed() {
+                return Math.min(Math.max(0, this.fixedColumns), this.columns.length);
+            },
+            // the row picture's column, before the fixed ones: the core counts the columns' width without it
+            lead() {
+                return this.rowPicture ? toPx(PICTURE_WIDTH, this.rem, this.em) : 0;
+            },
+            // not measured yet: every column, so that a row has cells to measure
+            width() {
+                return this.viewWidth ? this.viewWidth - this.lead : Number.MAX_SAFE_INTEGER;
+            },
+            shownCols() {
+                return primitives.visibleColumns(this.widths, this.fixed, this.colPos, this.width);
+            },
+            colPage() {
+                return primitives.columnPage(this.widths, this.fixed, this.colPos, this.width);
+            },
+            // the collection view that sorts the rows: the nearest one, if it holds this array
+            sorter() {
+                const cw = this.collectionView;
+                return cw && cw.ItemsSource === this.itemsSource ? cw : null;
+            },
+            rowMode() {
+                return this.cursorMode === 'row';
+            },
+            tableWidth() {
+                return this.shownCols.reduce((w, c) => w + this.widths[c], this.lead);
+            },
+            // over the edited cell: the editor is the root's child, the view clips (its lists)
+            editorStyle() {
+                const e = this.editing;
+                const r = e && this.cellRect(e.row, e.col);
+                return r ? { left: px(r.left), top: px(r.top), width: px(r.width), height: px(r.height) } : {};
+            },
+            // below the cursor's cell, the validator's arrow at its bottom
+            validatorStyle() {
+                const r = this.cellRect(this.cursorRow, this.col);
+                return r ? { left: px(r.left), top: px(r.top + r.height), width: px(r.width) } : {};
+            }
+        },
+        watch: {
+            itemsSource() {
+                this.selectStart();
+            },
+            // a new page of a list keeps no selection: the cursor goes to the start again
+            cursorRow(row) {
+                if (row >= 0)
+                    this.pos = primitives.fitRowPos(row, this.pos, this.page, this.rowCount);
+                else
+                    this.selectStart();
+            },
+            page() {
+                this.fitRows();
+            },
+            rowCount() {
+                this.fitRows();
+                this.selectStart();
+            },
+            // narrower or wider: the scrolled columns' last position moves
+            widths() {
+                this.setColPos(this.colPos);
+            },
+            col(c) {
+                this.colPos = primitives.fitColPos(c, this.colPos, this.widths, this.fixed, this.width);
+            }
+        },
+        methods: {
+            px,
+            $addColumn(column) {
+                this.columns.push(column); // a component instance: Vue never makes it reactive
+            },
+            $removeColumn(column) {
+                const ix = this.columns.indexOf(column);
+                if (ix !== -1)
+                    this.columns.splice(ix, 1);
+                this.col = Math.min(this.col, Math.max(0, this.columns.length - 1));
+            },
+            column(c) {
+                return this.columns[c];
+            },
+            errorLevel,
+            // A shown cell's box in the root's coordinates (the view at its top left); null: not shown.
+            cellRect(r, c) {
+                if (r < this.pos || r >= this.pos + this.page || !this.shownCols.includes(c))
+                    return null;
+                let left = this.lead;
+                for (const sc of this.shownCols) {
+                    if (sc === c)
+                        break;
+                    left += this.widths[sc];
+                }
+                return { left, top: this.headerHeight + (r - this.pos) * this.rowHeight, width: this.widths[c], height: this.rowHeight };
+            },
+            // The order a column sorts by; undefined: it does not sort.
+            sortOrder(c) {
+                const col = this.columns[c];
+                if (!this.sorter || !(col.sort ?? this.sort))
+                    return undefined;
+                return col.sortProp || col.content;
+            },
+            sortBy(c) {
+                const order = this.sortOrder(c);
+                if (order)
+                    this.sorter.doSort(order); // the same column: the other direction; another: ascending (the collection view's)
+            },
+            headClass(c) {
+                const cls = this.colClass(c);
+                const order = this.sortOrder(c);
+                if (order) {
+                    cls.push('sort');
+                    const dir = this.sorter.sortDir(order);
+                    if (dir)
+                        cls.push(String(dir).toLowerCase());
+                }
+                return cls;
+            },
+            colClass(c) {
+                const cls = [kindOf(this.column(c)).align(this.column(c))];
+                if (c === this.fixed - 1)
+                    cls.push('ds-fixed-last');
+                return cls;
+            },
+            cellClass(r, c) {
+                const cls = this.colClass(c);
+                if (r === this.cursorRow && c === this.col && !this.rowMode)
+                    cls.push('cursor');
+                const errs = this.cellErrors(r, c);
+                if (errs)
+                    cls.push('ds-' + errorLevel(errs));
+                return cls;
+            },
+            // A cell's errors: its target's, as a control bound to it shows them; null: none. A method: the model's
+            // validation is not reactive as a whole (control's invalid, the same).
+            cellErrors(r, c) {
+                const t = targetOf(this.items[r], this.column(c));
+                const errs = t && t.item.$errors ? t.item.$errors(t.prop) : null;
+                return errs && errs.length ? errs : null;
+            },
+            cellTitle(r, c) {
+                return this.cellErrors(r, c)?.map((e) => e.msg).join('\n');
+            },
+            // The cursor's cell's errors, shown by the validator below it: not in an edit (the editor's own), not in row mode.
+            cursorErrors() {
+                if (this.editing || this.rowMode || this.cursorRow < 0 || !this.columns.length)
+                    return null;
+                return this.cellErrors(this.cursorRow, this.col);
+            },
+            cellText(r, c) {
+                const col = this.column(c);
+                return kindOf(col).text(this.items[r], col);
+            },
+            cellIcon(r, c) {
+                const col = this.column(c);
+                return kindOf(col).icon?.(this.items[r], col) || '';
+            },
+            // The kind of a column that edits; null: it does not (a read-only sheet or column, row mode, a kind that shows
+            // only). The one gate of editing: the keys, the clicks, Tab's next cell.
+            editKind(c) {
+                const col = this.column(c);
+                if (!col || this.readOnly || this.rowMode || col.readOnly)
+                    return null;
+                const kind = kindOf(col);
+                return kind.editor || kind.toggle ? kind : null;
+            },
+            // Starts the edit of the cursor's cell: `ch` typed (it replaces the value), `open` the editor's choice (F4).
+            // False: the column does not edit.
+            startEdit(ch, open) {
+                const row = this.cursorRow;
+                const col = this.column(this.col);
+                const ed = this.editKind(this.col)?.editor;
+                const t = ed && row >= 0 ? targetOf(this.items[row], col) : null;
+                if (!ed || !t)
+                    return false;
+                this.clearSearch();
+                const old = t.item[t.prop];
+                this._undo = { t, old, json: require$1('std:utils').toJson(old) };
+                this.editing = { row, col: this.col, tag: ed.tag, props: ed.props(t, col) };
+                this.$nextTick(() => {
+                    const box = this.$refs.editor;
+                    if (!box)
+                        return;
+                    const input = box.querySelector('input, select, textarea');
+                    (input || box).focus();
+                    if (open)
+                        ed.open?.(this.$refs.editorVm);
+                    else if (ch && input?.tagName === 'INPUT')
+                        setTimeout(() => {
+                            if (!input.isConnected)
+                                return;
+                            input.select();
+                            // typed, not set: a value set by script raises no change on blur (the textbox writes on change)
+                            document.execCommand('insertText', false, ch);
+                        });
+                });
+                return true;
+            },
+            // Ends the edit, its value kept: the input blurred while still mounted, so that its change writes. `move`: on
+            // to the next editable cell (back: Shift+Tab); `refocus`: the sheet takes the focus (not when it went elsewhere).
+            endEdit(move, refocus) {
+                const e = this.editing;
+                if (!e)
+                    return;
+                const box = this.$refs.editor;
+                const active = document.activeElement;
+                this.editing = null; // first: the focusout the blur raises finds no edit
+                if (refocus)
+                    this.$el.focus();
+                else if (box && active && box.contains(active))
+                    active.blur();
+                if (move)
+                    this.goNext(move === 'back', e);
+            },
+            // Esc: the editor unmounted, the value the edit started with written back, after the editor's last write (the
+            // selector's pick writes on nextTick). An element (a reference) is merged into in place: its copy is written.
+            cancelEdit() {
+                if (!this.editing)
+                    return;
+                const u = this._undo;
+                this.editing = null;
+                this.$el.focus();
+                this.$nextTick(() => {
+                    const utils = require$1('std:utils');
+                    const cur = u.t.item[u.t.prop];
+                    if (utils.toJson(cur) === u.json)
+                        return; // unchanged: not written, not dirty
+                    u.t.item[u.t.prop] = cur && cur.$merge ? JSON.parse(u.json) : u.old;
+                });
+            },
+            goNext(back, from) {
+                const to = primitives.nextCell(from || { row: this.cursorRow, col: this.col }, back, this.rowCount, this.columns.length, (c) => !!this.editKind(c));
+                if (to) {
+                    this.select(to.row);
+                    this.col = to.col;
+                }
+                return true;
+            },
+            toggle(r, c) {
+                const t = targetOf(this.items[r], this.column(c));
+                if (t)
+                    t.item[t.prop] = !t.item[t.prop];
+                return true;
+            },
+            // The keys of a column that edits: Enter edits (a toggle: goes on), F4 the editor's choice, Space toggles.
+            cellKey(key) {
+                if (this.cursorRow < 0 || !this.columns.length)
+                    return false;
+                const kind = this.editKind(this.col);
+                if (!kind)
+                    return false;
+                switch (key) {
+                    case 'Enter': return kind.editor ? this.startEdit() : !!kind.toggle && this.goNext(false);
+                    case 'F4': return this.startEdit(undefined, true);
+                    case ' ': return !!kind.toggle && this.toggle(this.cursorRow, this.col);
+                }
+                return false;
+            },
+            editorKeydown(ev) {
+                if (ev.defaultPrevented) // the editor's own (a list's Esc)
+                    return;
+                switch (ev.key) {
+                    case 'Enter':
+                        this.endEdit('next', true);
+                        break;
+                    case 'Tab':
+                        this.endEdit(ev.shiftKey ? 'back' : 'next', true);
+                        break;
+                    case 'Escape':
+                        this.cancelEdit();
+                        break;
+                    default: return;
+                }
+                ev.preventDefault();
+                ev.stopPropagation(); // the edit's, not the dialog's
+            },
+            editorFocusout(ev) {
+                const to = ev.relatedTarget;
+                if (to && this.$refs.editor?.contains(to))
+                    return; // within: a click on a calendar's day focuses the editor's box
+                this.endEdit(null, false);
+            },
+            select(row) {
+                const elem = this.items[row];
+                if (elem && elem.$select && row !== this.cursorRow)
+                    elem.$select();
+            },
+            selectStart() {
+                if (this.rowCount && this.cursorRow < 0)
+                    this.select(this.autoSelect === 'last-item' ? this.rowCount - 1 : 0);
+            },
+            picture(r) {
+                return require$1('std:utils').eval(this.items[r], this.rowPicture, undefined, undefined, true /*skip format*/) || '';
+            },
+            // A key of rows: the bound command with the cursor's element; `add` with none too (an empty table). False: not bound.
+            command(name) {
+                const fn = this[name];
+                if (typeof fn !== 'function')
+                    return false;
+                const elem = this.cursorRow >= 0 ? this.items[this.cursorRow] : undefined;
+                if (!elem && name !== 'add')
+                    return false;
+                fn(elem);
+                return true;
+            },
+            typeSearch(ch) {
+                const self = this;
+                const col = this.column(this.col);
+                if (!col)
+                    return;
+                const kind = kindOf(col);
+                const prefix = self._typeAhead.push(ch, performance.now());
+                const row = primitives.findRow(this.rowCount, Math.max(0, this.cursorRow), prefix, (r) => kind.text(this.items[r], col));
+                this.search.text = prefix;
+                this.search.fail = row < 0;
+                if (row >= 0)
+                    this.select(row);
+                clearTimeout(self._searchTimer);
+                self._searchTimer = setTimeout(() => this.search.text = '', SEARCH_PAUSE);
+            },
+            clearSearch() {
+                const self = this;
+                self._typeAhead.clear();
+                clearTimeout(self._searchTimer);
+                this.search.text = '';
+            },
+            fitRows() {
+                this.pos = this.cursorRow >= 0
+                    ? primitives.fitRowPos(this.cursorRow, this.pos, this.page, this.rowCount)
+                    : primitives.clampRowPos(this.pos, this.rowCount, this.page);
+            },
+            setPos(pos) {
+                this.pos = primitives.clampRowPos(pos, this.rowCount, this.page);
+            },
+            // A header's right edge dragged: the column's width, the pointer captured by the edge (as the scrollbar's thumb).
+            resizeStart(ev, c) {
+                if (ev.button !== 0)
+                    return;
+                ev.target.setPointerCapture(ev.pointerId);
+                this.resizing = { key: this.keys[c], from: ev.clientX, width: this.widths[c], start: this.widths[c] };
+            },
+            resizeMove(ev) {
+                const r = this.resizing;
+                if (r) {
+                    r.width = Math.max(MIN_WIDTH, Math.round(r.start + ev.clientX - r.from));
+                    this.userWidths.set(r.key, r.width);
+                }
+            },
+            resizeEnd() {
+                const r = this.resizing;
+                this.resizing = null;
+                if (r && r.width !== r.start)
+                    this.$emit('widths-change', this.$widths());
+            },
+            // The user's widths, px by the column's key: to be kept.
+            $widths() {
+                return Object.fromEntries(this.userWidths);
+            },
+            // The widths kept, put over the columns' `width`: every one before dropped ({}: none); a key with no column
+            // waits for it; less than the least, the least.
+            $setWidths(widths) {
+                this.userWidths.clear();
+                for (const [key, w] of Object.entries(widths || {}))
+                    if (Number.isFinite(w))
+                        this.userWidths.set(key, Math.max(MIN_WIDTH, Math.round(w)));
+            },
+            setColPos(pos) {
+                this.colPos = primitives.clampColPos(pos, this.widths, this.fixed, this.width);
+            },
+            keydown(ev) {
+                if (ev.target !== this.$el || ev.altKey)
+                    return;
+                const ctrl = ev.ctrlKey || ev.metaKey;
+                if (!ctrl && !ev.shiftKey && this.cellKey(ev.key)) {
+                    ev.preventDefault();
+                    return;
+                }
+                const name = !ctrl && !ev.shiftKey ? ROW_KEYS[ev.key] : undefined;
+                if (name) {
+                    this.clearSearch();
+                    if (this.command(name))
+                        ev.preventDefault();
+                    return;
+                }
+                if (ev.key === 'Escape' && this.search.text) {
+                    ev.preventDefault();
+                    ev.stopPropagation(); // the search's, not the dialog's
+                    this.clearSearch();
+                    return;
+                }
+                if (ev.key.length === 1 && !ctrl) {
+                    ev.preventDefault();
+                    if (!this.startEdit(ev.key))
+                        this.typeSearch(ev.key);
+                    return;
+                }
+                const cur = { row: Math.max(0, this.cursorRow), col: this.col };
+                const to = primitives.moveCursor(ev.key, ctrl, cur, this.rowCount, this.columns.length, this.page, this.rowMode);
+                if (!to) {
+                    const step = this.rowMode ? HORZ_KEYS[ev.key] : undefined;
+                    if (step) {
+                        ev.preventDefault();
+                        this.setColPos(this.colPos + step);
+                    }
+                    return;
+                }
+                ev.preventDefault();
+                this.clearSearch();
+                this.select(to.row);
+                this.col = to.col;
+            },
+            wheel(ev) {
+                const self = this;
+                ev.preventDefault();
+                this.endEdit(null, true);
+                const horz = ev.shiftKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+                if (horz) {
+                    const delta = ev.shiftKey && !ev.deltaX ? ev.deltaY : ev.deltaX;
+                    const steps = self._wheelH.steps(delta, ev.deltaMode, this.widths[this.colPos] || 0, this.colPage);
+                    if (steps)
+                        this.setColPos(this.colPos + steps);
+                }
+                else {
+                    const steps = self._wheelV.steps(ev.deltaY, ev.deltaMode, this.rowHeight, this.page);
+                    if (steps)
+                        this.setPos(this.pos + steps);
+                }
+            },
+            pointerdown(ev) {
+                if (ev.button !== 0)
+                    return;
+                this.endEdit(null, false); // the click focuses the sheet itself
+                const { row, col } = this.cellAt(ev);
+                if (row < 0)
+                    return;
+                this.clearSearch();
+                this.select(row);
+                if (col < 0 || this.rowMode)
+                    return;
+                this.col = col;
+                if (ev.target.closest('.ds-icon') && this.editKind(col)?.toggle)
+                    this.toggle(row, col);
+            },
+            // A column that edits: its edit (a toggle: none, its clicks toggled); else the open command.
+            dblclick(ev) {
+                const { row, col } = this.cellAt(ev);
+                if (row < 0)
+                    return;
+                if (col >= 0 && this.editKind(col))
+                    this.startEdit();
+                else
+                    this.command('open');
+            },
+            // The cell under the pointer; col -1 on the row picture (its row still found) or past the columns.
+            cellAt(ev) {
+                const r = this.$refs.view.getBoundingClientRect();
+                const x = ev.clientX - r.left - this.lead;
+                return {
+                    row: primitives.rowAt(ev.clientY - r.top, this.pos, this.headerHeight, this.rowHeight, this.rowCount),
+                    col: x < 0 ? -1 : primitives.columnAt(x, this.widths, this.fixed, this.colPos, this.width)
+                };
+            },
+            // The sizes the core counts with, read from the DOM: the view's, the header's and a row's (one for all).
+            measure() {
+                const view = this.$refs.view;
+                if (!view)
+                    return;
+                this.viewWidth = view.clientWidth;
+                this.viewHeight = view.clientHeight;
+                const head = view.querySelector('thead tr');
+                if (head)
+                    this.headerHeight = head.getBoundingClientRect().height;
+                const row = view.querySelector('tbody tr');
+                if (row)
+                    this.rowHeight = row.getBoundingClientRect().height;
+                this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+                this.em = parseFloat(getComputedStyle(this.$el).fontSize) || this.rem;
+            }
+        },
+        created() {
+            const self = this;
+            self._wheelV = new primitives.WheelSteps();
+            self._wheelH = new primitives.WheelSteps();
+            self._typeAhead = new primitives.TypeAhead(SEARCH_PAUSE);
+        },
+        mounted() {
+            this.colPos = this.fixed;
+            this.selectStart();
+            const self = this;
+            self._resize = new ResizeObserver(() => this.measure());
+            self._resize.observe(this.$refs.view);
+            this.$nextTick(() => this.measure());
+        },
+        updated() {
+            // a row's height is known only once a row is there: the first rows, or the first column after none
+            if (!this.rowHeight && this.rowCount && this.columns.length)
+                this.measure();
+        },
+        beforeUnmount() {
+            const self = this;
+            self._resize?.disconnect();
+            clearTimeout(self._searchTimer);
+        }
+    }));
+
+})(a2v10.platform, a2v10.platform.Vue, a2v10.primitives);
 //# sourceMappingURL=a2v10-xaml.js.map
