@@ -23,8 +23,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
-		<PackageReference Include="Jint" Version="4.18.1" />
-		<PackageReference Include="A2v10.Data.Core" Version="10.1.7632" />
+		<PackageReference Include="Jint" Version="4.18.2" />
+		<PackageReference Include="A2v10.Data.Core" Version="10.1.7633"	 />
 		<PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.15" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.15" />
