@@ -100,6 +100,7 @@
 @Account.All=Todas las cuentas
 @Accounts=Plan de cuentas
 @Account.Browse=Seleccionar cuenta
+@Account.Choose=Elija una cuenta
 @AccountType=Tipo de cuenta
 @AccountType.Asset=Activos
 @AccountType.Liability=Pasivos
@@ -148,6 +149,8 @@
 @Credit=Haber
 @Chessboard=Matriz de cuentas
 @Chessboard.Header=Del debe al haber de las cuentas
+@AccountTurnover.Debit=Movimientos del debe
+@AccountTurnover.Credit=Movimientos del haber
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Solicitud de acceso

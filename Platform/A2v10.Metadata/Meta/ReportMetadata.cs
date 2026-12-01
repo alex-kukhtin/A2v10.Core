@@ -20,7 +20,8 @@ public enum ReportType
 {
     Turnover,
     TrialBalance,
-    Chessboard
+    Chessboard,
+    AccountTurnover
 }
 
 public sealed record ReportDefaultMetadata
@@ -41,28 +42,45 @@ public sealed record ReportMetadata
     [JsonIgnore]
     public ReportType Type { get => DeclaredType ?? throw new InvalidOperationException("The report has no 'type'"); init => DeclaredType = value; }
     public List<String> Groups { get; init; } = [];
-    public List<String> Filters { get; init; } = [];
     public List<String> Data { get; init; } = [];
     public ReportDefaultMetadata Defaults { get; init; } = new();
 
+    /* The filters the type adds come first, ahead of the file's: everything that reads a filter - the
+     * taskpad, the echo, the refusal, report_info - reads one list and never asks the type.
+     */
+    [JsonProperty("filters")]
+    private List<String> DeclaredFilters { get; init; } = [];
+    [JsonIgnore]
+    public List<String> Filters { get => [.. TypeFilters, .. DeclaredFilters]; init => DeclaredFilters = value; }
+
     // filters a run cannot go without: a trial balance across companies adds up and means nothing
-    public List<String> Required { get; init; } = [];
+    [JsonProperty("required")]
+    private List<String> DeclaredRequired { get; init; } = [];
+    [JsonIgnore]
+    public List<String> Required { get => [.. TypeFilters, .. DeclaredRequired]; init => DeclaredRequired = value; }
 
     // what a filter starts on when the page opens; the form of an endpoint's, keyed by filter
     public Dictionary<String, InitialMetadata> InitialValues { get; init; } = [];
 
-    /* What a type reads and whether its rows are the user's to choose: one row per type, so the load,
-     * the query and the page cannot disagree on it. A trial balance and a chessboard are fixed - an
-     * account per row, the sum - so 'groups', 'data' and 'defaults' on them would offer nothing.
+    /* What a type reads, what the user chooses in it and what it cannot go without: one row per type, so
+     * the load, the query and the page cannot disagree on it. A trial balance and a chessboard are fixed -
+     * an account per row, the sum. An account turnover breaks one account down by the analytics of its
+     * legs: the groups are chosen, the measure is the sum, and the account is a filter of the type - the
+     * report has no meaning without one, and an optional account is all of them, a trial balance.
      */
-    private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Choices)> _types = new()
+    private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Groups, Boolean Data, String[] Filters)> _types = new()
     {
-        [ReportType.Turnover] = (TableKind.Journal, true),
-        [ReportType.TrialBalance] = (TableKind.Ledger, false),
-        [ReportType.Chessboard] = (TableKind.Ledger, false),
+        [ReportType.Turnover] = (TableKind.Journal, true, true, []),
+        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, []),
+        [ReportType.Chessboard] = (TableKind.Ledger, false, false, []),
+        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc]),
     };
 
-    internal Boolean HasChoices => _types[Type].Choices;
+    internal Boolean ChoosesGroups => _types[Type].Groups;
+    internal Boolean ChoosesData => _types[Type].Data;
+
+    // not written is no type, and no filters of one: Check says so first
+    private String[] TypeFilters => DeclaredType is { } type ? _types[type].Filters : [];
 
     /* Both name filters, so both resolve against 'filters' and the surface - at load, where a wrong
      * name names the file. 'query' is the url's and a filter already is one; 'policy' has no registry
@@ -74,7 +92,7 @@ public sealed record ReportMetadata
         if (DeclaredType == null)
             throw new InvalidOperationException(
                 $"{file}: 'type' is not written. A report is one of {String.Join(", ", _types.Keys.Select(t => $"'{Camel(t)}'"))}");
-        var (kind, choices) = _types[Type];
+        var (kind, groups, data, typeFilters) = _types[Type];
         if (surface.Kind != kind)
             throw new InvalidOperationException(
                 $"{file}: a '{TypeName}' report reads a {Lower(kind)}, and surface {surface.Path} is a {Lower(surface.Kind)}");
@@ -82,13 +100,16 @@ public sealed record ReportMetadata
         if (!surface.AllColumns().Any(c => c.Type == ColumnType.Direction))
             throw new InvalidOperationException(
                 $"{file}: surface {surface.Path} has no field of type 'direction'. A '{TypeName}' report reads the sign of a row: what came in, what went out");
-        if (!choices)
-        {
-            foreach (var (key, list) in new[] { ("groups", Groups), ("data", Data), ("defaults", Defaults.Groups.Concat(Defaults.Data).ToList()) })
-                if (list.Count > 0)
-                    throw new InvalidOperationException(
-                        $"{file}: '{key}' on a '{TypeName}' report. Its rows are fixed - the user chooses nothing to group or show");
-        }
+        foreach (var (key, list, offered, what) in new[] {
+            ("groups", Groups, groups, "rows"), ("data", Data, data, "numbers"),
+            ("defaults", Defaults.Groups, groups, "rows"), ("defaults", Defaults.Data, data, "numbers") })
+            if (!offered && list.Count > 0)
+                throw new InvalidOperationException(
+                    $"{file}: '{key}' on a '{TypeName}' report. Its {what} are fixed - the user chooses nothing there");
+        foreach (var (key, list) in new[] { ("filters", DeclaredFilters), ("required", DeclaredRequired) })
+            foreach (var name in list.Where(typeFilters.Contains))
+                throw new InvalidOperationException(
+                    $"{file}: {key}: '{name}' - a '{TypeName}' report adds it itself, a required filter ahead of the others");
         foreach (var (key, picks, offered) in new[] { ("groups", Defaults.Groups, Groups), ("data", Defaults.Data, Data) })
             foreach (var name in picks.Where(n => !offered.Contains(n)))
                 throw new InvalidOperationException(

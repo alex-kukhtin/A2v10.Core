@@ -1,0 +1,10 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"description": "One account broken down by agent and item; the account is the type's filter (AccountTurnoverTests).",
+	"type": "accountTurnover",
+	"surface": "/ledger/national",
+	"groups": [ "Agent", "Item" ],
+	"filters": [ "Company" ],
+	"required": [ "Company" ],
+	"defaults": { "groups": [ "Agent" ] }
+}

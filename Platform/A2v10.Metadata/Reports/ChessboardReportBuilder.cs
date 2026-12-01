@@ -15,7 +15,7 @@ namespace A2v10.Metadata;
  * account's code, and the code is the key of the chart, so no join is needed to name a column.
  */
 internal class ChessboardReportBuilder(IServiceProvider serviceProvider, ReportMetadata report, TableMetadata source, AppPlatformId platformId)
-    : LedgerReportBuilder(serviceProvider, report, source, platformId)
+    : AccountRowsReportBuilder(serviceProvider, report, source, platformId)
 {
     internal override String Reading => """
         One row per debit account (Acc). Sum - its debit turnover within the period; Cross - where it came from: Key is the credit account, Sum the turnover between the two.

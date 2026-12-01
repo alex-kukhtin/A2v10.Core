@@ -100,6 +100,7 @@
 @Account.All=Все счета
 @Accounts=План счетов
 @Account.Browse=Выбор счёта
+@Account.Choose=Выберите счёт
 @AccountType=Тип счёта
 @AccountType.Asset=Активы
 @AccountType.Liability=Обязательства
@@ -148,6 +149,8 @@
 @Credit=Кредит
 @Chessboard=Шахматная ведомость
 @Chessboard.Header=С дебета в кредит счетов
+@AccountTurnover.Debit=Оборот по дебету
+@AccountTurnover.Credit=Оборот по кредиту
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Запрос доступа

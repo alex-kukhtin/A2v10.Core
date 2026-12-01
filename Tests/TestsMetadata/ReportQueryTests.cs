@@ -35,7 +35,7 @@ public class ReportQueryTests
         const String forged = "Store!x';exec Forged;--";
         var builder = await TurnoverAsync(Query(forged));
 
-        var sql = await builder.CreateSqlTextAsync();
+        var sql = builder.CreateSqlText();
 
         Assert.DoesNotContain("Forged", sql);
         Assert.DoesNotContain("x'", sql);
@@ -47,7 +47,7 @@ public class ReportQueryTests
     {
         var builder = await TurnoverAsync(Query("Item!Agent"));
 
-        var sql = await builder.CreateSqlTextAsync();
+        var sql = builder.CreateSqlText();
 
         Assert.Contains("[Group] = N'Item!Agent'", sql);
     }
@@ -63,7 +63,7 @@ public class ReportQueryTests
             await TestHost.GetService<DatabaseMetadataProvider>().GetEndpointAsync(null, "journal", "stock")).Storage;
         var document = journal.AllColumns().First(c => c.Name == "Document").RefTableCheck.Storage;
 
-        var sql = await builder.CreateSqlTextAsync();
+        var sql = builder.CreateSqlText();
 
         Assert.Contains($"left join {document.RefSourceName} r1", sql);
         Assert.Contains($"isnull(r1.[{document.Presentation}]", sql);

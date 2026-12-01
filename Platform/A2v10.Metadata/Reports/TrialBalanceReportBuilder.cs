@@ -23,7 +23,7 @@ namespace A2v10.Metadata;
  * is what shows an opening balance that does not add up, and such an account would blur it.
  */
 internal class TrialBalanceReportBuilder(IServiceProvider serviceProvider, ReportMetadata report, TableMetadata source, AppPlatformId platformId)
-    : LedgerReportBuilder(serviceProvider, report, source, platformId)
+    : AccountRowsReportBuilder(serviceProvider, report, source, platformId)
 {
     internal override String Reading => """
         One row per account (Acc). DtStart, CtStart - the balance before the period; DtSum, CtSum - the debit and the credit turnover within it; DtEnd, CtEnd - the balance at its end.
@@ -39,38 +39,6 @@ internal class TrialBalanceReportBuilder(IServiceProvider serviceProvider, Repor
     internal override IEnumerable<String> RowDetails => [OffBalance];
 
     private const String OffBalance = nameof(AccountType.OffBalance);
-
-    // the pair a balance is laid out into, by the side the account keeps it on
-    private static String Debit(String balance) => $"""
-        case a.[{Constants.FieldNames.NormalBalance}] when N'{nameof(NormalBalance.Debit)}' then {balance}
-            when N'{nameof(NormalBalance.Credit)}' then 0 else iif({balance} > 0, {balance}, 0) end
-        """;
-    private static String Credit(String balance) => $"""
-        case a.[{Constants.FieldNames.NormalBalance}] when N'{nameof(NormalBalance.Debit)}' then 0
-            when N'{nameof(NormalBalance.Credit)}' then -{balance} else iif({balance} < 0, -{balance}, 0) end
-        """;
-
-    /* The grain of J, beyond the account: a column per name some account is split by, holding the
-     * leg's value on those accounts and null on the rest - so an account not split by it keeps the
-     * account as its grain. The accounts come from the chart's file (SeedRow.SplitBy), not the table:
-     * the column list shapes the query, and a query is not composed from data.
-     */
-    internal (String Apply, String GroupBy) SplitGrain()
-    {
-        var acc = Constants.FieldNames.Acc;
-        var split = _acc.RefTableCheck.Storage.Rows
-            .SelectMany(r => r.SplitBy.Select(c => (Column: c, Account: r.Id)))
-            .GroupBy(x => x.Column, x => x.Account)
-            .ToList();
-        if (split.Count == 0)
-            return (String.Empty, String.Empty);
-        var values = split.Select(g => $"case when j.[{acc}] in ({String.Join(", ", g.Select(_acc.SqlLiteral))}) then j.[{g.Key}] end");
-        var names = split.Select(g => $"[{g.Key}]");
-        return ($"""
-
-                cross apply (values ({String.Join(", ", values)})) k({String.Join(", ", names)})
-            """, String.Concat(names.Select(n => $", k.{n}")));
-    }
 
     protected override String CreateBodySql()
     {

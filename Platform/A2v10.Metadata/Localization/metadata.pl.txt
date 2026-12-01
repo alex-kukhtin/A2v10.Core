@@ -100,6 +100,7 @@
 @Account.All=Wszystkie konta
 @Accounts=Plan kont
 @Account.Browse=Wybór konta
+@Account.Choose=Wybierz konto
 @AccountType=Typ konta
 @AccountType.Asset=Aktywa
 @AccountType.Liability=Zobowiązania
@@ -148,6 +149,8 @@
 @Credit=Ma
 @Chessboard=Zestawienie szachownicowe
 @Chessboard.Header=Ze strony Winien na stronę Ma kont
+@AccountTurnover.Debit=Obroty Winien
+@AccountTurnover.Credit=Obroty Ma
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Prośba o dostęp

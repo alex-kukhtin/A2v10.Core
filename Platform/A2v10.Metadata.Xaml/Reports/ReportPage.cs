@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Dynamic;
+using System.Linq;
 
 using A2v10.Xaml;
 using A2v10.System.Xaml;
@@ -33,14 +34,13 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
             ReportType.Turnover => new TurnoverReportPage(endpoint.Report, label, grouping),
             ReportType.TrialBalance => new TrialBalanceReportPage(endpoint.Report, label, grouping),
             ReportType.Chessboard => new ChessboardReportPage(endpoint.Report, label, grouping),
+            ReportType.AccountTurnover => new AccountTurnoverReportPage(endpoint.Report, label, grouping),
             _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
         };
     }
 
     public abstract UIElement CreatePage();
 
-    // what the user picks besides the period and the filters: groups and data; a fixed report has none
-    protected Boolean HasChoices => _report.HasChoices;
 
     protected Toolbar CreateToolbar()
     {
@@ -112,7 +112,9 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
                     Url = r.Endpoint,
                     ShowClear = true,
                     Highlight = true,
-                    Placeholder = $"@[{r.Column}.AllData]",
+                    // empty is 'all' only where a run takes it; a required filter left empty is refused, so it asks -
+                    // in the target's word, as the '.All' of a facet
+                    Placeholder = _report.Required.Contains(r.Column) ? $"@[{r.Target!.Model}.Choose]" : $"@[{r.Column}.AllData]",
                     Bindings = b =>
                     {
                         b.SetBinding(nameof(SelectorSimple.Value), new Bind($"Filter.{r.Column}"));
@@ -120,7 +122,7 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
                 };
             }
         }
-        if (!HasChoices)
+        if (!_report.ChoosesGroups && !_report.ChoosesData)
             return new Taskpad()
             {
                 CssClass = "report-taskpad bg-primary",
@@ -131,6 +133,13 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
                     }
                 ]
             };
+
+        // the filters, then a tab per axis the type lets the user choose on
+        List<(String Value, String Label, Func<UIElement> Pane)> tabs = [("", "@[Filters]", () => new Grid(_xamlServiceProvider) { Children = [.. filters()] })];
+        if (_report.ChoosesGroups)
+            tabs.Add(("g", "@[Grouping]", CreateGroupingPane));
+        if (_report.ChoosesData)
+            tabs.Add(("d", "@[Data]", CreateDataPane));
 
         return new Taskpad()
         {
@@ -144,50 +153,11 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
                             new TabBar() {
                                 Margin = Thickness.FromString("-9px,0,0,11px"),
                                 Bindings = b => b.SetBinding(nameof(TabBar.Value), new Bind("Filter.Tab")),
-                                Buttons = [
-                                    new TabButton()
-                                    {
-                                        ActiveValue = "",
-                                        Content = "@[Filters]",
-                                    },
-                                    new TabButton()
-                                    {
-                                        ActiveValue = "g",
-                                        Content = "@[Grouping]"
-                                    },
-                                    new TabButton()
-                                    {
-                                        ActiveValue = "d",
-                                        Content = "@[Data]"
-                                    }
-                                ]
+                                Buttons = [.. tabs.Select(t => new TabButton() { ActiveValue = t.Value, Content = t.Label })]
                             },
                             new Switch() {
                                 Bindings = b => b.SetBinding(nameof(Switch.Expression), new Bind("Filter.Tab")),
-                                Cases = [
-                                    new Case()
-                                    {
-                                        Value = "",
-                                        Children = [
-                                            new Grid(_xamlServiceProvider) {
-                                                Children = [..filters()],
-                                            }
-                                        ]
-                                    },
-                                    new Case()
-                                    {
-                                        Value = "g",
-                                        Children = [
-                                            CreateGroupingPane()
-                                        ]
-                                    },
-                                    new Case() {
-                                        Value = "d",
-                                        Children = [
-                                            CreateDataPane()
-                                        ]
-                                    }
-                                ]
+                                Cases = [.. tabs.Select(t => new Case() { Value = t.Value, Children = [t.Pane()] })]
                             }
                         ]
                     }

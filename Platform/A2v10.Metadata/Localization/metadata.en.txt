@@ -100,6 +100,7 @@
 @Account.All=All accounts
 @Accounts=Chart of accounts
 @Account.Browse=Select account
+@Account.Choose=Choose an account
 @AccountType=Account type
 @AccountType.Asset=Assets
 @AccountType.Liability=Liabilities
@@ -148,6 +149,8 @@
 @Credit=Credit
 @Chessboard=Account matrix
 @Chessboard.Header=From the debit to the credit of accounts
+@AccountTurnover.Debit=Debit turnover
+@AccountTurnover.Credit=Credit turnover
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Access request

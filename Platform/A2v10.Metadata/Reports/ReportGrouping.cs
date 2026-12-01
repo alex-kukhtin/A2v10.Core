@@ -176,32 +176,27 @@ internal class ReportGrouping
         };
     }
 
-    internal String RepInfoSql()
+    /* The picks the taskpad offers, one list per axis the type lets the user choose on: the picked ones
+     * first in the order picked, then the rest. An axis the type fixes sends no list - its page shows none.
+     */
+    internal String RepInfoSql(Boolean groups, Boolean data)
     {
-        var otherItems = TypedReportItems(ReportItemKind.Grouping).Except(Grouping);
-        var otherData = TypedReportItems(ReportItemKind.Data).Except(Data);
+        String Info(String name, ReportItemKind kind, List<ReportItemMetadata> picked)
+        {
+            var rows = picked.Union(TypedReportItems(kind).Except(picked)).Select((c, ix) =>
+                $"(N'{c.Column}', N'{c.LocalizeLabel()}', {ix + 1}, {(picked.Any(p => p.Column == c.Column) ? 1 : 0)})");
+            return $"""
+                select [{name}!TGInfo!Array] = null, Id, [Label], [Order!!RowNumber] = [Order], [Checked] = cast([Checked] as bit)
+                from (values
+                {String.Join(",\n", rows)}
+                ) i(Id, [Label], [Order], [Checked])
+                order by [Order];
+                """;
+        }
 
-        String isCheckedGroup(ReportItemMetadata item)
-            => Grouping.Any(c => c.Column == item.Column) ? "1" : "0";
-
-        String isCheckedData(ReportItemMetadata item)
-            => Data.Any(c => c.Column == item.Column) ? "1" : "0";
-
-        var items = Grouping.Union(otherItems).Select((c, ix) => $"(N'G', N'{c.Column}', N'{c.LocalizeLabel()}', {ix + 1}, {isCheckedGroup(c)})");
-        var dataItems = Data.Union(otherData).Select((c, ix) => $"(N'D', N'{c.Column}', N'{c.LocalizeLabel()}', {ix + 1}, {isCheckedData(c)})");
-
-        return $"""
-        declare @grptmp table (Kind nchar(1), Id nvarchar(255), Label nvarchar(255), [Order] int, Checked bit);
-        insert into @grptmp (Kind, Id, Label, [Order], [Checked]) values
-        {String.Join(",\n", items)};
-        insert into @grptmp (Kind, Id, Label, [Order], [Checked]) values
-        {String.Join(",\n", dataItems)};
-        
-        select [GroupingInfo!TGInfo!Array] = null, Id, [Label], [Order!!RowNumber] = [Order], [Checked] 
-        from @grptmp where Kind = N'G' order by [Order];
-
-        select [DataInfo!TGInfo!Array] = null, Id, [Label], [Order!!RowNumber] = [Order], [Checked] 
-        from @grptmp where Kind = N'D' order by [Order];
-        """;
+        return String.Join("\n\n", new[] {
+            groups ? Info("GroupingInfo", ReportItemKind.Grouping, Grouping) : null,
+            data ? Info("DataInfo", ReportItemKind.Data, Data) : null
+        }.OfType<String>());
     }
 }

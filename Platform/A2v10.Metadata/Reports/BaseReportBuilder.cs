@@ -96,6 +96,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
         ReportType.Turnover => new TurnoverReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.TrialBalance => new TrialBalanceReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.Chessboard => new ChessboardReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.AccountTurnover => new AccountTurnoverReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
     };
 
@@ -105,10 +106,54 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     internal void SetGrouping(ExpandoObject prms) =>
         _grouping = new ReportGrouping(_report, _source, prms);
 
-    public abstract Task<IDataModel> LoadReportModelAsync(String? dataSource, ExpandoObject prms);
+    public async Task<IDataModel> LoadReportModelAsync(String? dataSource, ExpandoObject prms)
+    {
+        SetGrouping(prms);
+        return await _dbContext.LoadModelSqlAsync(dataSource, CreateSqlText(), dbprms =>
+        {
+            dbprms.AddBigInt("@UserId", _currentUser.Identity.Id);
+            dbprms
+             .AddDateFromQuery("@From", prms, "From")
+             .AddDateFromQuery("@To", prms, "To")
+             .AddBitFromQuery("@Run", prms, "Run")
+             .AddStringFromQuery("@Tab", prms, "Tab");
+            AddFilterParameters(dbprms, prms);
+        });
+    }
 
-    // what the user picks besides the period and the filters: groups and data; a fixed report has none
-    protected Boolean HasChoices => _report.HasChoices;
+    // the statements between the period and the echo of the filters; @From, @end and @Run are declared
+    protected abstract String CreateBodySql();
+
+    /* The frame every type shares: the gate, the period, the start and the refusal of the filters, the
+     * echo of what was asked, the objects the filters point at; the picks offered when there are any.
+     */
+    internal String CreateSqlText()
+    {
+        var filterFields = _grouping.Filters.Select(f => $"[{f.Column}!T{f.Column}!RefId] = {SqlExtensions.ColumnParam(f.Column)}");
+        var filterSql = filterFields.Any() ? $"{String.Join(", ", filterFields)}, " : String.Empty;
+        var groupSql = _report.ChoosesGroups ? $"[Group] = N'{_grouping.GroupColumns()}', " : String.Empty;
+
+        return $"""
+        set nocount on;
+        set transaction isolation level read uncommitted;
+        {GateSql()}
+
+        declare @now date = getdate();
+        set @From = isnull(@From, datefromparts(year(@now), month(@now), 1));
+        set @To = isnull(@To, eomonth(@From));
+        declare @end date = dateadd(day, 1, @To);
+        {FilterStartSql()}
+
+        {CreateBodySql()}
+
+        select [Filter!TFilter!Object] = null, {filterSql}{groupSql}
+            [Period.From!TPeriod!] = @From, [Period.To!TPeriod!] = @To, Run = @Run, Tab = @Tab;
+
+        {_grouping.FilterMapsSql()}
+
+        {_grouping.RepInfoSql(_report.ChoosesGroups, _report.ChoosesData)}
+        """;
+    }
 
     /* What a type means to the model, the third half beside the query and the page. Here and not in the tools
      * so that they never ask the type; abstract, so a fourth type does not build without it.
@@ -129,31 +174,38 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
 
     public virtual String CreateTemplate()
     {
-        var choices = HasChoices ? """
+        // each axis the type offers is picked, and a run without a pick on it is refused before it starts
+        var groups = _report.ChoosesGroups ? """
             let group = this.GroupingInfo.filter(f => f.Checked).map(f => f.Id).join('!');
-            let datinfo = this.DataInfo.filter(f => f.Checked).map(f => f.Id).join('!');
-
             if (!group) {
                 ctrl.$alert(`@[Report.Error.AtLeastGroup]`);
                 return;
             }
-
+            filter.Group = group;
+            """ : String.Empty;
+        var data = _report.ChoosesData ? """
+            let datinfo = this.DataInfo.filter(f => f.Checked).map(f => f.Id).join('!');
             if (!datinfo) {
                 ctrl.$alert(`@[Report.Error.AtLeastData]`);
                 return;
             }
-
+            filter.Data = datinfo;
+            """ : String.Empty;
+        // a run is a reload of the page, and a page that fails to load is a tab the shell closes:
+        // the server refusal stays for report_query and a bare url, the page stops before it.
+        // The required filters are the page's only validators, so an invalid page is an empty one of them
+        var validators = String.Join(",\n", _report.Required.Select(r => $"'Filter.{r}': `@[Error.Required]`"));
+        var choices = $$"""
+            if (this.$invalid) {
+                ctrl.$alert(`@[Report.Error.FilterRequired]`);
+                return;
+            }
             let filter = {
                 Run : true,
-                Group: group,
-                Data: datinfo,
                 Tab : repFilter.Tab
             };
-            """ : """
-            let filter = {
-                Run : true,
-                Tab : repFilter.Tab
-            };
+            {{groups}}
+            {{data}}
             """;
 
         return $$"""
@@ -168,6 +220,9 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
                 'TRoot.$AlertVisible'() { return this.$$Dirty && !this.$$Loading && this.Filter.Run; },
                 'TRoot.$SheetPageClass'() { return this.$AlertVisible ? 'sheet-dirty' : undefined },
                 {{TemplateProperties}}
+            },
+            validators: {
+                {{validators}}
             },
             commands: {
                 generate
