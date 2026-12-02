@@ -32,7 +32,35 @@ public class SingleContent
             </DataGrid>
             """));
         Assert.AreEqual("Element 'DataGridColumn': content property 'Content' takes one object; a second child at line 4, position 10. " +
-            "Wrap the children in <Group>: it renders no element of its own.", ex.Message);
+            "Wrap elements in <Group>: it renders no element of its own. Text with <Break/>, <Bold> and the like - in <Text>.", ex.Message);
+    }
+
+    [TestMethod]
+    public void HtmlTextAndCDataAreOneString()
+    {
+        // XML splits the character data into Text and CDATA; Html takes the one string they make
+        var html = Load("""
+            <Html xmlns="clr-namespace:A2v10.Xaml;assembly=A2v10.Xaml">Macros:<![CDATA[<ul><li>{p}</li></ul>]]></Html>
+            """) as Html;
+        Assert.IsNotNull(html);
+        Assert.AreEqual("Macros:<ul><li>{p}</li></ul>", html.Content);
+    }
+
+    [TestMethod]
+    public void TextTakesTextWithInlines()
+    {
+        // the hint for text: Text holds strings and inlines, Group holds elements only
+        var col = Load("""
+            <DataGrid xmlns="clr-namespace:A2v10.Xaml;assembly=A2v10.Xaml">
+                <DataGridColumn>
+                    <Text>one<Break/>two</Text>
+                </DataGridColumn>
+            </DataGrid>
+            """) as DataGrid;
+        Assert.IsNotNull(col);
+        var text = col.Columns[0].Content as Text;
+        Assert.IsNotNull(text);
+        Assert.AreEqual(3, text.Inlines.Count);
     }
 
     [TestMethod]

@@ -12,8 +12,10 @@ public class AppXamlReaderService : XamlReaderService
 		_options = new XamlServicesOptions([])
 		{
 			// the reader does not know which container renders nothing; a wrapper that does
-			// (Block, StackPanel) passes validation and shifts the layout unseen
-			SingleContentHint = "Wrap the children in <Group>: it renders no element of its own.",
+			// (Block, StackPanel) passes validation and shifts the layout unseen.
+			// Group holds elements only (UIElementCollection) - text in it is a second error;
+			// text with inlines needs Text (InlineCollection: strings and inlines), an inline <span>
+			SingleContentHint = "Wrap elements in <Group>: it renders no element of its own. Text with <Break/>, <Bold> and the like - in <Text>.",
 			OnCreateReader = (rdr) =>
 			{
 				rdr.InjectService<IXamlPartProvider>(partProvider);
