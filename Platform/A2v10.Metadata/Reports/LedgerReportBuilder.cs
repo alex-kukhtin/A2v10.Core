@@ -64,13 +64,16 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
     }
 }
 
-/* A fixed report over a ledger - trialBalance, chessboard: a row per account, nothing picked but the
- * period and the filters; a subset of either would not add up.
+/* A fixed report over a ledger - trialBalance, chessboard, accountSchema: a row per account, nothing
+ * picked but the period and the filters; a subset of either would not add up.
  */
 internal abstract class AccountRowsReportBuilder(IServiceProvider serviceProvider, ReportMetadata report, TableMetadata source, AppPlatformId platformId)
     : LedgerReportBuilder(serviceProvider, report, source, platformId)
 {
-    internal override IReadOnlyList<String> RowGroups => [Constants.FieldNames.Acc];
+    // the column of the leg a row is per
+    protected virtual String RowAccount => Constants.FieldNames.Acc;
+
+    internal override IReadOnlyList<String> RowGroups => [RowAccount];
 
     // the account is the row itself here, where a turnover's group is an object on it
     internal override ExpandoObject? RowGroup(ExpandoObject node, String group)

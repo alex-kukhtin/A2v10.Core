@@ -97,6 +97,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
         ReportType.TrialBalance => new TrialBalanceReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.Chessboard => new ChessboardReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.AccountTurnover => new AccountTurnoverReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.AccountSchema => new AccountSchemaReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
     };
 
@@ -162,6 +163,8 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     internal abstract String Reading { get; }
     internal virtual IEnumerable<String> Measures => _report.Data;
     internal abstract IEnumerable<String> RowNumbers { get; }
+    // the numbers over all rows: a row's own, unless the total holds what no row does (an account schema's balance)
+    internal virtual IEnumerable<String> SummaryNumbers => RowNumbers;
     // what a row carries besides its numbers: nothing to sort or sum by
     internal virtual IEnumerable<String> RowDetails => [];
     // what a row is per, after the load: the depth of the tree, each level one name

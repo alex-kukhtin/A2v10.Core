@@ -146,14 +146,18 @@ internal sealed class ScenarioRunner(IServiceScopeFactory scopeFactory)
      * report adds up all of it, so its numbers are this scenario's only where a record of the scenario restricts
      * them: a filter by one keeps every row; otherwise a row is the scenario's when a group of it is one of its
      * records. A step restricted by neither is refused: its numbers would depend on which scenarios ran before.
+     * The summary adds up every row, so it is the scenario's only under such a filter.
      */
     async Task ExpectReportAsync(String at, ExpandoObject step)
     {
         var expected = Required<List<Object>>(step, "rows");
+        var summary = Get(step, "summary") as ExpandoObject;
         var filter = Get(step, "filter") as ExpandoObject;
         var byFilter = filter != null && filter.Any(f => f.Value is ExpandoObject eo && RefName(eo) != null);
         if (!byFilter && !expected.Any(row => row is ExpandoObject eo && eo.Any(f => f.Value is ExpandoObject v && RefName(v) != null)))
             throw new ScenarioException($"{at}: neither 'filter' nor a row names a record of this scenario - the run's database is shared, so these numbers are not the scenario's");
+        if (summary != null && !byFilter)
+            throw new ScenarioException($"{at}: 'summary' without a 'filter' by a record of this scenario - it adds up the run's shared database");
 
         var args = new Dictionary<String, Object?>
         {
@@ -169,6 +173,8 @@ internal sealed class ScenarioRunner(IServiceScopeFactory scopeFactory)
             && _records.Values.Any(r => r.At.Trim('/') == target.Path.Trim('/') && Same(r.Id, id)));
 
         MatchSet(at, expected, [.. report.Rows.Cast<IDictionary<String, Object?>>().Where(row => byFilter || Own(row))]);
+        if (summary != null)
+            Match(summary, report.Summary, $"{at}: summary");
     }
 
     // every expected row matches one actual row of its own, and no actual row is left over

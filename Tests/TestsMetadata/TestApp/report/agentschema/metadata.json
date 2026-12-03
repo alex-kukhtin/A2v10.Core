@@ -1,0 +1,8 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"description": "One account as a T-account; the account is the type's filter (AccountSchemaTests).",
+	"type": "accountSchema",
+	"surface": "/ledger/national",
+	"filters": [ "Company" ],
+	"required": [ "Company" ]
+}

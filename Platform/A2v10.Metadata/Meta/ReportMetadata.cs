@@ -21,7 +21,8 @@ public enum ReportType
     Turnover,
     TrialBalance,
     Chessboard,
-    AccountTurnover
+    AccountTurnover,
+    AccountSchema
 }
 
 public sealed record ReportDefaultMetadata
@@ -66,7 +67,8 @@ public sealed record ReportMetadata
      * the load, the query and the page cannot disagree on it. A trial balance and a chessboard are fixed -
      * an account per row, the sum. An account turnover breaks one account down by the analytics of its
      * legs: the groups are chosen, the measure is the sum, and the account is a filter of the type - the
-     * report has no meaning without one, and an optional account is all of them, a trial balance.
+     * report has no meaning without one, and an optional account is all of them, a trial balance. An
+     * account schema is that account fixed: its balance, and its turnover by the corresponding account.
      */
     private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Groups, Boolean Data, String[] Filters)> _types = new()
     {
@@ -74,6 +76,7 @@ public sealed record ReportMetadata
         [ReportType.TrialBalance] = (TableKind.Ledger, false, false, []),
         [ReportType.Chessboard] = (TableKind.Ledger, false, false, []),
         [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc]),
+        [ReportType.AccountSchema] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc]),
     };
 
     internal Boolean ChoosesGroups => _types[Type].Groups;
