@@ -13,9 +13,26 @@
 @Admin.Error.SelfAdmin=You cannot take the administrator role from yourself
 @Admin.BoundaryAll=Nothing ticked means the whole network
 ;
+; Profile (/_profile)
+@Profile.Title=User profile
+@Profile.Personal=Personalization
+@Profile.Defaults=Defaults
+@Profile.Language=Language
+@Profile.Theme=Theme
+@Profile.Theme.Light=Light
+@Profile.Theme.Dark=Dark
+@Profile.Theme.Auto=As in the system
+@Profile.Change=Change
+@Profile.Update=Update
+;
 ; Roles
 @Role.Admin=Administrator
 @Role.Everyone=All users
+;
+; Attachments (/attachment)
+@Attachments=Attachments
+@Attachment.Upload=Upload a file
+@Attachment.Empty=This item has no attachments yet
 ;
 ; Commands
 @Add=Add
@@ -40,14 +57,18 @@
 ; Validation and errors
 @Error.Required=Required field
 @Error.Duplicate=This value already exists
+@Error.Lookup.NotUnique=The value is not unique: several records have it
 @Error.Owner=The selected record belongs to another owner
 @Error.Delete.Used=The item cannot be deleted: it is in use
 @Error.Element.RowVersion=The item was changed by another user. Open it again
+@Error.Element.IsSystem=This record belongs to the system and cannot be changed
 @Error.Document.RowVersion=The document was changed by another user. Open it again
 @Error.Document.NoCompany=A document without a company cannot be posted
 @Error.Document.AlreadyPosted=The document is already posted
+@Error.Document.Deleted=The document is deleted and cannot be posted
 @Error.Document.NotPosted=The document is not posted
 @Error.Document.AlreadyApplied=The document is posted and cannot be changed
+@Error.Document.BasedOnNotFound=The document to base on is not found
 ;
 ; Folders and tags
 @Folder=Folder
@@ -57,12 +78,14 @@
 @Tags=Tags
 @Color=Color
 @Tag.Choose=Choose tags
+@Tag.Settings=Settings
 @Filter.Tag.All=All tags
 ;
 ; Operations - the platform's table; Operation.<code> is the application's
 @Operation=Operation
 @Operation.All=All operations
 @Operation.Browse=Select operation
+@User.Browse=Select user
 ;
 ; Set of states - StateRole
 @StateRole=Stage
@@ -72,7 +95,12 @@
 @StateRole.Success=Succeeded
 @StateRole.Failure=Failed
 ;
-; Chart of accounts - AccountType, NormalBalance
+; Chart of accounts - the model Account (the application writes "model": "Account"), AccountType, NormalBalance
+@Account=Account
+@Account.All=All accounts
+@Accounts=Chart of accounts
+@Account.Browse=Select account
+@Account.Choose=Choose an account
 @AccountType=Account type
 @AccountType.Asset=Assets
 @AccountType.Liability=Liabilities
@@ -91,6 +119,7 @@
 @InOut=Direction
 @Acc=Account
 @CorrAcc=Corr. account
+@CorrAcc.AllData=All corr. accounts
 ;
 ; Reports
 @Report=Report
@@ -100,6 +129,7 @@
 @Report.NotYetBuild=The report has not been run yet.
 @Report.Error.AtLeastGroup=Select at least one grouping
 @Report.Error.AtLeastData=Select at least one measure
+@Report.Error.FilterRequired=Select a value for the required filter
 @Period=Period
 @Grouping=Grouping
 @Data=Measures
@@ -116,8 +146,17 @@
 @TrialBalance.Start=Opening balance
 @TrialBalance.Turnover=Turnover
 @TrialBalance.End=Closing balance
-@Account=Account
 @Debit=Debit
 @Credit=Credit
 @Chessboard=Account matrix
 @Chessboard.Header=From the debit to the credit of accounts
+@AccountTurnover.Debit=Debit turnover
+@AccountTurnover.Credit=Credit turnover
+;
+; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
+@OAuthConsentPrompt=Access request
+@OAuthConsentText=requests access to the application on your behalf, with your rights
+@OAuthConsentRedirect=Access will be passed to
+@OAuthConsentLoopback=This is a program on your computer. Allow only if you have just connected it yourself
+@OAuthAllow=Allow
+@OAuthDeny=Deny

@@ -71,10 +71,23 @@ internal class AccountTurnoverReportPage(ReportMetadata report, String label, Re
                                 b.SetBinding(nameof(Sheet.If), new Bind("Filter.Run"));
                                 b.SetBinding(nameof(Sheet.Stale), new Bind("Root.$AlertVisible"));
                             },
+                            // the totals of the turnover colored by side, the cross columns before each repeat as the data does
                             Columns = [
                                 new SheetColumn() { Width = Length.FromString("16px") },
                                 new SheetColumn() { Width = Length.FromString("4rem") },
-                                new SheetColumn() { MinWidth = Length.FromString("20rem") }
+                                new SheetColumn() { MinWidth = Length.FromString("20rem") },
+                                new SheetColumn("Auto"), new SheetColumn("Auto"),
+                                new SheetColumnGroup() {
+                                    Columns = { new SheetColumn("Auto") },
+                                    Bindings = b => b.SetBinding(nameof(SheetColumnGroup.ItemsSource), new Bind("RepData.DtCross"))
+                                },
+                                new SheetColumn("Auto+G"),
+                                new SheetColumnGroup() {
+                                    Columns = { new SheetColumn("Auto") },
+                                    Bindings = b => b.SetBinding(nameof(SheetColumnGroup.ItemsSource), new Bind("RepData.CtCross"))
+                                },
+                                new SheetColumn("Auto+R"),
+                                new SheetColumn("Auto"), new SheetColumn("Auto")
                             ],
                             Header = [..CreateSheetHeader()],
                             Sections = [

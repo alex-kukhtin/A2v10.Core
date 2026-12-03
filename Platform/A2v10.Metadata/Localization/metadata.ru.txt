@@ -119,6 +119,7 @@
 @InOut=Направление
 @Acc=Счёт
 @CorrAcc=Корр. счёт
+@CorrAcc.AllData=Все корр. счета
 ;
 ; Reports
 @Report=Отчёт

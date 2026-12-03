@@ -111,7 +111,7 @@ internal partial class XamlBuilder
      * Nothing referenced, nothing drawn: an empty link navigates to '/edit/null'. 'reference' is the
      * path to the property holding it.
      */
-    private static Hyperlink DocumentHyperlink(String reference) => new()
+    internal static Hyperlink DocumentHyperlink(String reference) => new()
     {
         Bindings = b =>
         {

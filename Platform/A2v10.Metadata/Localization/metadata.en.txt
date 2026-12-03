@@ -119,6 +119,7 @@
 @InOut=Direction
 @Acc=Account
 @CorrAcc=Corr. account
+@CorrAcc.AllData=All corr. accounts
 ;
 ; Reports
 @Report=Report

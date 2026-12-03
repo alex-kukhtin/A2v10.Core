@@ -27,8 +27,6 @@ internal class AccountSchemaReportBuilder(IServiceProvider serviceProvider, Repo
         A leg with no other side (an opening balance, an off-balance account) is in the summary and in no row.
         """;
 
-    protected override String RowAccount => Constants.FieldNames.CorrAcc;
-
     internal override IEnumerable<String> RowNumbers => ["DtSum", "CtSum"];
 
     internal override IEnumerable<String> SummaryNumbers => ["DtStart", "CtStart", "DtSum", "CtSum", "DtEnd", "CtEnd"];

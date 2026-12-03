@@ -13,9 +13,26 @@
 @Admin.Error.SelfAdmin=Нельзя снять с себя роль администратора
 @Admin.BoundaryAll=Ничего не отмечено — вся сеть
 ;
+; Profile (/_profile)
+@Profile.Title=Профиль пользователя
+@Profile.Personal=Персонализация
+@Profile.Defaults=Умолчания
+@Profile.Language=Язык
+@Profile.Theme=Тема
+@Profile.Theme.Light=Светлая
+@Profile.Theme.Dark=Тёмная
+@Profile.Theme.Auto=Как в системе
+@Profile.Change=Изменить
+@Profile.Update=Обновить
+;
 ; Roles
 @Role.Admin=Администратор
 @Role.Everyone=Все пользователи
+;
+; Attachments (/attachment)
+@Attachments=Вложения
+@Attachment.Upload=Добавить файл
+@Attachment.Empty=У этого элемента ещё нет вложений
 ;
 ; Commands
 @Add=Добавить
@@ -40,14 +57,18 @@
 ; Validation and errors
 @Error.Required=Обязательное поле
 @Error.Duplicate=Такое значение уже существует
+@Error.Lookup.NotUnique=Значение не уникально: его имеют несколько записей
 @Error.Owner=Выбранная запись принадлежит другому владельцу
 @Error.Delete.Used=Невозможно удалить элемент, он используется в системе
 @Error.Element.RowVersion=Элемент изменён другим пользователем. Откройте его заново
+@Error.Element.IsSystem=Эта запись принадлежит системе, изменить её невозможно
 @Error.Document.RowVersion=Документ изменён другим пользователем. Откройте его заново
 @Error.Document.NoCompany=Документ без компании не проводится
 @Error.Document.AlreadyPosted=Документ уже проведён
+@Error.Document.Deleted=Документ удалён, провести его невозможно
 @Error.Document.NotPosted=Документ не проведён
 @Error.Document.AlreadyApplied=Документ проведён, изменить его невозможно
+@Error.Document.BasedOnNotFound=Документ-основание не найден
 ;
 ; Folders and tags
 @Folder=Папка
@@ -57,12 +78,14 @@
 @Tags=Признаки
 @Color=Цвет
 @Tag.Choose=Выберите признаки
+@Tag.Settings=Настройки
 @Filter.Tag.All=Все признаки
 ;
 ; Operations - the platform's table; Operation.<code> is the application's
 @Operation=Операция
 @Operation.All=Все операции
 @Operation.Browse=Выбор операции
+@User.Browse=Выбор пользователя
 ;
 ; Set of states - StateRole
 @StateRole=Этап
@@ -72,7 +95,12 @@
 @StateRole.Success=Успешно
 @StateRole.Failure=Неуспешно
 ;
-; Chart of accounts - AccountType, NormalBalance
+; Chart of accounts - the model Account (the application writes "model": "Account"), AccountType, NormalBalance
+@Account=Счёт
+@Account.All=Все счета
+@Accounts=План счетов
+@Account.Browse=Выбор счёта
+@Account.Choose=Выберите счёт
 @AccountType=Тип счёта
 @AccountType.Asset=Активы
 @AccountType.Liability=Обязательства
@@ -91,6 +119,7 @@
 @InOut=Направление
 @Acc=Счёт
 @CorrAcc=Корр. счёт
+@CorrAcc.AllData=Все корр. счета
 ;
 ; Reports
 @Report=Отчёт
@@ -100,6 +129,7 @@
 @Report.NotYetBuild=Отчёт ещё не сформирован.
 @Report.Error.AtLeastGroup=Выберите хотя бы одну группировку
 @Report.Error.AtLeastData=Выберите хотя бы один показатель
+@Report.Error.FilterRequired=Выберите значение обязательного фильтра
 @Period=Период
 @Grouping=Группировка
 @Data=Показатели
@@ -116,8 +146,17 @@
 @TrialBalance.Start=Сальдо на начало
 @TrialBalance.Turnover=Обороты за период
 @TrialBalance.End=Сальдо на конец
-@Account=Счёт
 @Debit=Дебет
 @Credit=Кредит
 @Chessboard=Шахматная ведомость
 @Chessboard.Header=С дебета в кредит счетов
+@AccountTurnover.Debit=Оборот по дебету
+@AccountTurnover.Credit=Оборот по кредиту
+;
+; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
+@OAuthConsentPrompt=Запрос доступа
+@OAuthConsentText=запрашивает доступ к приложению от вашего имени — с вашими правами
+@OAuthConsentRedirect=Доступ будет передан на
+@OAuthConsentLoopback=Это программа на вашем компьютере. Разрешайте, только если только что подключили её сами
+@OAuthAllow=Разрешить
+@OAuthDeny=Отказать

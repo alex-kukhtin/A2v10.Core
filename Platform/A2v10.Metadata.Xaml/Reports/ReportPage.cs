@@ -36,11 +36,57 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
             ReportType.Chessboard => new ChessboardReportPage(endpoint.Report, label, grouping),
             ReportType.AccountTurnover => new AccountTurnoverReportPage(endpoint.Report, label, grouping),
             ReportType.AccountSchema => new AccountSchemaReportPage(endpoint.Report, label, grouping),
+            ReportType.AccountEntries => new AccountEntriesReportPage(endpoint.Report, label, grouping, endpoint.Surface),
             _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
         };
     }
 
     public abstract UIElement CreatePage();
+
+    /* A turnover: the number, and a choice of the reports behind it when the report names any - always a
+     * popover, a click alone opens nothing. 'entries' fit every row; a 'drilldown' report shows on the rows
+     * of its accounts ($drilldownN of the row, TrialBalanceReportBuilder). 'row' is the node a command is
+     * handed (BaseReportBuilder.OpenFunction); an item is named as the menu names the report.
+     */
+    protected SheetCell TurnoverCell(String path, String row)
+    {
+        String RowPath(String name) => row.Length == 0 ? name : $"{row}.{name}";
+
+        Hyperlink Item(String target, String command, String? fits) => new()
+        {
+            Content = MetadataExtensions.ReportLabel(target.Split('/')[^1]),
+            Wrap = WrapMode.NoWrap,
+            Bindings = b =>
+            {
+                var open = new BindCmdExec(command);
+                open.BindImpl.SetBinding(nameof(BindCmd.Argument), row.Length == 0 ? new Bind() : new Bind(row));
+                b.SetBinding(nameof(Hyperlink.Command), open);
+                if (fits != null)
+                    b.SetBinding(nameof(Hyperlink.If), new Bind(RowPath(fits)));
+            }
+        };
+
+        var drilldown = _report.DrilldownTargets;
+        if (_report.Entries.Count == 0 && drilldown.Count == 0)
+            return new SheetCell() { Bindings = b => b.SetBinding(nameof(SheetCell.Content), new BindSum(path)) };
+        return new SheetCell()
+        {
+            Content = new Popover()
+            {
+                Background = PopoverBackgroundStyle.White,
+                Bindings = b => b.SetBinding(nameof(Popover.Text), new BindSum(path)),
+                Content = new StackPanel()
+                {
+                    Gap = GapSize.FromString("4px"),
+                    Padding = Thickness.FromString("4px"),
+                    Children = [
+                        .. _report.Entries.Select((t, i) => Item(t, ReportMetadata.EntriesCommand(i), null)),
+                        .. drilldown.Select((t, i) => Item(t, ReportMetadata.DrilldownCommand(i), ReportMetadata.DrilldownFits(i)))
+                    ]
+                }
+            }
+        };
+    }
 
 
     protected Toolbar CreateToolbar()

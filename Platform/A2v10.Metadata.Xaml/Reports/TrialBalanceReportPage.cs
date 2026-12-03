@@ -49,7 +49,8 @@ internal class TrialBalanceReportPage(ReportMetadata report, String label, Repor
                                 b.SetBinding(nameof(SheetCell.Tip), new Bind("Name"));
                             }
                         },
-                        ..pairs.Select(p => Sum(p))
+                        // the turnover of the account opens its entries; a balance is not of the period
+                        ..pairs.Select(p => p is "DtSum" or "CtSum" ? TurnoverCell(p, String.Empty) : Sum(p))
                     ]
                 }
             ]

@@ -21,6 +21,27 @@
             }
         },
         {
+            "if": { "properties": { "type": { "const": "accountEntries" } } },
+            "then": {
+                "description": "A row per leg of the account, the measure is the ledger's sum: no subset to offer, only 'filters'. The account (required) and the corresponding one (optional) are the type's own filters: neither is written in 'filters' or 'required'.",
+                "properties": { "groups": false, "data": false, "defaults": false }
+            }
+        },
+        {
+            "if": { "not": { "properties": { "type": { "enum": [ "trialBalance", "accountSchema" ] } } } },
+            "then": {
+                "description": "Only the turnover of a trial balance and of an account schema is broken down.",
+                "properties": { "entries": false }
+            }
+        },
+        {
+            "if": { "not": { "properties": { "type": { "const": "trialBalance" } } } },
+            "then": {
+                "description": "Only a row of a trial balance is an account's own turnover, broken down by its analytics.",
+                "properties": { "drilldown": false }
+            }
+        },
+        {
             "if": { "properties": { "type": { "const": "accountTurnover" } } },
             "then": {
                 "description": "The groups are chosen, the measure is the ledger's sum: no 'data'. The account is the type's own filter, first and required: 'Acc' is not written in 'filters' or 'required'.",
@@ -37,13 +58,13 @@
         "synonyms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/synonyms" },
         "triggers": { "$ref": "metadata-endpoint-json-schema.json#/definitions/triggers" },
         "type": {
-            "description": "Form of the answer. 'turnover' - opening balance, movements of the period, closing balance, in the groupings picked. 'trialBalance' - the trial balance of a ledger: per account, opening balance, debit and credit turnover, closing balance, each balance a debit/credit pair laid out by the account's NormalBalance; nothing to pick but the period and the filters. 'chessboard' - the turnover of a ledger in account correspondence: debit accounts down, credit accounts across, read from the debit legs; nothing to pick but the period and the filters. 'accountTurnover' - one account of a ledger, picked at run: a tree of the analytics in 'groups', per node the opening pair, the debit and credit turnover by corresponding account and in total, the closing pair. 'accountSchema' - one account of a ledger, picked at run, as a T-account: its opening balance, turnover and closing balance, each a debit/credit pair, and a row per corresponding account with the debit and credit turnover; nothing to pick but the period and the filters.",
+            "description": "Form of the answer. 'turnover' - opening balance, movements of the period, closing balance, in the groupings picked. 'trialBalance' - the trial balance of a ledger: per account, opening balance, debit and credit turnover, closing balance, each balance a debit/credit pair laid out by the account's NormalBalance; nothing to pick but the period and the filters. 'chessboard' - the turnover of a ledger in account correspondence: debit accounts down, credit accounts across, read from the debit legs; nothing to pick but the period and the filters. 'accountTurnover' - one account of a ledger, picked at run: a tree of the analytics in 'groups', per node the opening pair, the debit and credit turnover by corresponding account and in total, the closing pair. 'accountSchema' - one account of a ledger, picked at run, as a T-account: its opening balance, turnover and closing balance, each a debit/credit pair, and a row per corresponding account with the debit and credit turnover; nothing to pick but the period and the filters. 'accountEntries' - the legs of one account of a ledger within the period, picked at run (and, optionally, of its corresponding account): date, document, operation, corresponding account, debit or credit sum; what a turnover of 'trialBalance' or 'accountSchema' is made of ('entries').",
             "type": "string",
-            "enum": [ "turnover", "trialBalance", "chessboard", "accountTurnover", "accountSchema" ]
+            "enum": [ "turnover", "trialBalance", "chessboard", "accountTurnover", "accountSchema", "accountEntries" ]
         },
         "surface": {
             "type": "string",
-            "description": "The shape this report reads: a journal for 'turnover' ('/journal/stock'), a ledger for 'trialBalance', 'chessboard', 'accountTurnover' and 'accountSchema' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
+            "description": "The shape this report reads: a journal for 'turnover' ('/journal/stock'), a ledger for 'trialBalance', 'chessboard', 'accountTurnover', 'accountSchema' and 'accountEntries' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
         },
         "groups": {
             "description": "Dimensions offered for grouping, resolved into the surface at build. Order here is order in the taskpad - there is no 'order' key.",
@@ -82,7 +103,20 @@
         },
         "initialValues": {
             "$ref": "metadata-endpoint-json-schema.json#/definitions/initialValues",
-            "description": "What a filter is set to when the page opens; a run takes its url as is, so a filter the user cleared stays cleared and report_query gets none. Keys repeat names from 'filters', or a filter of the type ('Acc' of 'accountTurnover' and 'accountSchema'). Sources: 'sql', 'literal', 'context', 'profile' (a slot of the user's profile); 'query' is what a filter already is, 'policy' is not served."
+            "description": "What a filter is set to when the page opens; a run takes its url as is, so a filter the user cleared stays cleared and report_query gets none. Keys repeat names from 'filters', or a filter of the type ('Acc' of 'accountTurnover', 'accountSchema', 'accountEntries'; 'CorrAcc' of 'accountEntries'). Sources: 'sql', 'literal', 'context', 'profile' (a slot of the user's profile); 'query' is what a filter already is, 'policy' is not served."
+        },
+        "entries": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "What a turnover is made of: '/report/<name>' each, an 'accountEntries' (its legs) or 'accountSchema' (its corresponding accounts) report over the same surface. A turnover cell becomes a popover to choose from - a click alone opens nothing; an item is named as the menu names the report and opens it with the row's account, this report's filters and the period. Each takes the row's account ('Acc' from a trial balance, 'CorrAcc' from a schema), every filter of this report, and requires none this report may leave empty - else refused at load. Not written - no links."
+        },
+        "drilldown": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": { "type": "string" }
+            },
+            "description": "Which accounts break down by their analytics: account code of the surface's chart -> '/report/<name>' each, an 'accountTurnover' report over the same surface. Its items join the turnover popover of that account's row, after the 'entries' ones; other rows do not show them. Each report takes every filter of this report and requires none this report may leave empty, an unknown code is refused - at load. Not written - no items."
         },
         "mcp": { "$ref": "metadata-endpoint-json-schema.json#/definitions/mcp" },
         "grants": {

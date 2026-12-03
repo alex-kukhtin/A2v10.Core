@@ -13,9 +13,26 @@
 @Admin.Error.SelfAdmin=Не можна зняти з себе роль адміністратора
 @Admin.BoundaryAll=Нічого не відмічено — уся мережа
 ;
+; Profile (/_profile)
+@Profile.Title=Профіль користувача
+@Profile.Personal=Персоналізація
+@Profile.Defaults=Замовчування
+@Profile.Language=Мова
+@Profile.Theme=Тема
+@Profile.Theme.Light=Світла
+@Profile.Theme.Dark=Темна
+@Profile.Theme.Auto=Як у системі
+@Profile.Change=Змінити
+@Profile.Update=Оновити
+;
 ; Roles
 @Role.Admin=Адміністратор
 @Role.Everyone=Усі користувачі
+;
+; Attachments (/attachment)
+@Attachments=Вкладення
+@Attachment.Upload=Додати файл
+@Attachment.Empty=Для цього елемента ще немає вкладень
 ;
 ; Commands
 @Add=Додати
@@ -40,14 +57,18 @@
 ; Validation and errors
 @Error.Required=Обов'язкове поле
 @Error.Duplicate=Таке значення вже існує
+@Error.Lookup.NotUnique=Значення не унікальне: його мають кілька записів
 @Error.Owner=Обраний запис належить іншому власнику
 @Error.Delete.Used=Неможливо видалити елемент, він використовується в системі
 @Error.Element.RowVersion=Елемент змінено іншим користувачем. Відкрийте його заново
+@Error.Element.IsSystem=Цей запис належить системі, змінити його неможливо
 @Error.Document.RowVersion=Документ змінено іншим користувачем. Відкрийте його заново
 @Error.Document.NoCompany=Документ без компанії не проводиться
 @Error.Document.AlreadyPosted=Документ уже проведено
+@Error.Document.Deleted=Документ видалено, провести його неможливо
 @Error.Document.NotPosted=Документ не проведено
 @Error.Document.AlreadyApplied=Документ проведено, змінити його неможливо
+@Error.Document.BasedOnNotFound=Документ-підставу не знайдено
 ;
 ; Folders and tags
 @Folder=Папка
@@ -57,12 +78,14 @@
 @Tags=Ознаки
 @Color=Колір
 @Tag.Choose=Оберіть ознаки
+@Tag.Settings=Налаштування
 @Filter.Tag.All=Усі ознаки
 ;
 ; Operations - the platform's table; Operation.<code> is the application's
 @Operation=Операція
 @Operation.All=Усі операції
 @Operation.Browse=Вибір операції
+@User.Browse=Вибір користувача
 ;
 ; Set of states - StateRole
 @StateRole=Етап
@@ -72,7 +95,12 @@
 @StateRole.Success=Успішно
 @StateRole.Failure=Неуспішно
 ;
-; Chart of accounts - AccountType, NormalBalance
+; Chart of accounts - the model Account (the application writes "model": "Account"), AccountType, NormalBalance
+@Account=Рахунок
+@Account.All=Усі рахунки
+@Accounts=План рахунків
+@Account.Browse=Вибір рахунку
+@Account.Choose=Оберіть рахунок
 @AccountType=Тип рахунку
 @AccountType.Asset=Активи
 @AccountType.Liability=Зобов'язання
@@ -91,6 +119,7 @@
 @InOut=Напрямок
 @Acc=Рахунок
 @CorrAcc=Кор. рахунок
+@CorrAcc.AllData=Усі кор. рахунки
 ;
 ; Reports
 @Report=Звіт
@@ -100,6 +129,7 @@
 @Report.NotYetBuild=Звіт ще не сформовано.
 @Report.Error.AtLeastGroup=Оберіть хоча б одне групування
 @Report.Error.AtLeastData=Оберіть хоча б один показник
+@Report.Error.FilterRequired=Оберіть значення обов'язкового фільтра
 @Period=Період
 @Grouping=Групування
 @Data=Показники
@@ -116,8 +146,17 @@
 @TrialBalance.Start=Сальдо на початок
 @TrialBalance.Turnover=Обороти за період
 @TrialBalance.End=Сальдо на кінець
-@Account=Рахунок
 @Debit=Дебет
 @Credit=Кредит
 @Chessboard=Шахова відомість
 @Chessboard.Header=З дебету в кредит рахунків
+@AccountTurnover.Debit=Оборот за дебетом
+@AccountTurnover.Credit=Оборот за кредитом
+;
+; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
+@OAuthConsentPrompt=Запит доступу
+@OAuthConsentText=просить доступ до застосунку від вашого імені — з вашими правами
+@OAuthConsentRedirect=Доступ буде передано на
+@OAuthConsentLoopback=Це програма на вашому комп'ютері. Дозвольте, лише якщо щойно підключили її самі
+@OAuthAllow=Дозволити
+@OAuthDeny=Відмовити

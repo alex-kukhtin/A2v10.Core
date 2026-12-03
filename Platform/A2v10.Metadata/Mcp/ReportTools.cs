@@ -74,7 +74,7 @@ internal static class McpReport
         List<String> numbers = [.. builder.RowNumbers];
 
         var total = root.Get<ExpandoObject>(Total);
-        List<ExpandoObject> rows = total == null ? [] : [.. Leaves(total, groups.Count).Select(node => Row(node, builder, groups, numbers))];
+        List<ExpandoObject> rows = total == null ? [] : [.. Leaves(total, builder.RowDepth).Select(node => Row(node, builder, groups, numbers))];
         return new ReportRows(query, groups, numbers, rows, total == null ? null : Numbers(total, new ExpandoObject(), [.. builder.SummaryNumbers]),
             root.Get<ExpandoObject>(Filter));
     }

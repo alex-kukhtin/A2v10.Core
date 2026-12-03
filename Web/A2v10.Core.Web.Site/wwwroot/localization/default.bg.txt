@@ -81,6 +81,7 @@
 @Memo=Бележка
 ;
 @Confirm=Потвърждение
+@PasswordAgain=Парола отново
 @ConfirmDeleteDocument=Изтриване на документа?
 @DocumentSaved=Документът е запазен.
 ;

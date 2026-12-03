@@ -13,9 +13,26 @@
 @Admin.Error.SelfAdmin=Не можете да премахнете от себе си ролята на администратор
 @Admin.BoundaryAll=Нищо не е отметнато — цялата мрежа
 ;
+; Profile (/_profile)
+@Profile.Title=Потребителски профил
+@Profile.Personal=Персонализация
+@Profile.Defaults=Стойности по подразбиране
+@Profile.Language=Език
+@Profile.Theme=Тема
+@Profile.Theme.Light=Светла
+@Profile.Theme.Dark=Тъмна
+@Profile.Theme.Auto=Като в системата
+@Profile.Change=Промяна
+@Profile.Update=Обнови
+;
 ; Roles
 @Role.Admin=Администратор
 @Role.Everyone=Всички потребители
+;
+; Attachments (/attachment)
+@Attachments=Прикачени файлове
+@Attachment.Upload=Качване на файл
+@Attachment.Empty=Този елемент все още няма прикачени файлове
 ;
 ; Commands
 @Add=Добави
@@ -40,14 +57,18 @@
 ; Validation and errors
 @Error.Required=Задължително поле
 @Error.Duplicate=Тази стойност вече съществува
+@Error.Lookup.NotUnique=Стойността не е уникална: имат я няколко записа
 @Error.Owner=Избраният запис принадлежи на друг собственик
 @Error.Delete.Used=Елементът не може да бъде изтрит, той се използва
 @Error.Element.RowVersion=Елементът е променен от друг потребител. Отворете го отново
+@Error.Element.IsSystem=Този запис принадлежи на системата и не може да бъде променян
 @Error.Document.RowVersion=Документът е променен от друг потребител. Отворете го отново
 @Error.Document.NoCompany=Документ без фирма не може да бъде осчетоводен
 @Error.Document.AlreadyPosted=Документът вече е осчетоводен
+@Error.Document.Deleted=Документът е изтрит и не може да бъде осчетоводен
 @Error.Document.NotPosted=Документът не е осчетоводен
 @Error.Document.AlreadyApplied=Документът е осчетоводен и не може да бъде променен
+@Error.Document.BasedOnNotFound=Документът-основание не е намерен
 ;
 ; Folders and tags
 @Folder=Папка
@@ -57,12 +78,14 @@
 @Tags=Етикети
 @Color=Цвят
 @Tag.Choose=Изберете етикети
+@Tag.Settings=Настройки
 @Filter.Tag.All=Всички етикети
 ;
 ; Operations - the platform's table; Operation.<code> is the application's
 @Operation=Операция
 @Operation.All=Всички операции
 @Operation.Browse=Избор на операция
+@User.Browse=Избор на потребител
 ;
 ; Set of states - StateRole
 @StateRole=Етап
@@ -72,7 +95,12 @@
 @StateRole.Success=Успешно
 @StateRole.Failure=Неуспешно
 ;
-; Chart of accounts - AccountType, NormalBalance
+; Chart of accounts - the model Account (the application writes "model": "Account"), AccountType, NormalBalance
+@Account=Сметка
+@Account.All=Всички сметки
+@Accounts=Сметкоплан
+@Account.Browse=Избор на сметка
+@Account.Choose=Изберете сметка
 @AccountType=Вид сметка
 @AccountType.Asset=Активи
 @AccountType.Liability=Пасиви
@@ -91,6 +119,7 @@
 @InOut=Посока
 @Acc=Сметка
 @CorrAcc=Кор. сметка
+@CorrAcc.AllData=Всички кор. сметки
 ;
 ; Reports
 @Report=Справка
@@ -100,6 +129,7 @@
 @Report.NotYetBuild=Справката още не е генерирана.
 @Report.Error.AtLeastGroup=Изберете поне едно групиране
 @Report.Error.AtLeastData=Изберете поне един показател
+@Report.Error.FilterRequired=Изберете стойност на задължителния филтър
 @Period=Период
 @Grouping=Групиране
 @Data=Показатели
@@ -116,8 +146,17 @@
 @TrialBalance.Start=Начално салдо
 @TrialBalance.Turnover=Обороти
 @TrialBalance.End=Крайно салдо
-@Account=Сметка
 @Debit=Дебит
 @Credit=Кредит
 @Chessboard=Шахматна ведомост
 @Chessboard.Header=От дебит към кредит на сметките
+@AccountTurnover.Debit=Оборот по дебита
+@AccountTurnover.Credit=Оборот по кредита
+;
+; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
+@OAuthConsentPrompt=Заявка за достъп
+@OAuthConsentText=иска достъп до приложението от ваше име, с вашите права
+@OAuthConsentRedirect=Достъпът ще бъде предаден на
+@OAuthConsentLoopback=Това е програма на вашия компютър. Разрешете само ако току-що сте я свързали сами
+@OAuthAllow=Разреши
+@OAuthDeny=Откажи

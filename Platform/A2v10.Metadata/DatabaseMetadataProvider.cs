@@ -1311,6 +1311,69 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         await ResolvePostAsync(load, endpoint, dataSource);
 
         await ResolveBasedOnAsync(load, endpoint, dataSource);
+
+        await CheckEntriesAsync(load, endpoint, dataSource);
+        await CheckDrilldownAsync(load, endpoint, dataSource);
+    }
+
+    /* 'entries' leads a turnover to the reports it is made of, and each must add up to it: a breakdown
+     * over the same ledger, taking the row's account, every filter the source passes on (else it drops
+     * the company and shows more), and requiring none the source may leave empty (else the click is refused).
+     */
+    private async Task CheckEntriesAsync(EndpointLoad load, EndpointMetadata endpoint, String? dataSource)
+    {
+        if (endpoint is not ReportEndpointMetadata source)
+            return;
+        foreach (var path in source.Report.Entries)
+        {
+            var (schema, table) = ParsePath(path);
+            CheckBreakdown(source, "entries", path, await LoadAsync(load, dataSource, schema, table), ReportMetadata.Breakdowns);
+        }
+    }
+
+    /* 'drilldown' breaks an account's turnover down by its analytics: the key an account of the chart
+     * the surface posts to - checked against the file, like an account in a leg - and each report an
+     * account turnover, under the same checks as 'entries'.
+     */
+    private async Task CheckDrilldownAsync(EndpointLoad load, EndpointMetadata endpoint, String? dataSource)
+    {
+        if (endpoint is not ReportEndpointMetadata { Report.Drilldown.Count: > 0 } source)
+            return;
+        var account = source.Surface.AllColumns().First(c => c.Name == Constants.FieldNames.Acc);
+        var (chartSchema, chartTable) = ParsePath(account.Target!);
+        CheckDrilldownAccounts(source, (await GetNormalEndpointAsync(load, dataSource, chartSchema, chartTable)).Storage);
+        foreach (var (code, paths) in source.Report.Drilldown)
+            foreach (var path in paths)
+            {
+                var (schema, table) = ParsePath(path);
+                CheckBreakdown(source, $"drilldown: {code}", path, await LoadAsync(load, dataSource, schema, table), [ReportType.AccountTurnover]);
+            }
+    }
+
+    internal static void CheckDrilldownAccounts(ReportEndpointMetadata source, TableMetadata chart)
+    {
+        foreach (var code in source.Report.Drilldown.Keys.Where(code => !chart.Rows.Any(r => r.Id == code)))
+            throw new InvalidOperationException(
+                $"{MetadataFileName(source.Schema, source.Name)}: drilldown: '{code}' is not an account of {chart.Path}");
+    }
+
+    internal static void CheckBreakdown(ReportEndpointMetadata source, String key, String path, EndpointMetadata found, ReportType[] types)
+    {
+        var head = $"{MetadataFileName(source.Schema, source.Name)}: {key}: {path}";
+        if (found is not ReportEndpointMetadata target)
+            throw new InvalidOperationException($"{head} is not a report");
+        if (!types.Contains(target.Report.Type))
+            throw new InvalidOperationException($"{head} is a '{target.Report.TypeName}' report, and it leads to {ReportMetadata.Names(types)}");
+        if (target.Surface.Path != source.Surface.Path)
+            throw new InvalidOperationException($"{head} reads {target.Surface.Path}, and this report reads {source.Surface.Path}");
+        var row = source.Report.RowAccount;
+        if (!target.Report.Filters.Contains(row))
+            throw new InvalidOperationException($"{head} has no filter '{row}': it cannot take the account of this report's row");
+        foreach (var name in source.Report.Filters.Where(f => !target.Report.Filters.Contains(f)))
+            throw new InvalidOperationException($"{head} has no filter '{name}': it would not add up to the number it opens from");
+        // the row's account every link carries
+        foreach (var name in target.Report.Required.Where(r => r != row && !source.Report.Required.Contains(r)))
+            throw new InvalidOperationException($"{head} requires '{name}', and this report may leave it empty: the click would be refused");
     }
 
     /* The columns of a table are linked once, by the endpoint at the table's own address (TableMetadata.Path

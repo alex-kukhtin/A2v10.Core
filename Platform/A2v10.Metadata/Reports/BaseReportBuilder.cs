@@ -98,6 +98,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
         ReportType.Chessboard => new ChessboardReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.AccountTurnover => new AccountTurnoverReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.AccountSchema => new AccountSchemaReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.AccountEntries => new AccountEntriesReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
     };
 
@@ -170,10 +171,27 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     // what a row is per, after the load: the depth of the tree, each level one name
     internal virtual IReadOnlyList<String> RowGroups => [.. _grouping.Grouping.Select(c => c.Column)];
     internal virtual ExpandoObject? RowGroup(ExpandoObject node, String group) => node.Get<ExpandoObject>(group);
+    // the levels of the tree down to a row: a level per group, unless a flat row names several (a list of entries)
+    internal virtual Int32 RowDepth => RowGroups.Count;
 
     // what a page computes on the client: template properties, and the functions they name
     protected virtual String TemplateProperties => String.Empty;
     protected virtual String TemplateFunctions => String.Empty;
+
+    /* A report behind a number: this report's filters as they stand, the row's account, a run - the
+     * address report_query gives (ReportQueryTool.Url). A tab per address, so one number opens one report.
+     * 'row' is the node the page hands; a total has no Id and adds no account.
+     */
+    private String OpenFunction(String command, String path) => $$"""
+        function {{command}}(row) {
+            const f = this.Filter;
+            this.$ctrl.$navigate('{{path}}/index', { Id: 0, Period: f.Period, {{String.Concat(_report.Filters.Select(n => $"{n}: f.{n}, "))}}{{_report.RowAccount}}: row.Id, Run: true });
+        }
+        """;
+
+    private IEnumerable<(String Command, String Path)> Opens =>
+        _report.Entries.Select((p, i) => (ReportMetadata.EntriesCommand(i), p))
+            .Concat(_report.DrilldownTargets.Select((p, i) => (ReportMetadata.DrilldownCommand(i), p)));
 
     public virtual String CreateTemplate()
     {
@@ -228,7 +246,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
                 {{validators}}
             },
             commands: {
-                generate
+                generate{{String.Concat(Opens.Select(o => $", {o.Command}"))}}
             },
             events: {
                 'Model.dirty.change': modelChanged
@@ -265,6 +283,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
 
         {{TemplateFunctions}}
 
+        {{String.Join("\n", Opens.Select(o => OpenFunction(o.Command, o.Path)))}}
         """;
     }
 

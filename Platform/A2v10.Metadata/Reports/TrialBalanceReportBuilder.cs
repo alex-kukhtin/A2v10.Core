@@ -88,9 +88,13 @@ internal class TrialBalanceReportBuilder(IServiceProvider serviceProvider, Repor
         """;
     }
 
-    // one list of accounts, two blocks of the page: the model reads the same rows, marked
-    protected override String TemplateProperties =>
-        $"'TRepDataArray.$Balance': balanceRows, 'TRepDataArray.${OffBalance}': offBalanceRows";
+    /* One list of accounts, two blocks of the page: the model reads the same rows, marked. A row is the
+     * account, so whether a drilldown report is its goes by code (ReportMetadata.Drilldown).
+     */
+    protected override String TemplateProperties => String.Join(", ",
+        [$"'TRepDataArray.$Balance': balanceRows, 'TRepDataArray.${OffBalance}': offBalanceRows",
+            .. _report.DrilldownTargets.Select((t, i) =>
+                $"'TRepData.{ReportMetadata.DrilldownFits(i)}'() {{ return [{String.Join(", ", _report.DrilldownAccounts(t).Select(c => $"'{c}'"))}].includes(this.Id); }}")]);
 
     protected override String TemplateFunctions => $$"""
         function balanceRows() {

@@ -119,6 +119,7 @@
 @InOut=Kierunek
 @Acc=Konto
 @CorrAcc=Konto przeciwstawne
+@CorrAcc.AllData=Wszystkie konta przeciwstawne
 ;
 ; Reports
 @Report=Raport

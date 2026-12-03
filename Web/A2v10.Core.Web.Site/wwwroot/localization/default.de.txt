@@ -95,6 +95,7 @@
 @Error.Link=Zur Homepage gehen
 @Error.FileFormatException=Falsches Dateiformat
 @Error.DataReadOnly=Datenbank ist schreibgeschützt
+@UIError.AccessDenied=UI:Zugriff verweigert
 ;
 @Placeholder.Search=Geben Sie Ihren Suchtext ein
 ;

@@ -13,9 +13,26 @@
 @Admin.Error.SelfAdmin=Sie können sich die Administratorrolle nicht selbst entziehen
 @Admin.BoundaryAll=Nichts ausgewählt bedeutet das ganze Netz
 ;
+; Profile (/_profile)
+@Profile.Title=Benutzerprofil
+@Profile.Personal=Personalisierung
+@Profile.Defaults=Standardwerte
+@Profile.Language=Sprache
+@Profile.Theme=Design
+@Profile.Theme.Light=Hell
+@Profile.Theme.Dark=Dunkel
+@Profile.Theme.Auto=Wie im System
+@Profile.Change=Ändern
+@Profile.Update=Übernehmen
+;
 ; Roles
 @Role.Admin=Administrator
 @Role.Everyone=Alle Benutzer
+;
+; Attachments (/attachment)
+@Attachments=Anhänge
+@Attachment.Upload=Datei hochladen
+@Attachment.Empty=Dieses Element hat noch keine Anhänge
 ;
 ; Commands
 @Add=Hinzufügen
@@ -40,14 +57,18 @@
 ; Validation and errors
 @Error.Required=Pflichtfeld
 @Error.Duplicate=Dieser Wert ist bereits vorhanden
+@Error.Lookup.NotUnique=Der Wert ist nicht eindeutig: mehrere Datensätze haben ihn
 @Error.Owner=Der ausgewählte Datensatz gehört einem anderen Eigentümer
 @Error.Delete.Used=Das Element kann nicht gelöscht werden, es wird verwendet
 @Error.Element.RowVersion=Das Element wurde von einem anderen Benutzer geändert. Öffnen Sie es erneut
+@Error.Element.IsSystem=Dieser Datensatz gehört zum System und kann nicht geändert werden
 @Error.Document.RowVersion=Der Beleg wurde von einem anderen Benutzer geändert. Öffnen Sie ihn erneut
 @Error.Document.NoCompany=Ein Beleg ohne Unternehmen kann nicht gebucht werden
 @Error.Document.AlreadyPosted=Der Beleg ist bereits gebucht
+@Error.Document.Deleted=Der Beleg ist gelöscht und kann nicht gebucht werden
 @Error.Document.NotPosted=Der Beleg ist nicht gebucht
 @Error.Document.AlreadyApplied=Der Beleg ist gebucht und kann nicht geändert werden
+@Error.Document.BasedOnNotFound=Das Basisdokument wurde nicht gefunden
 ;
 ; Folders and tags
 @Folder=Ordner
@@ -57,12 +78,14 @@
 @Tags=Tags
 @Color=Farbe
 @Tag.Choose=Tags auswählen
+@Tag.Settings=Einstellungen
 @Filter.Tag.All=Alle Tags
 ;
 ; Operations - the platform's table; Operation.<code> is the application's
 @Operation=Vorgang
 @Operation.All=Alle Vorgänge
 @Operation.Browse=Vorgang auswählen
+@User.Browse=Benutzer auswählen
 ;
 ; Set of states - StateRole
 @StateRole=Phase
@@ -72,7 +95,12 @@
 @StateRole.Success=Erfolgreich
 @StateRole.Failure=Fehlgeschlagen
 ;
-; Chart of accounts - AccountType, NormalBalance
+; Chart of accounts - the model Account (the application writes "model": "Account"), AccountType, NormalBalance
+@Account=Konto
+@Account.All=Alle Konten
+@Accounts=Kontenplan
+@Account.Browse=Konto auswählen
+@Account.Choose=Konto auswählen
 @AccountType=Kontotyp
 @AccountType.Asset=Aktiva
 @AccountType.Liability=Verbindlichkeiten
@@ -91,6 +119,7 @@
 @InOut=Richtung
 @Acc=Konto
 @CorrAcc=Gegenkonto
+@CorrAcc.AllData=Alle Gegenkonten
 ;
 ; Reports
 @Report=Bericht
@@ -100,6 +129,7 @@
 @Report.NotYetBuild=Der Bericht wurde noch nicht erstellt.
 @Report.Error.AtLeastGroup=Wählen Sie mindestens eine Gruppierung
 @Report.Error.AtLeastData=Wählen Sie mindestens eine Kennzahl
+@Report.Error.FilterRequired=Wählen Sie einen Wert für den Pflichtfilter
 @Period=Zeitraum
 @Grouping=Gruppierung
 @Data=Kennzahlen
@@ -116,8 +146,17 @@
 @TrialBalance.Start=Anfangssaldo
 @TrialBalance.Turnover=Umsatz
 @TrialBalance.End=Endsaldo
-@Account=Konto
 @Debit=Soll
 @Credit=Haben
 @Chessboard=Kontenmatrix
 @Chessboard.Header=Aus dem Soll ins Haben der Konten
+@AccountTurnover.Debit=Sollumsatz
+@AccountTurnover.Credit=Habenumsatz
+;
+; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
+@OAuthConsentPrompt=Zugriffsanfrage
+@OAuthConsentText=fordert in Ihrem Namen Zugriff auf die Anwendung an, mit Ihren Rechten
+@OAuthConsentRedirect=Der Zugriff wird übergeben an
+@OAuthConsentLoopback=Dies ist ein Programm auf Ihrem Computer. Erlauben Sie es nur, wenn Sie es gerade selbst verbunden haben
+@OAuthAllow=Erlauben
+@OAuthDeny=Ablehnen

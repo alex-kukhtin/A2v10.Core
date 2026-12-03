@@ -1,0 +1,8 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"description": "The legs of one account behind a turnover; agentschema opens it (AccountEntriesTests).",
+	"type": "accountEntries",
+	"surface": "/ledger/national",
+	"filters": [ "Company" ],
+	"required": [ "Company" ]
+}

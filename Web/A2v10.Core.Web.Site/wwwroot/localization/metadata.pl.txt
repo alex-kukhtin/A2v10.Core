@@ -13,9 +13,26 @@
 @Admin.Error.SelfAdmin=Nie można odebrać sobie roli administratora
 @Admin.BoundaryAll=Nic nie zaznaczono — cała sieć
 ;
+; Profile (/_profile)
+@Profile.Title=Profil użytkownika
+@Profile.Personal=Personalizacja
+@Profile.Defaults=Wartości domyślne
+@Profile.Language=Język
+@Profile.Theme=Motyw
+@Profile.Theme.Light=Jasny
+@Profile.Theme.Dark=Ciemny
+@Profile.Theme.Auto=Jak w systemie
+@Profile.Change=Zmień
+@Profile.Update=Zapisz
+;
 ; Roles
 @Role.Admin=Administrator
 @Role.Everyone=Wszyscy użytkownicy
+;
+; Attachments (/attachment)
+@Attachments=Załączniki
+@Attachment.Upload=Dodaj plik
+@Attachment.Empty=Ten element nie ma jeszcze załączników
 ;
 ; Commands
 @Add=Dodaj
@@ -40,14 +57,18 @@
 ; Validation and errors
 @Error.Required=Pole wymagane
 @Error.Duplicate=Taka wartość już istnieje
+@Error.Lookup.NotUnique=Wartość nie jest unikalna: ma ją kilka rekordów
 @Error.Owner=Wybrany rekord należy do innego właściciela
 @Error.Delete.Used=Nie można usunąć elementu, jest używany
 @Error.Element.RowVersion=Element został zmieniony przez innego użytkownika. Otwórz go ponownie
+@Error.Element.IsSystem=Ten rekord należy do systemu i nie można go zmienić
 @Error.Document.RowVersion=Dokument został zmieniony przez innego użytkownika. Otwórz go ponownie
 @Error.Document.NoCompany=Dokumentu bez firmy nie można zaksięgować
 @Error.Document.AlreadyPosted=Dokument jest już zaksięgowany
+@Error.Document.Deleted=Dokument został usunięty i nie może zostać zaksięgowany
 @Error.Document.NotPosted=Dokument nie jest zaksięgowany
 @Error.Document.AlreadyApplied=Dokument jest zaksięgowany, nie można go zmienić
+@Error.Document.BasedOnNotFound=Nie znaleziono dokumentu źródłowego
 ;
 ; Folders and tags
 @Folder=Folder
@@ -57,12 +78,14 @@
 @Tags=Tagi
 @Color=Kolor
 @Tag.Choose=Wybierz tagi
+@Tag.Settings=Ustawienia
 @Filter.Tag.All=Wszystkie tagi
 ;
 ; Operations - the platform's table; Operation.<code> is the application's
 @Operation=Operacja
 @Operation.All=Wszystkie operacje
 @Operation.Browse=Wybór operacji
+@User.Browse=Wybór użytkownika
 ;
 ; Set of states - StateRole
 @StateRole=Etap
@@ -72,7 +95,12 @@
 @StateRole.Success=Pomyślnie
 @StateRole.Failure=Niepomyślnie
 ;
-; Chart of accounts - AccountType, NormalBalance
+; Chart of accounts - the model Account (the application writes "model": "Account"), AccountType, NormalBalance
+@Account=Konto
+@Account.All=Wszystkie konta
+@Accounts=Plan kont
+@Account.Browse=Wybór konta
+@Account.Choose=Wybierz konto
 @AccountType=Typ konta
 @AccountType.Asset=Aktywa
 @AccountType.Liability=Zobowiązania
@@ -91,6 +119,7 @@
 @InOut=Kierunek
 @Acc=Konto
 @CorrAcc=Konto przeciwstawne
+@CorrAcc.AllData=Wszystkie konta przeciwstawne
 ;
 ; Reports
 @Report=Raport
@@ -100,6 +129,7 @@
 @Report.NotYetBuild=Raport nie został jeszcze wygenerowany.
 @Report.Error.AtLeastGroup=Wybierz co najmniej jedno grupowanie
 @Report.Error.AtLeastData=Wybierz co najmniej jeden wskaźnik
+@Report.Error.FilterRequired=Wybierz wartość wymaganego filtra
 @Period=Okres
 @Grouping=Grupowanie
 @Data=Wskaźniki
@@ -116,8 +146,17 @@
 @TrialBalance.Start=Saldo początkowe
 @TrialBalance.Turnover=Obroty
 @TrialBalance.End=Saldo końcowe
-@Account=Konto
 @Debit=Winien
 @Credit=Ma
 @Chessboard=Zestawienie szachownicowe
 @Chessboard.Header=Ze strony Winien na stronę Ma kont
+@AccountTurnover.Debit=Obroty Winien
+@AccountTurnover.Credit=Obroty Ma
+;
+; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
+@OAuthConsentPrompt=Prośba o dostęp
+@OAuthConsentText=prosi o dostęp do aplikacji w Twoim imieniu, z Twoimi uprawnieniami
+@OAuthConsentRedirect=Dostęp zostanie przekazany do
+@OAuthConsentLoopback=To program na Twoim komputerze. Zezwól tylko wtedy, gdy to Ty właśnie go podłączasz
+@OAuthAllow=Zezwól
+@OAuthDeny=Odmów

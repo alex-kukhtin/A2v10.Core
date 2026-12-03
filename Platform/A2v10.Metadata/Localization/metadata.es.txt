@@ -119,6 +119,7 @@
 @InOut=Dirección
 @Acc=Cuenta
 @CorrAcc=Contrapartida
+@CorrAcc.AllData=Todas las contrapartidas
 ;
 ; Reports
 @Report=Informe

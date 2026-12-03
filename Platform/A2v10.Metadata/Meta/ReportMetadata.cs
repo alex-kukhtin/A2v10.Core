@@ -22,7 +22,8 @@ public enum ReportType
     TrialBalance,
     Chessboard,
     AccountTurnover,
-    AccountSchema
+    AccountSchema,
+    AccountEntries
 }
 
 public sealed record ReportDefaultMetadata
@@ -58,10 +59,26 @@ public sealed record ReportMetadata
     [JsonProperty("required")]
     private List<String> DeclaredRequired { get; init; } = [];
     [JsonIgnore]
-    public List<String> Required { get => [.. TypeFilters, .. DeclaredRequired]; init => DeclaredRequired = value; }
+    public List<String> Required { get => [.. TypeRequired, .. DeclaredRequired]; init => DeclaredRequired = value; }
 
     // what a filter starts on when the page opens; the form of an endpoint's, keyed by filter
     public Dictionary<String, InitialMetadata> InitialValues { get; init; } = [];
+
+    /* What a turnover on this report is made of: reports that break it down - its legs, its corresponding
+     * accounts - over the same surface (DatabaseMetadataProvider.CheckEntriesAsync). Named by the source:
+     * two such reports over one ledger would make a derived target a guess. One is a link, more a choice.
+     */
+    public List<String> Entries { get; init; } = [];
+
+    /* Which accounts break down by their analytics, and where: account code -> accountTurnover reports
+     * (DatabaseMetadataProvider.CheckDrilldownAsync). A pair 'account - report' of this report: neither
+     * the chart, read by several ledgers, nor the target, which serves any account, can say it.
+     */
+    public Dictionary<String, List<String>> Drilldown { get; init; } = [];
+
+    // a command and a row's property per report, in the order the map first names it
+    internal IReadOnlyList<String> DrilldownTargets => [.. Drilldown.Values.SelectMany(t => t).Distinct()];
+    internal IEnumerable<String> DrilldownAccounts(String target) => Drilldown.Where(d => d.Value.Contains(target)).Select(d => d.Key);
 
     /* What a type reads, what the user chooses in it and what it cannot go without: one row per type, so
      * the load, the query and the page cannot disagree on it. A trial balance and a chessboard are fixed -
@@ -69,21 +86,38 @@ public sealed record ReportMetadata
      * legs: the groups are chosen, the measure is the sum, and the account is a filter of the type - the
      * report has no meaning without one, and an optional account is all of them, a trial balance. An
      * account schema is that account fixed: its balance, and its turnover by the corresponding account.
+     * An account's entries are the legs behind such a number: the account required, the corresponding
+     * one not - its absence is all of them. RowAccount - the column of the leg a row is per, and the
+     * filter it opens a breakdown with; Entries - whose turnovers lead to one; Breakdown - what they lead to;
+     * Drilldown - whose row is an account's own turnover, so it breaks down by the account's analytics.
      */
-    private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Groups, Boolean Data, String[] Filters)> _types = new()
+    private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Groups, Boolean Data, String[] Filters, String[] Required,
+        String? RowAccount, Boolean Entries, Boolean Breakdown, Boolean Drilldown)> _types = new()
     {
-        [ReportType.Turnover] = (TableKind.Journal, true, true, []),
-        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, []),
-        [ReportType.Chessboard] = (TableKind.Ledger, false, false, []),
-        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc]),
-        [ReportType.AccountSchema] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc]),
+        [ReportType.Turnover] = (TableKind.Journal, true, true, [], [], null, false, false, false),
+        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, true, false, true),
+        [ReportType.Chessboard] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, false, false, false),
+        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, false, false),
+        [ReportType.AccountSchema] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc],
+            Constants.FieldNames.CorrAcc, true, true, false),
+        [ReportType.AccountEntries] = (TableKind.Ledger, false, false,
+            [Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc], [Constants.FieldNames.Acc], null, false, true, false),
     };
 
     internal Boolean ChoosesGroups => _types[Type].Groups;
     internal Boolean ChoosesData => _types[Type].Data;
+    internal String RowAccount => _types[Type].RowAccount ?? throw new InvalidOperationException($"A '{TypeName}' report has no row per account");
+    internal static ReportType[] Breakdowns => [.. _types.Where(t => t.Value.Breakdown).Select(t => t.Key)];
+    internal static String Names(IEnumerable<ReportType> types) => String.Join(", ", types.Select(t => $"'{Camel(t)}'"));
+
+    // the template and the page agree on them: a command per report a turnover opens, a row's 'it is mine' per drilldown
+    internal static String EntriesCommand(Int32 index) => $"entries{index}";
+    internal static String DrilldownCommand(Int32 index) => $"drilldown{index}";
+    internal static String DrilldownFits(Int32 index) => $"$drilldown{index}";
 
     // not written is no type, and no filters of one: Check says so first
     private String[] TypeFilters => DeclaredType is { } type ? _types[type].Filters : [];
+    private String[] TypeRequired => DeclaredType is { } type ? _types[type].Required : [];
 
     /* Both name filters, so both resolve against 'filters' and the surface - at load, where a wrong
      * name names the file. 'query' is the url's and a filter already is one; 'policy' has no registry
@@ -95,7 +129,7 @@ public sealed record ReportMetadata
         if (DeclaredType == null)
             throw new InvalidOperationException(
                 $"{file}: 'type' is not written. A report is one of {String.Join(", ", _types.Keys.Select(t => $"'{Camel(t)}'"))}");
-        var (kind, groups, data, typeFilters) = _types[Type];
+        var (kind, groups, data, typeFilters, _, _, entries, _, drilldown) = _types[Type];
         if (surface.Kind != kind)
             throw new InvalidOperationException(
                 $"{file}: a '{TypeName}' report reads a {Lower(kind)}, and surface {surface.Path} is a {Lower(surface.Kind)}");
@@ -109,10 +143,16 @@ public sealed record ReportMetadata
             if (!offered && list.Count > 0)
                 throw new InvalidOperationException(
                     $"{file}: '{key}' on a '{TypeName}' report. Its {what} are fixed - the user chooses nothing there");
+        if (Entries.Count > 0 && !entries)
+            throw new InvalidOperationException(
+                $"{file}: 'entries' on a '{TypeName}' report. Its numbers lead nowhere; a turnover is broken down from {Names(_types.Where(t => t.Value.Entries).Select(t => t.Key))}");
+        if (Drilldown.Count > 0 && !drilldown)
+            throw new InvalidOperationException(
+                $"{file}: 'drilldown' on a '{TypeName}' report. Its rows are not an account's own turnover; an account drills down from {Names(_types.Where(t => t.Value.Drilldown).Select(t => t.Key))}");
         foreach (var (key, list) in new[] { ("filters", DeclaredFilters), ("required", DeclaredRequired) })
             foreach (var name in list.Where(typeFilters.Contains))
                 throw new InvalidOperationException(
-                    $"{file}: {key}: '{name}' - a '{TypeName}' report adds it itself, a required filter ahead of the others");
+                    $"{file}: {key}: '{name}' - a '{TypeName}' report adds it itself, ahead of the others");
         foreach (var (key, picks, offered) in new[] { ("groups", Defaults.Groups, Groups), ("data", Defaults.Data, Data) })
             foreach (var name in picks.Where(n => !offered.Contains(n)))
                 throw new InvalidOperationException(
@@ -135,7 +175,7 @@ public sealed record ReportMetadata
     }
 
     // as the file spells it: camelCase, the way every word of the format is written
-    private String TypeName => Camel(Type);
+    internal String TypeName => Camel(Type);
     private static String Camel(ReportType type) => $"{Char.ToLowerInvariant(type.ToString()[0])}{type.ToString()[1..]}";
 
     private static String Lower(TableKind kind) => kind.ToString().ToLowerInvariant();

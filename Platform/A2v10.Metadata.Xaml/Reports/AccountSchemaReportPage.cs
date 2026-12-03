@@ -26,14 +26,16 @@ internal class AccountSchemaReportPage(ReportMetadata report, String label, Repo
             ColSpan = colSpan
         };
 
-        static SheetRow Total(String label, String number) => new()
+        // the balance has no entries in the period: only the turnover opens them, for the account alone
+        SheetRow Total(String label, String number, Boolean turnover = false) => new()
         {
             Style = RowStyle.Total,
             Align = TextAlign.Right,
             Wrap = WrapMode.NoWrap,
             Cells = [
                 new SheetCell() { Align = TextAlign.Left, ColSpan = 3, Content = label },
-                Sum($"RepData.Dt{number}"), Sum($"RepData.Ct{number}")
+                turnover ? TurnoverCell($"RepData.Dt{number}", "RepData") : Sum($"RepData.Dt{number}"),
+                turnover ? TurnoverCell($"RepData.Ct{number}", "RepData") : Sum($"RepData.Ct{number}")
             ]
         };
 
@@ -82,7 +84,7 @@ internal class AccountSchemaReportPage(ReportMetadata report, String label, Repo
                                 new SheetSection() {
                                     Children = [
                                         Total("@[TrialBalance.Start]", "Start"),
-                                        Total("@[TrialBalance.Turnover]", "Sum"),
+                                        Total("@[TrialBalance.Turnover]", "Sum", turnover: true),
                                         Total("@[TrialBalance.End]", "End")
                                     ]
                                 },
@@ -107,7 +109,7 @@ internal class AccountSchemaReportPage(ReportMetadata report, String label, Repo
                                                         b.SetBinding(nameof(SheetCell.Tip), new Bind("Name"));
                                                     }
                                                 },
-                                                Sum("DtSum"), Sum("CtSum")
+                                                TurnoverCell("DtSum", String.Empty), TurnoverCell("CtSum", String.Empty)
                                             ]
                                         }
                                     ]

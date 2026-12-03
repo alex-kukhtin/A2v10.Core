@@ -70,10 +70,7 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
 internal abstract class AccountRowsReportBuilder(IServiceProvider serviceProvider, ReportMetadata report, TableMetadata source, AppPlatformId platformId)
     : LedgerReportBuilder(serviceProvider, report, source, platformId)
 {
-    // the column of the leg a row is per
-    protected virtual String RowAccount => Constants.FieldNames.Acc;
-
-    internal override IReadOnlyList<String> RowGroups => [RowAccount];
+    internal override IReadOnlyList<String> RowGroups => [_report.RowAccount];
 
     // the account is the row itself here, where a turnover's group is an object on it
     internal override ExpandoObject? RowGroup(ExpandoObject node, String group)
