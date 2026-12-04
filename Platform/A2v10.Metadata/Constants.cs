@@ -71,6 +71,7 @@ internal static class Constants
         public const String AccountType = nameof(AccountType);
         public const String NormalBalance = nameof(NormalBalance);
         public const String SplitBy = nameof(SplitBy);
+        public const String IsCurrency = nameof(IsCurrency);
         public const String DisplayName = nameof(DisplayName);
         // a set of states: what the value is to the cycle - see StateRole
         public const String Role = nameof(Role);
@@ -79,6 +80,9 @@ internal static class Constants
         public const String Acc = nameof(Acc);
         public const String CorrAcc = nameof(CorrAcc);
         public const String Sum = nameof(Sum);
+        // a ledger with 'currency': the leg's currency and its sum in it
+        public const String Currency = nameof(Currency);
+        public const String CurSum = nameof(CurSum);
         // the children of a tree node: the SQL declares it ('!Items'), the TreeGrid walks it
         public const String Items = nameof(Items);
         // stamps: who + when, see ColumnType.StampUser

@@ -114,12 +114,15 @@
 @NormalBalance.Both=Saldiert
 @NormalBalance.Split=Aufgegliedert
 @SplitBy=Aufgegliedert nach
+@IsCurrency=In Währungen
 ;
 ; Ledger
 @InOut=Richtung
 @Acc=Konto
 @CorrAcc=Gegenkonto
 @CorrAcc.AllData=Alle Gegenkonten
+@Currency=Währung
+@CurSum=Betrag in Währung
 ;
 ; Reports
 @Report=Bericht

@@ -73,7 +73,7 @@ public class SplitBalanceTests
     {
         var ledger = Assert.IsType<NormalEndpointMetadata>(await LoadAsync("ledger", "national")).Storage;
 
-        DatabaseMetadataProvider.CheckSplitColumns(ledger);
+        DatabaseMetadataProvider.CheckLedgerColumns(ledger);
     }
 
     [Fact]
@@ -81,9 +81,9 @@ public class SplitBalanceTests
     {
         var account = (await ChartAsync()).Rows.Single(r => r.Id == "361");
 
-        DatabaseMetadataProvider.CheckSplitLeg("p", "dt",
+        DatabaseMetadataProvider.CheckAccountLeg("p", "dt",
             new() { Const = new() { ["Acc"] = "361" }, Document = new() { ["Agent"] = "Agent" } }, account);
-        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckSplitLeg("p", "dt",
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckAccountLeg("p", "dt",
             new() { Const = new() { ["Acc"] = "361" }, Row = new() { ["Item"] = "Item" } }, account));
         Assert.Contains("[Agent]", ex.Message);
     }

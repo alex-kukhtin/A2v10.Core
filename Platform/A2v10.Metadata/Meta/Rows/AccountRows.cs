@@ -57,7 +57,8 @@ internal static class AccountRows
 
     // what a seed row names: the columns the platform reads, and the author's own
     private static readonly String[] _columns = [Constants.FieldNames.Name, Constants.FieldNames.Parent,
-        Constants.FieldNames.AccountType, Constants.FieldNames.NormalBalance, Constants.FieldNames.SplitBy];
+        Constants.FieldNames.AccountType, Constants.FieldNames.NormalBalance, Constants.FieldNames.SplitBy,
+        Constants.FieldNames.IsCurrency];
     private static readonly String[] _required = [Constants.FieldNames.Name,
         Constants.FieldNames.AccountType, Constants.FieldNames.NormalBalance];
 
@@ -75,8 +76,15 @@ internal static class AccountRows
 
         var values = new Dictionary<String, String?>();
         foreach (var (name, token) in row)
+        {
+            /* true or false and nothing else: a bit literal reads any other text as 0, so "yes" or 1
+             * would silently say 'not in currencies' - and SeedRow.IsCurrency compares the text
+             */
+            if (name == Constants.FieldNames.IsCurrency && token.Type != JTokenType.Boolean)
+                throw new InvalidOperationException($"{head} - '{name}' is true or false");
             values.Add(name, RowCells.Read(head, storage, name,
                 name == Constants.FieldNames.SplitBy ? new JValue(SplitByValue(head, token)) : token, _columns));
+        }
 
         foreach (var name in _required)
             if (values.GetValueOrDefault(name) == null)

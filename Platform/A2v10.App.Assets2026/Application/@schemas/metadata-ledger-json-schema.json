@@ -23,6 +23,10 @@
             "type": "string",
             "description": "The chart this ledger posts against, e.g. '/accplan/national': the target of Acc and CorrAcc. Required, no default - the folder name of the ledger says nothing about its chart. A path that is not a chart of accounts is refused at load. One chart per ledger."
         },
+        "currency": {
+            "type": "string",
+            "description": "The catalog of currencies the legs are kept in, e.g. '/catalog/currency'. No default. Adds Currency (a reference to it) and CurSum (amount, the leg's sum in that currency) to the baseline; without the key they do not exist. A leg names them in its blocks like Acc: CurSum is read from where 'sum' is (the row under 'each', the header otherwise) and summed when the leg collapses; CurSum without Currency is refused, Currency without CurSum is legal (a revaluation leg). Required when the chart has an IsCurrency account; a path that is not a catalog is refused at load."
+        },
         "fields": {
             "$ref": "metadata-endpoint-json-schema.json#/definitions/fields",
             "description": "Provenance, analytics and measures. A column of type 'document' is required (unpost and the transactions dialog find the rows by it); 'operation' and 'row' are found by type as well, and so is 'company': the platform fills it from the document's company column, the same in both legs, and a leg naming it is refused. Sparse - each leg fills its own: an analytic the leg does not name is null, a measure (qty, amount) is 0 - its domain makes it NOT NULL."

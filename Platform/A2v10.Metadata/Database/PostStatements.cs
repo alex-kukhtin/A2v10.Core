@@ -335,8 +335,12 @@ internal sealed class PostStatements
      * in the CTE, before the mirror reads them: both legs take one negated sum, and debit still equals credit.
      *
      * Nothing is mapped by name: a name does not know its leg and would fill both rows. The legs name
-     * Acc and the author's columns; the provenance is found by type, the rest of the baseline is the
-     * platform's.
+     * Acc, Currency and CurSum and the author's columns; the provenance is found by type, the rest of
+     * the baseline is the platform's.
+     *
+     * CurSum is the leg's Sum in its Currency, and goes where Sum goes: it is read from where 'sum' is
+     * (the row under 'each', the header otherwise) and summed when the leg collapses. Read from the
+     * header under 'each', it would be repeated per row and summed N times.
      */
     private String InsertIntoLedger(PostMetadata p)
     {
@@ -376,7 +380,7 @@ internal sealed class PostStatements
             return $"{(block == "row" ? "r" : "d")}.[{field}]";
         }
 
-        // what a leg may name: its account and the author's own columns - not the provenance
+        // what a leg may name: its account, its currency and the author's own columns - not the provenance
         TableColumn LegColumn(String leg, String name)
         {
             var col = ledger.AllColumns().FirstOrDefault(c => c.Name == name)
@@ -384,10 +388,13 @@ internal sealed class PostStatements
             if (col.HasSqlAs)
                 throw new InvalidOperationException($"{head}: '{leg}' names [{name}], which has 'sqlAs' - nothing is posted into it");
             // the author's column, by instance: a record's Equals would walk RefTable, which the load writes late
-            var legal = name == Constants.FieldNames.Acc || ledger.Columns.Any(c => ReferenceEquals(c, col)) && !col.IsProvenance;
+            var legal = name is Constants.FieldNames.Acc or Constants.FieldNames.Currency or Constants.FieldNames.CurSum
+                || ledger.Columns.Any(c => ReferenceEquals(c, col)) && !col.IsProvenance;
             return legal ? col
                 : throw new InvalidOperationException($"{head}: '{leg}' names [{name}], which the platform fills");
         }
+
+        var sumBlock = detailsTable != null ? "row" : "document";
 
         Dictionary<String, String> Leg(String leg, PostLegMetadata blocks)
         {
@@ -396,11 +403,18 @@ internal sealed class PostStatements
                 foreach (var (name, field) in entries)
                 {
                     var col = LegColumn(leg, name);
+                    if (name == Constants.FieldNames.CurSum && block != sumBlock)
+                        throw new InvalidOperationException(
+                            $"{head}: '{leg}' names [{name}] in '{block}' - it is the leg's sum in its currency, read from where 'sum' is: '{sumBlock}'");
                     if (!map.TryAdd(name, Signed(p, col, Expr(block, field, col))))
                         throw new InvalidOperationException($"{head}: '{leg}' names [{name}] in two blocks");
                 }
             if (!blocks.IsEmpty && !map.ContainsKey(Constants.FieldNames.Acc))
                 throw new InvalidOperationException($"{head}: '{leg}' declares no [{Constants.FieldNames.Acc}] - one account per leg, in any block");
+            // a sum in an unknown currency; a currency without a sum is legal - the leg of a revaluation
+            if (map.ContainsKey(Constants.FieldNames.CurSum) && !map.ContainsKey(Constants.FieldNames.Currency))
+                throw new InvalidOperationException(
+                    $"{head}: '{leg}' names [{Constants.FieldNames.CurSum}] and no [{Constants.FieldNames.Currency}] - a sum in a currency nobody named");
             return map;
         }
 
@@ -414,7 +428,7 @@ internal sealed class PostStatements
 
         // the sum is of the rows under 'each', of the header otherwise - one per posting either way
         var sumCol = ledger.AllColumns().First(c => c.Name == Constants.FieldNames.Sum);
-        var sum = Signed(p, sumCol, Expr(detailsTable != null ? "row" : "document", p.Sum!, sumCol));
+        var sum = Signed(p, sumCol, Expr(sumBlock, p.Sum!, sumCol));
 
         // one value for both legs: the date, the company and the document's provenance
         List<(String Target, String Source)> common = [(Constants.FieldNames.Date, $"d.[{Constants.FieldNames.Date}]")];
@@ -435,20 +449,21 @@ internal sealed class PostStatements
         }
 
         /* The row is the provenance of a LEG, not of the posting: a leg that takes nothing from the row
-         * is the header's, carries no row and collapses - its rows differ in nothing but the sum, so
-         * they group into one. A leg that reads the row stays one per row. Everything a collapsed leg
-         * holds besides the sum is a constant or a header value, so grouping by it is exact; the sum
-         * of both legs is still read from the same rows, and debit equals credit as before.
+         * but its sums is the header's, carries no row and collapses - its rows differ in nothing but
+         * the sums, so they group into one. A leg that reads the row stays one per row. Everything a
+         * collapsed leg holds besides Sum and CurSum is a constant or a header value, so grouping by it
+         * is exact; the sum of both legs is still read from the same rows, and debit equals credit as before.
          */
         var rowColumn = ledger.Columns.FirstOrDefault(c => c.Type == ColumnType.Row);
-        Boolean ReadsRow(PostLegMetadata leg) => detailsTable != null && leg.Row.Count > 0;
+        Boolean ReadsRow(PostLegMetadata leg) => detailsTable != null && leg.Row.Keys.Any(k => k != Constants.FieldNames.CurSum);
+        static Boolean Summed(TableColumn col) => col.Name == Constants.FieldNames.CurSum;
 
-        /* The author's columns either leg names, in the ledger's order. The other leg has nothing for
-         * the column and writes its empty: null for an analytic, the zero for a measure - a Qty is
-         * NOT NULL and would refuse null (TableColumn.HasZero).
+        /* The columns either leg names besides Acc - Currency, CurSum and the author's - in the ledger's
+         * order. The other leg has nothing for the column and writes its empty: null for an analytic,
+         * the zero for a measure - a Qty is NOT NULL and would refuse null (TableColumn.HasZero).
          */
-        var analytics = ledger.Columns
-            .Where(c => dt.ContainsKey(c.Name) || ct.ContainsKey(c.Name)).ToList();
+        var analytics = ledger.AllColumns()
+            .Where(c => c.Name != Constants.FieldNames.Acc && (dt.ContainsKey(c.Name) || ct.ContainsKey(c.Name))).ToList();
 
         String Both(TableColumn col) =>
             $"[Dt${col.Name}] = {dt.GetValueOrDefault(col.Name, col.EmptyLiteral())}, [Ct${col.Name}] = {ct.GetValueOrDefault(col.Name, col.EmptyLiteral())}";
@@ -464,19 +479,19 @@ internal sealed class PostStatements
             .Concat([Constants.FieldNames.InOut, Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc, Constants.FieldNames.Sum])
             .Concat(analytics.Select(c => c.Name));
 
-        // one leg: every column but the sum is the key it collapses by
+        // one leg: every column but the sums is the key it collapses by
         String Select(String inOut, String self, String other, PostLegMetadata leg)
         {
             var keys = common.Select(c => $"[{c.Target}]")
                 .Concat(rowColumn != null && ReadsRow(leg) ? [$"[{rowColumn.Name}]"] : [])
                 .Concat([$"[{self}${Constants.FieldNames.Acc}]", $"[{other}${Constants.FieldNames.Acc}]"])
-                .Concat(analytics.Select(c => $"[{self}${c.Name}]"))
+                .Concat(analytics.Where(c => !Summed(c)).Select(c => $"[{self}${c.Name}]"))
                 .ToList();
             var row = rowColumn == null ? [] : ReadsRow(leg) ? new[] { $"[{rowColumn.Name}]" } : ["null"];
             var fields = common.Select(c => $"[{c.Target}]")
                 .Concat(row)
                 .Concat([inOut, $"[{self}${Constants.FieldNames.Acc}]", $"[{other}${Constants.FieldNames.Acc}]", $"sum([{Constants.FieldNames.Sum}])"])
-                .Concat(analytics.Select(c => $"[{self}${c.Name}]"));
+                .Concat(analytics.Select(c => Summed(c) ? $"sum([{self}${c.Name}])" : $"[{self}${c.Name}]"));
             return $"select {String.Join(", ", fields)} from P group by {String.Join(", ", keys)}";
         }
 

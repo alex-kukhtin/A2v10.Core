@@ -245,6 +245,8 @@ internal static class TableDefaultColumns
         yield return new TableColumn(Constants.FieldNames.AccountType, ColumnType.String) { Length = 16 };
         yield return new TableColumn(Constants.FieldNames.NormalBalance, ColumnType.String) { Length = 16 };
         yield return new TableColumn(Constants.FieldNames.SplitBy, ColumnType.String) { Length = 255 };
+        // 'kept in currencies' - not the currency of the account: one 312 holds dollars and euros
+        yield return new TableColumn(Constants.FieldNames.IsCurrency, ColumnType.Boolean);
         foreach (var stamp in Stamps())
             yield return stamp;
     }
@@ -263,6 +265,14 @@ internal static class TableDefaultColumns
         yield return new TableColumn(Constants.FieldNames.Acc, ColumnType.Account) { Target = table.AccPlan };
         yield return new TableColumn(Constants.FieldNames.CorrAcc, ColumnType.Account) { Target = table.AccPlan };
         yield return new TableColumn(Constants.FieldNames.Sum, ColumnType.Amount);
+        /* The currency belongs to the leg, not to the posting: buying currency debits 312 in USD and
+         * credits 311 in none. CurSum is an Amount, so a leg that names none writes 0 and storno negates it.
+         */
+        if (table.Currency != null)
+        {
+            yield return new TableColumn(Constants.FieldNames.Currency, ColumnType.Ref) { Target = table.Currency };
+            yield return new TableColumn(Constants.FieldNames.CurSum, ColumnType.Amount);
+        }
     }
 
     static IEnumerable<TableColumn> TagsDefaultColumns(TableMetadata table)

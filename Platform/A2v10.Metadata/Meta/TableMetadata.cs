@@ -566,10 +566,18 @@ public sealed record TableMetadata
 
     /* The chart a ledger posts against - the target of its Acc and CorrAcc. One chart per ledger: a
      * Plan column would make every foreign key composite. Required on a ledger and refused elsewhere
-     * (DatabaseMetadataProvider.CheckAccPlan). The key is named for the kind of its target.
+     * (DatabaseMetadataProvider.CheckLedgerKeys). The key is named for the kind of its target.
      */
     [JsonProperty("accplan")]
     public String? AccPlan { get; init; }
+
+    /* The catalog of currencies a ledger's legs are kept in - the target of its baseline Currency, and
+     * what brings Currency and CurSum into the baseline at all. No default. Refused anywhere but on a
+     * ledger (DatabaseMetadataProvider.CheckLedgerKeys), required where the chart has an IsCurrency
+     * account (CheckLedgerColumns).
+     */
+    [JsonProperty("currency")]
+    public String? Currency { get; init; }
 
     // for sql
     [JsonIgnore]
@@ -1080,6 +1088,10 @@ public sealed record SeedRow(String Id, IReadOnlyDictionary<String, String?> Val
      */
     public IReadOnlyList<String> SplitBy =>
         Values.GetValueOrDefault(Constants.FieldNames.SplitBy) is String s ? s.Split(',') : [];
+
+    // the file writes a JSON boolean (AccountRows.Row), which a cell keeps as Boolean.ToString()
+    public Boolean IsCurrency =>
+        Values.GetValueOrDefault(Constants.FieldNames.IsCurrency) == Boolean.TrueString;
 }
 
 /* The section of the reports an account belongs to. Stored by NAME, as AutonumPeriod is.

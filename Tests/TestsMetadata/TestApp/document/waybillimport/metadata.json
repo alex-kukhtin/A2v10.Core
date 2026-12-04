@@ -1,0 +1,23 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-endpoint-json-schema.json#",
+	"storage": "/document",
+	"post": [
+		{
+			"ledger": "/ledger/national",
+			"each": {
+				"details": "Rows",
+				"kinds": [ "Stock" ]
+			},
+			"sum": "Total",
+			"dt": {
+				"const": { "Acc": "281" },
+				"row": { "Item": "Item", "Qty": "Qty" }
+			},
+			"ct": {
+				"const": { "Acc": "632" },
+				"document": { "Agent": "Agent", "Currency": "Currency" },
+				"row": { "CurSum": "Sum" }
+			}
+		}
+	]
+}

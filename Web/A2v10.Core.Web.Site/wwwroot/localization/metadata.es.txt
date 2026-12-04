@@ -114,12 +114,15 @@
 @NormalBalance.Both=Neto
 @NormalBalance.Split=Desglosado
 @SplitBy=Desglosado por
+@IsCurrency=En divisas
 ;
 ; Ledger
 @InOut=Dirección
 @Acc=Cuenta
 @CorrAcc=Contrapartida
 @CorrAcc.AllData=Todas las contrapartidas
+@Currency=Divisa
+@CurSum=Importe en divisa
 ;
 ; Reports
 @Report=Informe

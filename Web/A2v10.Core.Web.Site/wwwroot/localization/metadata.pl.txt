@@ -114,12 +114,15 @@
 @NormalBalance.Both=Per saldo
 @NormalBalance.Split=Rozwinięte
 @SplitBy=Rozwinięte według
+@IsCurrency=W walutach
 ;
 ; Ledger
 @InOut=Kierunek
 @Acc=Konto
 @CorrAcc=Konto przeciwstawne
 @CorrAcc.AllData=Wszystkie konta przeciwstawne
+@Currency=Waluta
+@CurSum=Kwota w walucie
 ;
 ; Reports
 @Report=Raport

@@ -114,12 +114,15 @@
 @NormalBalance.Both=Згорнуте
 @NormalBalance.Split=Розгорнуте
 @SplitBy=Розгорнуто за
+@IsCurrency=Валютний
 ;
 ; Ledger
 @InOut=Напрямок
 @Acc=Рахунок
 @CorrAcc=Кор. рахунок
 @CorrAcc.AllData=Усі кор. рахунки
+@Currency=Валюта
+@CurSum=Сума у валюті
 ;
 ; Reports
 @Report=Звіт

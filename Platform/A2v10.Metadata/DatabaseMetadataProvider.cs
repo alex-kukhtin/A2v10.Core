@@ -292,7 +292,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         CheckOwnerColumn(storage, schema, table);
         CheckImageColumns(storage, schema, table);
         CheckTraits(storage, schema, table);
-        CheckAccPlan(storage, schema, table);
+        CheckLedgerKeys(storage, schema, table);
         await RegistryRows.LoadAsync(storage, schema, table, _codeProvider);
         return storage;
     }
@@ -419,10 +419,11 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     /* A ledger posts against one chart, and nothing names it but this key - no default, and not the
      * ledger's folder name: ledger/national -> accplan/national is a coincidence, not a rule. Anywhere
-     * else the key is refused rather than dropped. That the path is a chart is asked in phase 2, where
-     * the target is linked (LinkReferencesAsync).
+     * else the key is refused rather than dropped, and so is 'currency'. That the paths are a chart and
+     * a catalog is asked in phase 2, where the targets are linked (LinkReferencesAsync), and later
+     * (CheckLedgerColumns).
      */
-    private static void CheckAccPlan(TableMetadata storage, String schema, String table)
+    internal static void CheckLedgerKeys(TableMetadata storage, String schema, String table)
     {
         var file = MetadataFileName(schema, table);
         if (storage.Kind != TableKind.Ledger)
@@ -430,6 +431,9 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
             if (!String.IsNullOrEmpty(storage.AccPlan))
                 throw new InvalidOperationException(
                     $"{file}: 'accplan' names the chart a ledger posts against; {schema}/ is not {Constants.SchemaNames.Ledger}/");
+            if (!String.IsNullOrEmpty(storage.Currency))
+                throw new InvalidOperationException(
+                    $"{file}: 'currency' names the catalog a ledger's legs are kept in; {schema}/ is not {Constants.SchemaNames.Ledger}/");
             return;
         }
         if (String.IsNullOrEmpty(storage.AccPlan))
@@ -1164,7 +1168,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                     var account = chart.Rows.FirstOrDefault(r => r.Id == code)
                         ?? throw new InvalidOperationException(
                             $"post: {normal.Path} -> {ledger.Path}: '{leg}' const [{name}] = '{code}' is not an account of {chart.Path}");
-                    CheckSplitLeg($"post: {normal.Path} -> {ledger.Path}", leg, blocks, account);
+                    CheckAccountLeg($"post: {normal.Path} -> {ledger.Path}", leg, blocks, account);
                 }
         }
 
@@ -1197,18 +1201,23 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         _ = new PostStatements(normal);
     }
 
-    /* A leg onto a Split account fills every column the account is split by: a payment leg without
-     * the Agent a sale leg carries lands at another object, and the two never net - a receivable and
-     * a payable that are one debt. Only a literal account is known here; one taken from a field of
-     * the document is the Account domain's, not built.
+    /* What an account asks of a leg posting to it. A Split account: every column it is split by - a
+     * payment leg without the Agent a sale leg carries lands at another object, and the two never net,
+     * a receivable and a payable that are one debt. An IsCurrency account: the currency and the sum in
+     * it - a leg onto 312 without them silently breaks the balance in currency. Only a literal account
+     * is known here; one taken from a field of the document is the Account domain's, not built.
      */
-    internal static void CheckSplitLeg(String head, String leg, PostLegMetadata blocks, SeedRow account)
+    internal static void CheckAccountLeg(String head, String leg, PostLegMetadata blocks, SeedRow account)
     {
         var named = blocks.Const.Keys.Concat(blocks.Document.Keys).Concat(blocks.Row.Keys).ToHashSet();
         var missing = account.SplitBy.Where(c => !named.Contains(c)).ToList();
         if (missing.Count > 0)
             throw new InvalidOperationException(
                 $"{head}: '{leg}' posts to '{account.Id}', which is split by {String.Join(", ", account.SplitBy.Select(c => $"[{c}]"))}, and names no {String.Join(", ", missing.Select(c => $"[{c}]"))}");
+        String[] currency = [Constants.FieldNames.Currency, Constants.FieldNames.CurSum];
+        if (account.IsCurrency && currency.Where(c => !named.Contains(c)).ToList() is { Count: > 0 } absent)
+            throw new InvalidOperationException(
+                $"{head}: '{leg}' posts to '{account.Id}', which is kept in currencies, and names no {String.Join(", ", absent.Select(c => $"[{c}]"))}");
     }
 
     /* 'basedOn' names other documents, so it is resolved where references are: phase 4, through the
@@ -1299,7 +1308,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         CheckLiteralInitials(endpoint, meta);
 
         if (endpoint is NormalEndpointMetadata { Storage.Kind: TableKind.Ledger } ledger)
-            CheckSplitColumns(ledger.Storage);
+            CheckLedgerColumns(ledger.Storage);
 
         if (endpoint is NormalEndpointMetadata normal)
             CheckVatHops(normal.Path, normal.Declaration);
@@ -1583,15 +1592,20 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         _ => null
     };
 
-    /* SplitBy is written in the chart and names columns of the ledger, so it is checked where the two
-     * meet - here, the chart linked just above. Every ledger over the chart must have them: one chart
-     * says one thing about 361 to all of its ledgers. An analytic of the author, never the provenance
-     * (the posting document would split every invoice from its payment) nor a measure.
+    /* What the ledger's columns point at, checked where the targets are linked - just above. The chart
+     * is written apart from the ledger and asks things of it, so they are checked where the two meet.
+     * Every ledger over the chart must answer: one chart says one thing about 361 to all of its ledgers.
+     * - SplitBy names an analytic of the author, never the provenance (the posting document would split
+     *   every invoice from its payment) nor a measure;
+     * - an IsCurrency account needs the currency columns, so the ledger declares 'currency'. A budget
+     *   ledger without currencies over such a chart pays the same price as for SplitBy;
+     * - 'currency' names a catalog: a ref column takes any target, this one is a row of currencies.
      */
-    internal static void CheckSplitColumns(TableMetadata ledger)
+    internal static void CheckLedgerColumns(TableMetadata ledger)
     {
         var chart = ledger.AllColumns().First(c => c.Name == Constants.FieldNames.Acc).RefTableCheck.Storage;
         foreach (var row in chart.Rows)
+        {
             foreach (var name in row.SplitBy)
             {
                 var column = ledger.Columns.FirstOrDefault(c => c.Name == name);
@@ -1600,6 +1614,15 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                         $"{ledger.Path}: account '{row.Id}' of {chart.Path} is split by [{name}], which {(column == null
                             ? "is not a column of the ledger" : column.IsProvenance ? "the platform fills" : "is a measure")} - SplitBy names an analytic the ledger declares");
             }
+            if (row.IsCurrency && ledger.Currency == null)
+                throw new InvalidOperationException(
+                    $"{ledger.Path}: account '{row.Id}' of {chart.Path} is kept in currencies, and the ledger declares no 'currency': \"currency\": \"/{Constants.SchemaNames.Catalog}/<name>\"");
+        }
+        if (ledger.Currency != null
+                && ledger.DefaultColumns.First(c => c.Name == Constants.FieldNames.Currency) is var currency
+                && currency.RefTableCheck.Storage is { Kind: not TableKind.Catalog } target)
+            throw new InvalidOperationException(
+                $"{ledger.Path}: 'currency' names {currency.Target}, which is a {target.Kind}, not a catalog");
     }
 
     /* The far half of a 'vat' path, checked where the target is linked - just above. A path reads what

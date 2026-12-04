@@ -114,12 +114,15 @@
 @NormalBalance.Both=Net
 @NormalBalance.Split=Split
 @SplitBy=Split by
+@IsCurrency=In currencies
 ;
 ; Ledger
 @InOut=Direction
 @Acc=Account
 @CorrAcc=Corr. account
 @CorrAcc.AllData=All corr. accounts
+@Currency=Currency
+@CurSum=Currency amount
 ;
 ; Reports
 @Report=Report

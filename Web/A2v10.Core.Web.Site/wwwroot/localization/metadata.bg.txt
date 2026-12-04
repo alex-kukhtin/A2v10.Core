@@ -114,12 +114,15 @@
 @NormalBalance.Both=Нетно
 @NormalBalance.Split=Разгърнато
 @SplitBy=Разгърнато по
+@IsCurrency=Във валути
 ;
 ; Ledger
 @InOut=Посока
 @Acc=Сметка
 @CorrAcc=Кор. сметка
 @CorrAcc.AllData=Всички кор. сметки
+@Currency=Валута
+@CurSum=Сума във валута
 ;
 ; Reports
 @Report=Справка

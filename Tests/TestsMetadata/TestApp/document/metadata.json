@@ -34,6 +34,10 @@
 			"type": "State",
 			"target": "/state/order"
 		},
+		"Currency": {
+			"type": "Ref",
+			"target": "/catalog/currency"
+		},
 		"Sum": {
 			"type": "Amount"
 		},
