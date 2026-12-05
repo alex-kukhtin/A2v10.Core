@@ -2,8 +2,6 @@
 
 using System.Dynamic;
 
-using Newtonsoft.Json;
-
 using A2v10.Infrastructure;
 using A2v10.Metadata.Cli;
 using A2v10.Services;
@@ -92,7 +90,7 @@ public class MonikerTests
         query.Group = "Document!Moniker";
         builder.SetGrouping(query);
 
-        Assert.Contains("left join a2meta.[Monikers$Ref]", builder.CreateSqlText());
+        Assert.Contains("left join a2app.[Monikers]", builder.CreateSqlText());
     }
 
     // in the card of a ledger row: the writer's link, as in the grid - no picker, no text box over an object
@@ -103,16 +101,10 @@ public class MonikerTests
         var lines = (await mat.MaterializeAsync("/ledger/national", "edit", MaterializeWhat.View)).Files[0].Text.Split('\n');
 
         var link = lines.Single(l => l.Contains("<Hyperlink") && l.Contains(".Moniker.Id"));
+        Assert.Contains(".Moniker.ObjectUrl}", link);
         Assert.Contains(".Moniker.ObjectId}", link);
+        Assert.DoesNotContain("Icon=", link);
         Assert.DoesNotContain(lines, l => !l.Contains("<Hyperlink") && l.Contains(".Moniker}"));
-    }
-
-    [Fact]
-    public void DocumentType_is_refused_with_moniker_in_the_message()
-    {
-        var ex = Assert.ThrowsAny<JsonException>(() =>
-            JsonConvert.DeserializeObject<TableColumn>("""{ "type": "documentType" }"""));
-        Assert.Contains("moniker", ex.ToString());
     }
 
     // the name a moniker carries, localized where it is read: the date in the reader's culture

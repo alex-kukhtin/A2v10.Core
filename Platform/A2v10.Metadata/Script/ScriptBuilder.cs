@@ -113,7 +113,7 @@ internal partial class ScriptBuilder(BuilderDescriptor desciptor, Boolean isTs)
         yield return $"\treadonly {Constants.FieldNames.Name}: string;";
         foreach (var c in target.RefColumns)
             yield return $"\treadonly {TsMember(c)};";
-        if (target.RefCarriesAddress)
+        if (target.IsDocument)
         {
             yield return $"\treadonly {Constants.FieldNames.Done}: boolean;";
             foreach (var m in Constants.FieldNames.RefViewMembers)

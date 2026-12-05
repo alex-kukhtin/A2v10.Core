@@ -180,7 +180,6 @@ public record TableColumn
         Type = type;
     }
     public String Name { get; private set; } = default!;
-    [JsonConverter(typeof(ColumnTypeConverter))]
     public ColumnType Type { get; init; } = default!;
     public String? Target { get; init; } // for refs
 
@@ -721,7 +720,6 @@ public sealed record TableMetadata
     {
         TableKind.Document => $"{SqlSchema}.[{Table}$Ref]",
         TableKind.User => TableMetadataDefaults.UsersRefSourceName,
-        TableKind.Moniker => TableMetadataDefaults.MonikersRefSourceName,
         _ => SqlTableName
     };
     /* Indexes the PLATFORM needs, not indexes an application wants: code-only, no file key. An
@@ -796,16 +794,8 @@ public sealed record TableMetadata
     internal Boolean IsCatalog => Kind == TableKind.Catalog;
     [JsonIgnore]
     internal Boolean IsDocument => Kind == TableKind.Document;
-    /* A reference to it carries an address and a mark - Done, $Url, $Icon (SqlBuilder.RefFields): it opens
-     * its record, a link and not a value. A document, and a moniker, which opens its writer.
-     */
     [JsonIgnore]
-    internal Boolean RefCarriesAddress => Kind is TableKind.Document or TableKind.Moniker;
-    /* What the link hands its address ($Url) as the record to open: the reference itself - its Id - or, for a
-     * moniker, the Id of the writer it stands for; the moniker's own Id is a key of a2app.Monikers and opens nothing.
-     */
-    [JsonIgnore]
-    internal String? OpenedBy => Kind == TableKind.Moniker ? TableMetadataDefaults.MonikerObjectId : null;
+    internal Boolean IsMoniker => Kind == TableKind.Moniker;
     [JsonIgnore]
     internal Boolean IsJournal => Kind == TableKind.Journal;
     [JsonIgnore]
@@ -851,8 +841,9 @@ public sealed record TableMetadata
      * state's role - and a set's own fields: a set has no screen and is read only through the
      * columns pointing at it, so what its author declared is read off the reference
      * (row.VatRate.Rate) or nowhere. Not a set's references: the map sends the column and resolves
-     * nothing behind it, and the type would promise an element where a key arrives. A document's
-     * Done and address are not columns of the table (RefSourceName) and are spelled apart.
+     * nothing behind it, and the type would promise an element where a key arrives. A moniker's link -
+     * where its writer opens and with what Id. A document's Done and address are not columns of the
+     * table (RefSourceName) and are spelled apart.
      */
     [JsonIgnore]
     internal IEnumerable<TableColumn> RefColumns
@@ -862,9 +853,10 @@ public sealed record TableMetadata
             TableColumn?[] platform = [
                 ChoiceProperty is { } choice ? this.AllColumns().First(c => c.Name == choice) : null,
                 ColorColumn,
-                IsState ? DefaultColumns.First(c => c.Name == Constants.FieldNames.Role) : null,
-                OpenedBy is { } opened ? DefaultColumns.First(c => c.Name == opened) : null];
-            var own = IsSet ? Columns.Where(c => !c.IsRef) : [];
+                IsState ? DefaultColumns.First(c => c.Name == Constants.FieldNames.Role) : null];
+            var own = IsSet ? Columns.Where(c => !c.IsRef)
+                : IsMoniker ? DefaultColumns.Where(c => TableMetadataDefaults.MonikerLinkMembers.Contains(c.Name))
+                : [];
             return platform.OfType<TableColumn>().Concat(own).DistinctBy(c => c.Name);
         }
     }
@@ -1023,8 +1015,11 @@ public sealed record TableMetadata
             case TableKind.State:
             case TableKind.Operation:
             case TableKind.User:
-            case TableKind.Moniker:
                 present(column(ColumnType.Name));
+                break;
+            // the label the post wrote, tokens and all
+            case TableKind.Moniker:
+                present(this.AllColumns().First(c => c.Name == Constants.FieldNames.DisplayName));
                 break;
             case TableKind.Document:
                 present(column(ColumnType.Name) ?? column(ColumnType.Autonum));

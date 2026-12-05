@@ -34,7 +34,7 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
     protected TableColumn? OperationColumn => _source.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
 
     /* A reference a flat row names, joined to what it points at: its id and presentation, and for a
-     * document where it opens and how it draws (TableMetadata.RefSourceName). 'from' - the alias the
+     * document where it opens and how it draws (TableMetadata.RefSourceName), for a moniker its link. 'from' - the alias the
      * row's columns are read from.
      */
     protected sealed record JoinedRef(TableColumn Column, String Alias)
@@ -44,9 +44,10 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
         internal String Select(String from)
         {
             var name = Column.Name;
-            var members = Target.RefCarriesAddress
-                ? String.Concat(Constants.FieldNames.RefViewMembers.Append(Target.OpenedBy).OfType<String>().Select(m => $", [{name}.{m}!T{name}!] = {Alias}.[{m}]"))
-                : String.Empty;
+            String[] carried = Target.IsDocument ? Constants.FieldNames.RefViewMembers
+                : Target.IsMoniker ? TableMetadataDefaults.MonikerLinkMembers
+                : [];
+            var members = String.Concat(carried.Select(m => $", [{name}.{m}!T{name}!] = {Alias}.[{m}]"));
             return $"[{name}.Id!T{name}!Id] = {from}.[{name}], [{name}.Name!T{name}!Name] = {Alias}.[{Target.Presentation}]{members}";
         }
 

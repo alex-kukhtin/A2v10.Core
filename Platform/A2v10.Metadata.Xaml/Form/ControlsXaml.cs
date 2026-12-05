@@ -109,10 +109,9 @@ internal partial class XamlBuilder
     /* A referenced document drawn as a link to it - in a grid cell and as the basis on a card. It
      * opens at the document's own address (SqlBuilder.RefFields), handed the reference itself.
      * Nothing referenced, nothing drawn: an empty link navigates to '/edit/null'. 'reference' is the
-     * path to the property holding it. A moniker stands for its writer: the address is the writer's,
-     * and so is the Id handed to it (TableMetadata.OpenedBy).
+     * path to the property holding it.
      */
-    internal static Hyperlink DocumentHyperlink(String reference, TableMetadata target) => new()
+    internal static Hyperlink DocumentHyperlink(String reference) => new()
     {
         Bindings = b =>
         {
@@ -121,15 +120,36 @@ internal partial class XamlBuilder
             b.SetBinding(nameof(Hyperlink.Icon), new Bind($"{reference}.{Constants.FieldNames.Icon}"));
             var open = new BindCmd() { Command = CommandType.Open };
             open.BindImpl.SetBinding(nameof(BindCmd.Url), new Bind($"{reference}.{Constants.FieldNames.Url}"));
-            open.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind(target.OpenedBy is { } opened ? $"{reference}.{opened}" : reference));
+            open.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind(reference));
             b.SetBinding(nameof(Hyperlink.Command), open);
         }
     };
 
+    /* A moniker drawn as the link to the writer it stands for: the label and the address the post wrote,
+     * handed the writer's Id - the moniker's own is a key of a2app. No icon: a writer seen through a
+     * journal is posted, there is no state to show.
+     */
+    internal static Hyperlink MonikerHyperlink(String reference) => new()
+    {
+        Bindings = b =>
+        {
+            b.SetBinding(nameof(Hyperlink.If), new Bind($"{reference}.{Constants.FieldNames.Id}"));
+            b.SetBinding(nameof(Hyperlink.Content), new Bind($"{reference}.{Constants.FieldNames.Name}"));
+            var open = new BindCmd() { Command = CommandType.Open };
+            open.BindImpl.SetBinding(nameof(BindCmd.Url), new Bind($"{reference}.{TableMetadataDefaults.MonikerObjectUrl}"));
+            open.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind($"{reference}.{TableMetadataDefaults.MonikerObjectId}"));
+            b.SetBinding(nameof(Hyperlink.Command), open);
+        }
+    };
+
+    // a reference that opens what it stands for, by the kind of its target
+    internal static Hyperlink OpenHyperlink(String reference, TableMetadata target) =>
+        target.IsMoniker ? MonikerHyperlink(reference) : DocumentHyperlink(reference);
+
     // who wrote a row, as a link per key it may be written by - a row has one of them set (CliDatabaseCreator.CreateChecks)
     internal static UIElement WriterHyperlinks(IEnumerable<TableColumn> writers)
     {
-        var links = writers.Select(w => DocumentHyperlink(w.Name, w.RefTableCheck.Storage)).ToList();
+        var links = writers.Select(w => OpenHyperlink(w.Name, w.RefTableCheck.Storage)).ToList();
         return links is [var one] ? one : new Group() { Children = [.. links] };
     }
 
@@ -685,9 +705,9 @@ internal partial class XamlBuilder
                 Bindings = b => b.SetBinding(nameof(ColorPicker.Value), valueBind)
             },
             // in a header set by birth and by nothing else: shown, not picked; in a row picked - an allocation over several
-            ColumnType.BasedOn when !at.InRow => DocumentHyperlink($"{at.Prefix}{column.Name}", column.RefTableCheck.Storage),
+            ColumnType.BasedOn when !at.InRow => DocumentHyperlink($"{at.Prefix}{column.Name}"),
             // written by the post, never picked - and there is nothing to pick from: a link to its writer, as in the grid
-            ColumnType.Moniker => DocumentHyperlink($"{at.Prefix}{column.Name}", column.RefTableCheck.Storage),
+            ColumnType.Moniker => MonikerHyperlink($"{at.Prefix}{column.Name}"),
             ColumnType.Ref or ColumnType.Company or ColumnType.Owner or ColumnType.Document or ColumnType.Account
                 or ColumnType.BasedOn or ColumnType.User =>
                 RefSelector(column, at, inherits, column.RefTableCheck.Storage.ChoiceProperty, label, cssClass),

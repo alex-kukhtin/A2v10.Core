@@ -171,7 +171,7 @@ internal partial class SqlBuilder(BuilderDescriptor desciptor, IServiceProvider 
      * own fields ride too: nothing else reads them. Which columns, is one list for this and for the
      * type that promises them (TableMetadata.RefColumns).
      *
-     * A document - and a moniker, which stands for one (RefCarriesAddress) - sends whether it is posted, where it opens and how it draws. The last two are not
+     * A document sends whether it is posted, where it opens and how it draws. The last two are not
      * columns: they come from the reference view (TableMetadata.RefSourceName), and
      * ScriptBuilder.RefTsProperties promises them by name.
      *
@@ -180,7 +180,7 @@ internal partial class SqlBuilder(BuilderDescriptor desciptor, IServiceProvider 
      */
     internal static String RefFields(TableMetadata target, String alias) =>
         String.Concat(target.RefColumns.Select(c => $", {alias}.[{c.Name}]"))
-        + (target.RefCarriesAddress
+        + (target.IsDocument
             ? $", {alias}.[{Constants.FieldNames.Done}]" + String.Concat(Constants.FieldNames.RefViewMembers.Select(m => $", {alias}.[{m}]"))
             : String.Empty);
 

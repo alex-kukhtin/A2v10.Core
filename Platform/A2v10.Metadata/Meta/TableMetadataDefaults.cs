@@ -48,14 +48,15 @@ internal static class TableMetadataDefaults
 
     /* The writers of journal rows that are not the target of a Document column: a2app.Monikers, a row per
      * (ObjectType, ObjectId) - the writer's storage path and record - written by the post (PostStatements).
-     * Deployed by the platform script, so the foreign key names the table by the general rule. Read through
-     * a view (RefSourceName) that answers what a document's $Ref answers: a name, Done, an address, an icon.
-     * No address of its own: nothing picks a moniker (MonikersTarget).
+     * Deployed by the platform script, so the foreign key names the table by the general rule; a reference
+     * reads the table itself. No address of its own: nothing picks a moniker (MonikersTarget).
      */
-    public const String MonikersRefSourceName = "a2meta.[Monikers$Ref]";
     public const String MonikersSqlTable = "a2app.Monikers";
-    // the Id of the writer's record: what the link opens, where the reference's own Id is the moniker's (TableMetadata.OpenedBy)
+    // where the writer opens and the Id of its record - the moniker's own Id is a key of a2app and opens nothing
+    public const String MonikerObjectUrl = "ObjectUrl";
     public const String MonikerObjectId = "ObjectId";
+    // what a reference to a moniker carries beyond its key and name: the link (ControlsXaml.MonikerHyperlink)
+    public static readonly String[] MonikerLinkMembers = [MonikerObjectUrl, MonikerObjectId];
 
     public static TableMetadata MonikersTable()
     {

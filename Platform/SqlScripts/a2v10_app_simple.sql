@@ -28,7 +28,7 @@ create table a2app.Monikers
 	ObjectType nvarchar(255) not null,
 	ObjectId platformid not null,
 	ObjectUrl nvarchar(255) not null,
-	DisplayName nvarchar(255) null,
+	DisplayName nvarchar(255) not null,
 	constraint UNQ_Monikers unique (ObjectType, ObjectId)
 );
 go

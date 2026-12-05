@@ -112,11 +112,12 @@ internal static class TableDefaultColumns
         yield return new TableColumn(Constants.FieldNames.Name, ColumnType.Name);
     }
 
-    // the shape of a2meta.[Monikers$Ref], as a login's is of its view: what a reference reads
+    // the columns of a2app.Monikers a reference reads; ObjectType only the post does
     static IEnumerable<TableColumn> MonikerDefaultColumns()
     {
         yield return new TableColumn(Constants.FieldNames.Id, ColumnType.MonikerKey);
-        yield return new TableColumn(Constants.FieldNames.Name, ColumnType.Name);
+        yield return new TableColumn(Constants.FieldNames.DisplayName, ColumnType.String) { Length = 255 };
+        yield return new TableColumn(TableMetadataDefaults.MonikerObjectUrl, ColumnType.String) { Length = 255 };
         yield return new TableColumn(TableMetadataDefaults.MonikerObjectId, ColumnType.PlatformId);
     }
 
