@@ -158,6 +158,9 @@
 @AccountCard.Balance=Остаток
 @AccountCard.CurTurnover=Обороты в валюте
 @AccountCard.CurBalance=Остаток в валюте
+@BalanceCheck.FirstDate=Первое нарушение
+@BalanceCheck.MinDate=Худший день
+@BalanceCheck.MinBalance=Худший остаток
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Запрос доступа

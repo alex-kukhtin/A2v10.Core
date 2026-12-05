@@ -1,0 +1,7 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"description": "Where a balance went to the wrong side, by account and object (BalanceCheckTests).",
+	"type": "balanceCheck",
+	"surface": "/ledger/national",
+	"filters": [ "Company" ]
+}

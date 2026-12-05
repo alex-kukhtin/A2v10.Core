@@ -158,6 +158,9 @@
 @AccountCard.Balance=Салдо
 @AccountCard.CurTurnover=Обороти във валута
 @AccountCard.CurBalance=Салдо във валута
+@BalanceCheck.FirstDate=Първо нарушение
+@BalanceCheck.MinDate=Най-лош ден
+@BalanceCheck.MinBalance=Най-лошо салдо
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Заявка за достъп

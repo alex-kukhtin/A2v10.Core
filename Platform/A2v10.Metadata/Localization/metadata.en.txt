@@ -158,6 +158,9 @@
 @AccountCard.Balance=Balance
 @AccountCard.CurTurnover=Turnover in currency
 @AccountCard.CurBalance=Balance in currency
+@BalanceCheck.FirstDate=First breach
+@BalanceCheck.MinDate=Worst day
+@BalanceCheck.MinBalance=Worst balance
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Access request

@@ -24,7 +24,8 @@ public enum ReportType
     AccountTurnover,
     AccountSchema,
     AccountEntries,
-    AccountCard
+    AccountCard,
+    BalanceCheck
 }
 
 public sealed record ReportDefaultMetadata
@@ -89,7 +90,8 @@ public sealed record ReportMetadata
      * account schema is that account fixed: its balance, and its turnover by the corresponding account.
      * An account's entries are the legs behind such a number: the account required, the corresponding
      * one not - its absence is all of them. An account's card is its movement, document by document, with
-     * the balance after each: the account required, nothing to pick. RowAccount - the column of the leg a row is per, and the
+     * the balance after each: the account required, nothing to pick. A balance check finds where an account's
+     * balance went to the wrong side: any account or one, nothing to pick. RowAccount - the column of the leg a row is per, and the
      * filter it opens a breakdown with; Entries - whose turnovers lead to one; Breakdown - what they lead to;
      * Drilldown - whose row is an account's own turnover, so it breaks down by the account's analytics.
      */
@@ -105,6 +107,7 @@ public sealed record ReportMetadata
         [ReportType.AccountEntries] = (TableKind.Ledger, false, false,
             [Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc], [Constants.FieldNames.Acc], null, false, true, false),
         [ReportType.AccountCard] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, true, false),
+        [ReportType.BalanceCheck] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [], null, false, false, false),
     };
 
     internal Boolean ChoosesGroups => _types[Type].Groups;
