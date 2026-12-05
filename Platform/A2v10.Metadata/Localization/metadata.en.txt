@@ -162,6 +162,11 @@
 @BalanceCheck.MinDate=Worst day
 @BalanceCheck.MinBalance=Worst balance
 ;
+; Moniker - the name of a writer of journal rows: '<OpShort> № 12 від 01.12.2026' (PostStatements.MonikerName)
+@NSign=#
+@BySign=for
+@NoNo=w/n
+;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Access request
 @OAuthConsentText=requests access to the application on your behalf, with your rights

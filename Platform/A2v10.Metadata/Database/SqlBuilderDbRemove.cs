@@ -64,6 +64,14 @@ internal partial class SqlBuilder
 
             update {Table.SqlTableName} set [Void] = 1{ModifiedStamp()} where [Id] = @Id;
             """;
+        /* A writer keyed by a moniker takes its row with it. Only an unposted one gets here (Done is the
+         * flag above), and the unpost deleted the rows that pointed at it, so nothing holds it.
+         */
+        if (Table.IsDocument && Endpoint.Declaration.PostJournals().Any(j => PostStatements.WriterColumn(j, Table).Type == ColumnType.Moniker))
+            sqlString += $"""
+
+            delete from {TableMetadataDefaults.MonikersSqlTable} where [ObjectType] = {PostStatements.ObjectType(Table)} and [ObjectId] = @Id;
+            """;
         await _dbContext.LoadModelSqlAsync(DataSource, sqlString, dbprms =>
         {
             AddDefaultParameters(dbprms);

@@ -17,7 +17,8 @@ internal class AccountEntriesReportPage(ReportMetadata report, String label, Rep
      */
     public override UIElement CreatePage()
     {
-        var document = surface.AllColumns().First(c => c.Type == ColumnType.Document);
+        // Document, Moniker or both, one cell: a row is written by one of them
+        var writers = LedgerReportBuilder.WriterColumns(surface);
         var operation = surface.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
 
         static SheetCell Sum(String path) => new()
@@ -77,7 +78,7 @@ internal class AccountEntriesReportPage(ReportMetadata report, String label, Rep
                                             Wrap = WrapMode.NoWrap,
                                             Cells = [
                                                 Text($"@[{Constants.FieldNames.Date}]"),
-                                                Text(document.Header, colSpan: 2),
+                                                Text(writers[0].Header, colSpan: 2),
                                                 ..(operation == null ? Array.Empty<SheetCell>() : [Text("@[Operation]")]),
                                                 Text($"@[{corrAcc}]"),
                                                 Text("@[Debit]"), Text("@[Credit]")
@@ -113,7 +114,7 @@ internal class AccountEntriesReportPage(ReportMetadata report, String label, Rep
                                                 new SheetCell() {
                                                     Align = TextAlign.Left,
                                                     ColSpan = 2,
-                                                    Content = XamlBuilder.DocumentHyperlink(document.Name)
+                                                    Content = XamlBuilder.WriterHyperlinks(writers)
                                                 },
                                                 ..(operation == null ? Array.Empty<SheetCell>()
                                                     : [Bound($"{operation.Name}.{Constants.FieldNames.Name}", TextAlign.Left)]),

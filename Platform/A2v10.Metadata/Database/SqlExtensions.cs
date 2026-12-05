@@ -214,6 +214,8 @@ internal static class SqlExtensions
                     => new SqlDbTypeInfo("bigint"),
             // a blob: a2blob.Blobs is keyed bigint, as the login is
             ColumnType.Image => new SqlDbTypeInfo("bigint"),
+            // a moniker: a2app.Monikers is keyed bigint, one sequence over every writer
+            ColumnType.MonikerKey or ColumnType.Moniker => new SqlDbTypeInfo("bigint"),
             // bit
             ColumnType.IsSystem or ColumnType.Void or ColumnType.Done or ColumnType.Boolean
                     => new SqlDbTypeInfo("bit"),
@@ -234,7 +236,6 @@ internal static class SqlExtensions
             ColumnType.NChar => new SqlDbTypeInfo("nchar", length.ToColumnLength()),
             // strings whose length the domain fixes
             ColumnType.Name or ColumnType.Memo => new SqlDbTypeInfo("nvarchar", 255),
-            ColumnType.DocumentType => new SqlDbTypeInfo("nvarchar", 128),
             // discriminators - one length for all of them
             ColumnType.RowKind or ColumnType.Autonum
                     => new SqlDbTypeInfo("nvarchar", 64),

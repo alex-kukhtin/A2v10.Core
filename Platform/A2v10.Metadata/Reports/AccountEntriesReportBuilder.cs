@@ -30,7 +30,7 @@ internal class AccountEntriesReportBuilder(IServiceProvider serviceProvider, Rep
 
     private TableColumn CorrAccColumn => _source.AllColumns().First(c => c.Name == Constants.FieldNames.CorrAcc);
 
-    private IEnumerable<TableColumn> References => new[] { DocumentColumn, OperationColumn, CorrAccColumn }.OfType<TableColumn>();
+    private IEnumerable<TableColumn> References => [.. WriterColumns(_source), .. new[] { OperationColumn, CorrAccColumn }.OfType<TableColumn>()];
 
     // a row names its document, operation and corresponding account; it is one level, not three
     internal override IReadOnlyList<String> RowGroups => [.. References.Select(c => c.Name)];

@@ -49,7 +49,7 @@ internal class AccountCardReportBuilder(IServiceProvider serviceProvider, Report
         """ : String.Empty)}
         """;
 
-    private IEnumerable<TableColumn> References => new[] { DocumentColumn, OperationColumn }.OfType<TableColumn>();
+    private IEnumerable<TableColumn> References => [.. WriterColumns(_source), .. new[] { OperationColumn }.OfType<TableColumn>()];
 
     // a row names its document and operation; it is one level, not two
     internal override IReadOnlyList<String> RowGroups => [.. References.Select(c => c.Name)];
@@ -74,7 +74,7 @@ internal class AccountCardReportBuilder(IServiceProvider serviceProvider, Report
         var keys = References.Select(c => c.Name).ToList();
         // within the day: the side of NormalBalance first, the debit where there is no wrong side
         var dir = $"case when a.[{Constants.FieldNames.NormalBalance}] = N'{nameof(NormalBalance.Credit)}' then iif(D.[{inOut}] = -1, 0, 1) else iif(D.[{inOut}] = 1, 0, 1) end";
-        var order = $"C.[{date}], C.[Dir]{String.Concat(keys.Take(1).Select(k => $", C.[{k}]"))}";
+        var order = $"C.[{date}], C.[Dir]{String.Concat(keys.Take(WriterColumns(_source).Count).Select(k => $", C.[{k}]"))}";
 
         String Each(Func<String, String, String> part) => String.Join(",\n        ", Sums.Select(s => part(s.Column, s.Prefix)));
 

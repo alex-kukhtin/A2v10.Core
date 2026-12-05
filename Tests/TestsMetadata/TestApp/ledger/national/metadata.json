@@ -6,6 +6,7 @@
 	"currency": "/catalog/currency",
 	"fields": {
 		"Document": { "type": "Document", "target": "/document" },
+		"Moniker": { "type": "Moniker" },
 		"Operation": { "type": "Operation" },
 		"Row": { "type": "Row" },
 		"Company": { "type": "Company", "target": "/catalog/company" },

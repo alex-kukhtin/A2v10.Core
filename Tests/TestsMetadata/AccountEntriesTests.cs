@@ -41,7 +41,7 @@ public class AccountEntriesTests
     {
         var sql = (await BuilderAsync<AccountEntriesReportBuilder>("agententries")).CreateSqlText();
 
-        Assert.Contains("group by grouping sets ((), (j.[Id], j.[Date], j.[Document], j.[Operation], j.[CorrAcc]))", sql);
+        Assert.Contains("group by grouping sets ((), (j.[Id], j.[Date], j.[Document], j.[Moniker], j.[Operation], j.[CorrAcc]))", sql);
         Assert.Contains("j.[Date] >= @From and j.[Date] < @end", sql);
         Assert.Contains("(@$CorrAcc is null or j.[CorrAcc] = @$CorrAcc)", sql);
         Assert.DoesNotContain("[CorrAcc] is not null", sql);
@@ -53,7 +53,7 @@ public class AccountEntriesTests
     {
         var builder = await BuilderAsync<AccountEntriesReportBuilder>("agententries");
 
-        Assert.Equal(new[] { "Document", "Operation", "CorrAcc" }, builder.RowGroups);
+        Assert.Equal(new[] { "Document", "Moniker", "Operation", "CorrAcc" }, builder.RowGroups);
         Assert.Equal(1, builder.RowDepth);
         Assert.Equal(new[] { "DtSum", "CtSum" }, builder.RowNumbers);
     }

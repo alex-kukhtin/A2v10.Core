@@ -286,12 +286,12 @@ internal partial class SqlBuilder
                 // find always. The sorted-on reference is among these: a set, the one kind that is
                 // not searchable, is not sortable either, so no ORDER BY names an alias missing here
                 foreach (var (index, column, table) in searchRefs)
-                    sb.AppendLine($"  left join {table.SqlTableName} r{index} on r{index}.Id = a.[{column.Name}]");
+                    sb.AppendLine($"  left join {table.RefSourceName} r{index} on r{index}.Id = a.[{column.Name}]");
             }
             else if (refdescr != null)
             {
                 // order by for one table only
-                sb.AppendLine($"  left join {refdescr.Table.SqlTableName} r{refdescr.Index} on r{refdescr.Index}.Id = a.[{refdescr.Column.Name}]");
+                sb.AppendLine($"  left join {refdescr.Table.RefSourceName} r{refdescr.Index} on r{refdescr.Index}.Id = a.[{refdescr.Column.Name}]");
             }
 
             sb.AppendLine(buildWhereClause());

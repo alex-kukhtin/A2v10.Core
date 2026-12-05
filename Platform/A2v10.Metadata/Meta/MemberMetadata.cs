@@ -114,8 +114,8 @@ internal static class MemberMetadata
         return [.. members.Select(m => m.Column?.Name == column.Name ? m with { Rule = rule } : m)];
     }
 
-    /* A journal's rows seen from the document that posted them: its index columns minus the four
-     * the document FIXES. Every row of the dialog shares one document, one date, one operation, so
+    /* A journal's rows seen from the document that posted them: its index columns minus the ones
+     * the document FIXES - its key (Document or Moniker), the date, the operation. Every row of the dialog shares one document, one date, one operation, so
      * those columns carry no information here and the Document one would render as a link back to
      * the page you are standing on.
      *
@@ -126,7 +126,7 @@ internal static class MemberMetadata
     public static List<MemberDescriptor> TransMembers(this TableMetadata journal)
     {
         static Boolean FixedByDocument(TableColumn col) =>
-            col.Type is ColumnType.Document or ColumnType.DocumentType
+            col.Type is ColumnType.Document or ColumnType.Moniker
                 or ColumnType.Date or ColumnType.Operation;
 
         return [.. journal.AllColumns(c => TableColumnPredicates.IsIndexColumn(c) && !FixedByDocument(c))

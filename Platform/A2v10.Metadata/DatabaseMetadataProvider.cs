@@ -326,11 +326,12 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         [ColumnType.Autonum] = "The platform issues one number per table; a number typed by hand is a 'string'",
         [ColumnType.RowKind] = "A row is of one kind",
         [ColumnType.Document] = "A row is written by one document, and the unpost deletes by it; a reference to another document is a 'ref'",
+        [ColumnType.Moniker] = "A row is written by one writer, and the unpost deletes by it",
         [ColumnType.Direction] = "A row has one sign, and the post and the turnover read it",
     };
 
-    /* What a posting is undone by: the unpost deletes the rows of its document (PostStatements.UnPost),
-     * a procedure's included. Asked at the journal's own load - otherwise it surfaced only when a
+    /* What a posting is undone by: the unpost deletes the rows of its writer (PostStatements.UnPost),
+     * a procedure's included - by Document or by Moniker, whichever the writer writes (PostStatements.WriterColumn). Asked at the journal's own load - otherwise it surfaced only when a
      * document first posted there, naming the document and not the file that lacks the column.
      */
     // what posts is a document: nothing else has the Done the post and the unpost are guarded by
@@ -343,9 +344,9 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     internal static void CheckProvenance(TableMetadata storage, String schema, String table)
     {
-        if (storage.Kind is (TableKind.Journal or TableKind.Ledger) && !storage.AllColumns().Any(c => c.Type == ColumnType.Document))
+        if (storage.Kind is (TableKind.Journal or TableKind.Ledger) && !storage.AllColumns().Any(c => c.Type is ColumnType.Document or ColumnType.Moniker))
             throw new InvalidOperationException(
-                $"{MetadataFileName(schema, table)}: has no field of type 'document'. A posting is undone by the rows of its document; add one with the 'target' where the documents live");
+                $"{MetadataFileName(schema, table)}: has no field of type 'document' or 'moniker'. A posting is undone by the rows of its writer; add 'document' with the 'target' where the documents live, or 'moniker' for writers of tables of their own");
     }
 
     internal static void CheckOnePerTable(TableMetadata storage, String schema, String table)
@@ -1431,11 +1432,18 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                 else if (gcol.Type == ColumnType.User)
                 {
                     // a fixed target, as the operation's
-                    CheckUserColumn(endpoint.Path, gcol);
+                    CheckFixedTarget(endpoint.Path, gcol);
                     gcol.RefTable = await LoadAsync(load, dataSource, Constants.SchemaNames.User,
                             String.Empty) as IRefTarget
                         ?? throw new InvalidOperationException(
                             $"/{Constants.SchemaNames.User} is not a reference target");
+                    continue;
+                }
+                else if (gcol.Type == ColumnType.Moniker)
+                {
+                    // a platform table with no address - see MonikersTarget
+                    CheckFixedTarget(endpoint.Path, gcol);
+                    gcol.RefTable = MonikersTarget.Instance;
                     continue;
                 }
             }
@@ -1563,11 +1571,11 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
     }
 
     // a written target would be resolved over the platform's: the group of its target is resolved after this one
-    internal static void CheckUserColumn(String path, TableColumn column)
+    internal static void CheckFixedTarget(String path, TableColumn column)
     {
         if (column.Target != null)
             throw new InvalidOperationException(
-                $"{path}: [{column.Name}] is 'user' and declares 'target' - a login has one target, the platform's. Write no 'target'");
+                $"{path}: [{column.Name}] is '{column.Type.ToString().ToLowerInvariant()}' and declares 'target' - {(column.Type == ColumnType.Moniker ? "a moniker" : "a login")} has one target, the platform's. Write no 'target'");
     }
 
     /* Five column types name WHAT they point at and not merely that they point: an account is a

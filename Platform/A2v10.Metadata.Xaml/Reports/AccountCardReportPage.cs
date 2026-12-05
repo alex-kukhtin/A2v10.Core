@@ -22,7 +22,8 @@ internal class AccountCardReportPage(ReportMetadata report, String label, Report
      */
     public override UIElement CreatePage()
     {
-        var document = surface.AllColumns().First(c => c.Type == ColumnType.Document);
+        // Document, Moniker or both, one cell: a row is written by one of them
+        var writers = LedgerReportBuilder.WriterColumns(surface);
         var operation = surface.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
         var inCurrency = AccountCardReportBuilder.InCurrency(_report, surface);
         const String cur = "Cur";
@@ -126,7 +127,7 @@ internal class AccountCardReportPage(ReportMetadata report, String label, Report
                                             Wrap = WrapMode.NoWrap,
                                             Cells = [
                                                 Text($"@[{Constants.FieldNames.Date}]"),
-                                                Text(document.Header, colSpan: 2),
+                                                Text(writers[0].Header, colSpan: 2),
                                                 ..(operation == null ? Array.Empty<SheetCell>() : [Text("@[Operation]")]),
                                                 ..Both(_ => [Text("@[Debit]"), Text("@[Credit]"), Text("@[Debit]"), Text("@[Credit]")])
                                             ]
@@ -153,7 +154,7 @@ internal class AccountCardReportPage(ReportMetadata report, String label, Report
                                                 new SheetCell() {
                                                     Align = TextAlign.Left,
                                                     ColSpan = 2,
-                                                    Content = XamlBuilder.DocumentHyperlink(document.Name)
+                                                    Content = XamlBuilder.WriterHyperlinks(writers)
                                                 },
                                                 ..(operation == null ? Array.Empty<SheetCell>() : [new SheetCell() {
                                                     Align = TextAlign.Left,

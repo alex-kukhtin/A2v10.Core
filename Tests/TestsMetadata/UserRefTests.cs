@@ -34,7 +34,7 @@ public class UserRefTests
     [Fact]
     public void A_user_column_writes_no_target()
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckUserColumn(
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckFixedTarget(
             "/catalog/manager", new TableColumn("User", ColumnType.User) { Target = "/catalog/agent" }));
         Assert.Contains("Write no 'target'", ex.Message);
     }

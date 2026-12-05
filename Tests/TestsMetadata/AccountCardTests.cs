@@ -40,7 +40,7 @@ public class AccountCardTests
     {
         var sql = (await BuilderAsync("agentcard")).CreateSqlText();
 
-        Assert.Contains("group by j.[Document], j.[Operation], j.[Date], j.[InOut]", sql);
+        Assert.Contains("group by j.[Document], j.[Moniker], j.[Operation], j.[Date], j.[InOut]", sql);
         Assert.Contains("[Sum] = sum(j.[Sum])", sql);
     }
 
@@ -51,7 +51,7 @@ public class AccountCardTests
         var sql = (await BuilderAsync("agentcard")).CreateSqlText();
 
         Assert.Contains("[Dir] = case when a.[NormalBalance] = N'Credit' then iif(D.[InOut] = -1, 0, 1) else iif(D.[InOut] = 1, 0, 1) end", sql);
-        Assert.Contains("[Balance] = T.[Start] + sum(C.[Sum] * C.[InOut]) over (order by C.[Date], C.[Dir], C.[Document] rows unbounded preceding)", sql);
+        Assert.Contains("[Balance] = T.[Start] + sum(C.[Sum] * C.[InOut]) over (order by C.[Date], C.[Dir], C.[Document], C.[Moniker] rows unbounded preceding)", sql);
     }
 
     // one number per row, on the side the account keeps it; the total per grain, as a schema's
@@ -70,7 +70,7 @@ public class AccountCardTests
     {
         var builder = await BuilderAsync("agentcard");
 
-        Assert.Equal(new[] { "Document", "Operation" }, builder.RowGroups);
+        Assert.Equal(new[] { "Document", "Moniker", "Operation" }, builder.RowGroups);
         Assert.Equal(1, builder.RowDepth);
         Assert.Equal(new[] { "Date" }, builder.RowDetails);
         Assert.Equal(new[] { "DtSum", "CtSum", "DtBalance", "CtBalance" }, builder.RowNumbers);

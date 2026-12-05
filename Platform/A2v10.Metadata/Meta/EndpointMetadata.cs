@@ -76,6 +76,18 @@ internal sealed record FoldersTarget(TableMetadata Storage) : IRefTarget
         $"{Storage.Path}: folders have no address of their own - ask the endpoint that reads the record");
 }
 
+/* The writers of journal rows as a reference target (ColumnType.Moniker): a2app.Monikers, read through its
+ * view. No address: a moniker is written by the post and opened by the address it carries ($Url), never
+ * picked, fetched or browsed - so a reader asking for one is a reader that should not run, and it throws.
+ */
+internal sealed record MonikersTarget(TableMetadata Storage) : IRefTarget
+{
+    internal static readonly MonikersTarget Instance = new(TableMetadataDefaults.MonikersTable());
+
+    public String Path => throw new NotSupportedException(
+        "a moniker has no address of its own: it is written by the post and opens its writer by $Url");
+}
+
 /* An endpoint over data: catalog, document, operation, journal. Both slots are always set - for
  * an endpoint that owns its table they come from the same file, for an operation from two. No
  * consumer asks which case it is in: structure is read from Storage, declared behaviour from

@@ -30,6 +30,8 @@ public enum TableKind
     Operation,
     // declared in code, deployed by nobody: the logins (TableMetadataDefaults.UsersTable)
     User,
+    // a platform table, deployed by the platform script: the writers of journal rows (TableMetadataDefaults.MonikersTable)
+    Moniker,
     // satellites of a table above - built beside it, no address of their own
     Details,
     Folders,
@@ -55,6 +57,8 @@ public enum ColumnType
      * Not in the schema: no file writes it.
      */
     UserKey,
+    // the key of a moniker (a2app.Monikers): bigint, the same role once more; no file writes it
+    MonikerKey,
     Name,
     Memo,
     RowNumber,
@@ -72,8 +76,13 @@ public enum ColumnType
     RowKind,
     Operation,
     Document,
-    DocumentType,  // polymorphic Document reference: which storage the id lives in (see SqlBuilderPost)
-    Row,        // journal provenance: Id of the posted detail row (r.[Id]); null when the post has no 'each'
+    /* Journal provenance for a writer that is not the target of the Document column: a reference to
+     * its row of a2app.Monikers - one key over every writer, where a Document is the key of one
+     * table. Which of the two a writer writes is PostStatements.WriterColumn. Never picked: the post
+     * writes it, a link reads it.
+     */
+    Moniker,
+    Row,       // journal provenance: Id of the posted detail row (r.[Id]); null when the post has no 'each'
     RowVersion,
     Color,
     Enum,
@@ -171,6 +180,7 @@ public record TableColumn
         Type = type;
     }
     public String Name { get; private set; } = default!;
+    [JsonConverter(typeof(ColumnTypeConverter))]
     public ColumnType Type { get; init; } = default!;
     public String? Target { get; init; } // for refs
 
@@ -189,7 +199,7 @@ public record TableColumn
 
     [JsonIgnore]
     internal Boolean IsRef => Type is ColumnType.Ref or ColumnType.Master
-        or ColumnType.User or ColumnType.Document
+        or ColumnType.User or ColumnType.Document or ColumnType.Moniker
         or ColumnType.Company or ColumnType.Owner or ColumnType.BasedOn or ColumnType.Operation
         or ColumnType.Enum or ColumnType.State or ColumnType.Account
         or ColumnType.Folder;
@@ -225,7 +235,7 @@ public record TableColumn
     [JsonIgnore]
     internal Boolean HasSqlAs => SqlAs != null;
     [JsonIgnore]
-    internal Boolean IsKey => Type is ColumnType.Id or ColumnType.NaturalKey or ColumnType.UserKey;
+    internal Boolean IsKey => Type is ColumnType.Id or ColumnType.NaturalKey or ColumnType.UserKey or ColumnType.MonikerKey;
     /* A reference to a SET - a closed list of values declared in a file, which rides with the page
      * whole: there is nothing to browse, and the value travels as its own code. Deliberately not
      * 'keyed by a code': an account and an operation are keyed by one too, and both are fetched by
@@ -265,7 +275,7 @@ public record TableColumn
 
     // who wrote a posting row: filled by the platform from the document, never by a leg or an author
     [JsonIgnore]
-    internal Boolean IsProvenance => Type is ColumnType.Document or ColumnType.DocumentType
+    internal Boolean IsProvenance => Type is ColumnType.Document or ColumnType.Moniker
         or ColumnType.Row or ColumnType.Operation or ColumnType.Company;
 
     [JsonIgnore]
@@ -711,6 +721,7 @@ public sealed record TableMetadata
     {
         TableKind.Document => $"{SqlSchema}.[{Table}$Ref]",
         TableKind.User => TableMetadataDefaults.UsersRefSourceName,
+        TableKind.Moniker => TableMetadataDefaults.MonikersRefSourceName,
         _ => SqlTableName
     };
     /* Indexes the PLATFORM needs, not indexes an application wants: code-only, no file key. An
@@ -785,6 +796,16 @@ public sealed record TableMetadata
     internal Boolean IsCatalog => Kind == TableKind.Catalog;
     [JsonIgnore]
     internal Boolean IsDocument => Kind == TableKind.Document;
+    /* A reference to it carries an address and a mark - Done, $Url, $Icon (SqlBuilder.RefFields): it opens
+     * its record, a link and not a value. A document, and a moniker, which opens its writer.
+     */
+    [JsonIgnore]
+    internal Boolean RefCarriesAddress => Kind is TableKind.Document or TableKind.Moniker;
+    /* What the link hands its address ($Url) as the record to open: the reference itself - its Id - or, for a
+     * moniker, the Id of the writer it stands for; the moniker's own Id is a key of a2app.Monikers and opens nothing.
+     */
+    [JsonIgnore]
+    internal String? OpenedBy => Kind == TableKind.Moniker ? TableMetadataDefaults.MonikerObjectId : null;
     [JsonIgnore]
     internal Boolean IsJournal => Kind == TableKind.Journal;
     [JsonIgnore]
@@ -841,7 +862,8 @@ public sealed record TableMetadata
             TableColumn?[] platform = [
                 ChoiceProperty is { } choice ? this.AllColumns().First(c => c.Name == choice) : null,
                 ColorColumn,
-                IsState ? DefaultColumns.First(c => c.Name == Constants.FieldNames.Role) : null];
+                IsState ? DefaultColumns.First(c => c.Name == Constants.FieldNames.Role) : null,
+                OpenedBy is { } opened ? DefaultColumns.First(c => c.Name == opened) : null];
             var own = IsSet ? Columns.Where(c => !c.IsRef) : [];
             return platform.OfType<TableColumn>().Concat(own).DistinctBy(c => c.Name);
         }
@@ -885,7 +907,7 @@ public sealed record TableMetadata
     {
         Kind = kind;
         // the file that declares this table; spelled like EndpointMetadata.Path, because a
-        // DocumentType discriminator is this value and has to be comparable to an address
+        // moniker's ObjectType is this value and has to be comparable to an address
         Path = String.IsNullOrEmpty(table) ? $"/{folder}" : $"/{folder}/{table}";
         /* One registry at one address, so all three are defaults nobody needs to write; written,
          * they win. The rows land where documents do - a namespace of its own is the address, not
@@ -1001,6 +1023,7 @@ public sealed record TableMetadata
             case TableKind.State:
             case TableKind.Operation:
             case TableKind.User:
+            case TableKind.Moniker:
                 present(column(ColumnType.Name));
                 break;
             case TableKind.Document:

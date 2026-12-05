@@ -849,7 +849,7 @@
             "enum": [
                 "string", "memo", "rowNumber", "done", "void", "isSystem",
                 "user", "rowKind", "operation",
-                "document", "documentType", "row", "color", "enum", "state", "account", "autonum",
+                "document", "moniker", "row", "color", "enum", "state", "account", "autonum",
                 "company", "owner", "basedOn", "prefix", "direction",
                 "amount", "price", "qty", "percent", "factor",
                 "ref", "date", "dateTime", "money", "boolean", "image",

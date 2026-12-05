@@ -103,7 +103,7 @@ internal partial class XamlBuilder
         {
             Header = col.Header,
             SortProperty = col.Name,
-            Content = DocumentHyperlink(col.Name)
+            Content = DocumentHyperlink(col.Name, col.RefTableCheck.Storage)
         };
 
         /* A colour column that is SHOWN draws itself: style and text are the one value, so the cell
@@ -159,7 +159,7 @@ internal partial class XamlBuilder
         return columns.Where(col => col != paint).Select(col =>
             table.HasTags && col.Type == ColumnType.Name ? WithTags(col, paint)
             : col.Type == ColumnType.Name && paint != null ? Name(col, paint)
-            : col.RefTable?.Storage.IsDocument == true ? DocumentLink(col)
+            : col.RefTable?.Storage.RefCarriesAddress == true ? DocumentLink(col)
             : col.RefTable?.Storage.ColorColumn is { } color ? Badge(col, color)
             : col.Type == ColumnType.Color ? ColorCell(col)
             : Plain(col));

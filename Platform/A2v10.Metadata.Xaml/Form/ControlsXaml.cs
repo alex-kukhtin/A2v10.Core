@@ -109,9 +109,10 @@ internal partial class XamlBuilder
     /* A referenced document drawn as a link to it - in a grid cell and as the basis on a card. It
      * opens at the document's own address (SqlBuilder.RefFields), handed the reference itself.
      * Nothing referenced, nothing drawn: an empty link navigates to '/edit/null'. 'reference' is the
-     * path to the property holding it.
+     * path to the property holding it. A moniker stands for its writer: the address is the writer's,
+     * and so is the Id handed to it (TableMetadata.OpenedBy).
      */
-    internal static Hyperlink DocumentHyperlink(String reference) => new()
+    internal static Hyperlink DocumentHyperlink(String reference, TableMetadata target) => new()
     {
         Bindings = b =>
         {
@@ -120,10 +121,17 @@ internal partial class XamlBuilder
             b.SetBinding(nameof(Hyperlink.Icon), new Bind($"{reference}.{Constants.FieldNames.Icon}"));
             var open = new BindCmd() { Command = CommandType.Open };
             open.BindImpl.SetBinding(nameof(BindCmd.Url), new Bind($"{reference}.{Constants.FieldNames.Url}"));
-            open.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind(reference));
+            open.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind(target.OpenedBy is { } opened ? $"{reference}.{opened}" : reference));
             b.SetBinding(nameof(Hyperlink.Command), open);
         }
     };
+
+    // who wrote a row, as a link per key it may be written by - a row has one of them set (CliDatabaseCreator.CreateChecks)
+    internal static UIElement WriterHyperlinks(IEnumerable<TableColumn> writers)
+    {
+        var links = writers.Select(w => DocumentHyperlink(w.Name, w.RefTableCheck.Storage)).ToList();
+        return links is [var one] ? one : new Group() { Children = [.. links] };
+    }
 
     /* The picker for a state, in the three places one appears - the card, a row of a collection,
      * the filter panel. Everything but the reach is the same, and the one difference that matters
@@ -677,7 +685,9 @@ internal partial class XamlBuilder
                 Bindings = b => b.SetBinding(nameof(ColorPicker.Value), valueBind)
             },
             // in a header set by birth and by nothing else: shown, not picked; in a row picked - an allocation over several
-            ColumnType.BasedOn when !at.InRow => DocumentHyperlink($"{at.Prefix}{column.Name}"),
+            ColumnType.BasedOn when !at.InRow => DocumentHyperlink($"{at.Prefix}{column.Name}", column.RefTableCheck.Storage),
+            // written by the post, never picked - and there is nothing to pick from: a link to its writer, as in the grid
+            ColumnType.Moniker => DocumentHyperlink($"{at.Prefix}{column.Name}", column.RefTableCheck.Storage),
             ColumnType.Ref or ColumnType.Company or ColumnType.Owner or ColumnType.Document or ColumnType.Account
                 or ColumnType.BasedOn or ColumnType.User =>
                 RefSelector(column, at, inherits, column.RefTableCheck.Storage.ChoiceProperty, label, cssClass),

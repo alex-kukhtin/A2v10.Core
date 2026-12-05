@@ -162,6 +162,7 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
         // after the tables: a boundary table keys its value to the catalog
         allScript.AppendLine(boundaryScript);
         allScript.AppendLine(CreateForeignKeysScript(tables));
+        allScript.AppendLine(CreateChecksScript(tables));
         allScript.AppendLine(CreateIndexesScript(tables));
 
         // Materialize first, execute second - and execute exactly the same text.
@@ -634,6 +635,16 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
         go
 
         """;
+    }
+
+    private static String CreateChecksScript(IEnumerable<TableMetadata> tables)
+    {
+        var scripts = DeployTables(tables).Select(t => CliDatabaseCreator.CreateChecks(t.Table))
+            .Where(s => !String.IsNullOrWhiteSpace(s))
+            .ToList();
+        if (scripts.Count == 0)
+            return String.Empty;
+        return $"-- CHECKS\n{String.Concat(scripts.Select(s => $"{s}\ngo\n"))}";
     }
 
     // Last, so a unique index meets the rows already in the table

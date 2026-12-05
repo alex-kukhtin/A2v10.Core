@@ -26,7 +26,11 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
     internal override IEnumerable<String> Measures => [Constants.FieldNames.Sum];
 
     // found by type: the names are the author's
-    protected TableColumn DocumentColumn => _source.AllColumns().First(c => c.Type == ColumnType.Document);
+    /* Who wrote a row: Document, Moniker, or both (PostStatements.WriterColumn) - two keys of two spaces, so two
+     * columns of a report and never one map. The page reads the same list.
+     */
+    internal static IReadOnlyList<TableColumn> WriterColumns(TableMetadata ledger) =>
+        [.. ledger.AllColumns().Where(c => c.Type is ColumnType.Document or ColumnType.Moniker)];
     protected TableColumn? OperationColumn => _source.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
 
     /* A reference a flat row names, joined to what it points at: its id and presentation, and for a
@@ -40,8 +44,8 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
         internal String Select(String from)
         {
             var name = Column.Name;
-            var members = Target.IsDocument
-                ? String.Concat(Constants.FieldNames.RefViewMembers.Select(m => $", [{name}.{m}!T{name}!] = {Alias}.[{m}]"))
+            var members = Target.RefCarriesAddress
+                ? String.Concat(Constants.FieldNames.RefViewMembers.Append(Target.OpenedBy).OfType<String>().Select(m => $", [{name}.{m}!T{name}!] = {Alias}.[{m}]"))
                 : String.Empty;
             return $"[{name}.Id!T{name}!Id] = {from}.[{name}], [{name}.Name!T{name}!Name] = {Alias}.[{Target.Presentation}]{members}";
         }

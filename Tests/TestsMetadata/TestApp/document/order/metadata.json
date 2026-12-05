@@ -44,6 +44,19 @@
 			}
 		}
 	},
+	"post": [
+		{
+			"ledger": "/ledger/national",
+			"sum": "Sum",
+			"dt": {
+				"const": { "Acc": "361" },
+				"document": { "Agent": "Agent" }
+			},
+			"ct": {
+				"const": { "Acc": "281" }
+			}
+		}
+	],
 	"basedOn": [
 		{ "target": "/document/waybillout" },
 		{

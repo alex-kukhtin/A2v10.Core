@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Threading;
 
@@ -23,6 +24,11 @@ public abstract class BaseLocalizer(ICurrentUser user) : ILocalizer, IDataLocali
 		}
 	}
 
+	/* A date written by the server into text it does not localize itself - @[Date:2026-12-01] - shown in
+	 * the reader's culture, the same locale the dictionary is chosen by. ISO in, so the writer needs no culture.
+	 */
+	private const String DatePrefix = "@Date:";
+
 	String GetLocalizedValue(String? locale, String key)
 	{
 		if (locale == null)
@@ -30,6 +36,9 @@ public abstract class BaseLocalizer(ICurrentUser user) : ILocalizer, IDataLocali
 			locale = _user.Locale.Locale;
 			locale ??= Thread.CurrentThread.CurrentUICulture.Name;
 		}
+		if (key.StartsWith(DatePrefix, StringComparison.Ordinal)
+			&& DateTime.TryParseExact(key[DatePrefix.Length..], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+			return date.ToString("d", CultureInfo.GetCultureInfo(locale));
 		var dict = GetLocalizerDictionary(locale);
 		if (dict.TryGetValue(key, out String? value))
 			return value;

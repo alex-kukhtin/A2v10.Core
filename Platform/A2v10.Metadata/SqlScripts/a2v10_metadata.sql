@@ -235,6 +235,16 @@ as
 	select [Id], [Name] = isnull(PersonName, UserName) from a2security.Users;
 go
 ------------------------------------------------
+/* What a reference to a moniker resolves from (TableMetadataDefaults.MonikersRefSourceName): what a
+   document's $Ref answers - a name, Done, an address, an icon - and the Id the address opens (ObjectId). Done and the icon are constants: a moniker
+   is seen through the rows of a posting, and only a posted writer has them. a2app.Monikers comes with the
+   platform script (a2v10_app_simple.sql). */
+create or alter view a2meta.[Monikers$Ref]
+as
+	select [Id], [Name] = DisplayName, [ObjectId], [Done] = cast(1 as bit), [$Url] = ObjectUrl, [$Icon] = N'success-outline-green'
+	from a2app.Monikers;
+go
+------------------------------------------------
 /* Which script this is. The metadata deploy runs the procedures above and refuses a database whose
    a2meta came from another version (SqlDbGenerator.EnsurePlatformVersionAsync). The literal is the
    package's <Version>, exactly. Last, so a run that failed halfway does not claim the version. */

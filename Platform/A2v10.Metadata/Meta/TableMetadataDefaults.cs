@@ -46,6 +46,29 @@ internal static class TableMetadataDefaults
         return table;
     }
 
+    /* The writers of journal rows that are not the target of a Document column: a2app.Monikers, a row per
+     * (ObjectType, ObjectId) - the writer's storage path and record - written by the post (PostStatements).
+     * Deployed by the platform script, so the foreign key names the table by the general rule. Read through
+     * a view (RefSourceName) that answers what a document's $Ref answers: a name, Done, an address, an icon.
+     * No address of its own: nothing picks a moniker (MonikersTarget).
+     */
+    public const String MonikersRefSourceName = "a2meta.[Monikers$Ref]";
+    public const String MonikersSqlTable = "a2app.Monikers";
+    // the Id of the writer's record: what the link opens, where the reference's own Id is the moniker's (TableMetadata.OpenedBy)
+    public const String MonikerObjectId = "ObjectId";
+
+    public static TableMetadata MonikersTable()
+    {
+        var table = new TableMetadata()
+        {
+            Schema = "a2app",
+            Model = "Moniker",
+            Table = "Monikers"
+        };
+        table.SetDefaults(TableKind.Moniker, "moniker", String.Empty);
+        return table;
+    }
+
     /* The three names of the numbering registry, in one place: SetDefaults gives them to the file,
      * the deploy writes the procedure with them and the save writes the call. Two files apart, so a
      * literal in each is a drift waiting for a rename.

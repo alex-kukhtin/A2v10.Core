@@ -164,6 +164,11 @@ internal static class MetadataExtensions
      * the create and the basis menus. A record by the model: the title of a catalog's dialog.
      */
     internal static String OperationLabel(String code) => $"@[{TableMetadataDefaults.OperationModel}.{code}]";
+    /* The short word of the same code, for the name a moniker carries ('ПН' beside 'Прибуткова накладна'):
+     * a key of its own and no fallback, so a missing one shows as itself and is seen. Composed in SQL by
+     * the post (PostStatements.MonikerName), which is why this is a prefix and not a key.
+     */
+    internal const String OperationShortPrefix = "OpShort";
     // the list of a document: the pair of OperationLabel, the many beside the one
     internal static String DocumentsLabel(String document) => $"@[Documents.{document}]";
     internal static String RecordLabel(this TableMetadata table) => $"@[{table.Model}]";

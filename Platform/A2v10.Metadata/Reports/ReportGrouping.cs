@@ -162,7 +162,8 @@ internal class ReportGrouping
                 Column = name,
                 DataType = column.Type,
                 Target = column.IsRef ? column.RefTableCheck.Storage : null,
-                Endpoint = column.IsRef ? column.RefTableCheck.Path : null,
+                // what a filter's picker browses; a group only shows its reference, and a moniker has no address to ask
+                Endpoint = kind == ReportItemKind.Filter && column.IsRef ? column.RefTableCheck.Path : null,
                 Checked = isChecked
             };
         }

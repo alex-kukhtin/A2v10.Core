@@ -31,11 +31,12 @@ internal sealed class PostStatements
          * not declared. A journal without it takes rows nothing can find again.
          */
         foreach (var journal in posts.SelectMany(p => p.Post).SelectMany(p => p.Targets))
-            JournalDocumentColumn(journal);
+            WriterColumn(journal, _table);
 
         if (posts is [(null, var own)])
         {
-            (Post, UnPost) = Bodies(own);
+            var (post, unPost, moniker) = Bodies(own);
+            (Post, UnPost) = moniker ? (DeclareMoniker + post, DeclareMoniker + unPost) : (post, unPost);
             return;
         }
 
@@ -44,22 +45,33 @@ internal sealed class PostStatements
          * document is read-only, so the unpost meets the same code the post did.
          */
         var bodies = posts.Select(p => (p.Operation!.Id, Bodies: Bodies(p.Post))).ToList();
-        Post = Dispatch(bodies.Select(b => (b.Id, b.Bodies.Post)));
-        UnPost = Dispatch(bodies.Select(b => (b.Id, b.Bodies.UnPost)));
+        // a variable is declared once per batch, whichever branch reads it
+        var declare = bodies.Any(b => b.Bodies.Moniker) ? DeclareMoniker : String.Empty;
+        Post = declare + Dispatch(bodies.Select(b => (b.Id, b.Bodies.Post)));
+        UnPost = declare + Dispatch(bodies.Select(b => (b.Id, b.Bodies.UnPost)));
     }
 
-    // CheckPost has run: a 'sql' entry is the only entry, so the first one answers for the list
-    private (String Post, String UnPost) Bodies(List<PostMetadata> post)
+    private const String MonikerParam = "@Moniker";
+    private const String DeclareMoniker = $"declare {MonikerParam} bigint;\n";
+
+    /* CheckPost has run: a 'sql' entry is the only entry, so the first one answers for the list.
+     * Moniker - the writer writes one into a journal of the list at least (WriterColumn): the post
+     * writes its row first and hands it on, a procedure's unpost finds it.
+     */
+    private (String Post, String UnPost, Boolean Moniker) Bodies(List<PostMetadata> post)
     {
         var sql = post[0].Sql;
+        var moniker = post.SelectMany(p => p.Targets).Any(j => WriterColumn(j, _table).Type == ColumnType.Moniker);
         var postBody = sql != null
-            ? Exec(sql.Post)
+            ? Exec(sql.Post, moniker)
             : String.Join("\n\n", post.Select(p => p.IsLedger ? InsertIntoLedger(p) : InsertIntoJournal(p)));
         var unPostBody = sql?.UnPost != null
-            ? Exec(sql.UnPost)
+            ? Exec(sql.UnPost, moniker)
             : String.Join("\n", post.SelectMany(p => p.Targets).DistinctBy(j => j.SqlTableName)
                 .Select(j => $"delete from {j.SqlTableName} where {DocumentFilter(j, _table, String.Empty)};"));
-        return (postBody, unPostBody);
+        return (moniker ? $"{MergeMoniker()}\n\n{postBody}" : postBody,
+            moniker && sql?.UnPost != null ? $"{FindMoniker()}\n{unPostBody}" : unPostBody,
+            moniker);
     }
 
     /* A code the endpoint does not declare is refused rather than posted as nothing: it is a document
@@ -93,37 +105,87 @@ internal sealed class PostStatements
 
     /* The ports, and all of them. Anything else a procedure needs it reads from the document it was
      * handed - a parameter added here is a fact the procedure would take without declaring it.
+     * @Moniker is passed where the writer writes one (Bodies): the key of the rows it writes, which the
+     * procedure could find only by the storage path - a literal in hand-written SQL.
      *
      * The name goes in as written: nothing validates it (see CLAUDE.md), and quoting it here would
      * add a second spelling rule for something the database already answers.
      */
-    private static String Exec(String procedure) => $"exec {procedure} @Id = @Id, @UserId = @UserId;";
+    private static String Exec(String procedure, Boolean moniker) =>
+        $"exec {procedure} @Id = @Id, @UserId = @UserId{(moniker ? $", {MonikerParam} = {MonikerParam}" : String.Empty)};";
 
-    private static TableColumn JournalDocumentColumn(TableMetadata journal) =>
-        journal.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Document)
-        ?? throw new InvalidOperationException($"Journal {journal.Path}: no provenance column (ColumnType.Document)");
-
-    /* The storage, not the endpoint that posted: the endpoint is recoverable from the row's own
-     * Operation column, and it is a behaviour-layer name that renames freely. A storage path
-     * renames only through a migration. One function because the insert writes it and the filter
-     * compares it.
+    /* Who wrote a row, as the journal keys it. The writer whose table is the target of the journal's
+     * Document column writes Document - a key of that table; any other writer writes Moniker - its row of
+     * a2app.Monikers, one key over every table. By the table and not the address: documents sharing a
+     * table share its keys. The one rule the post, the unpost and the dialog read; the column it needs
+     * missing is refused at the writer's load (the constructor asks every journal).
      */
-    private static String DocumentTypeValue(TableMetadata document) => $"N'{document.Path}'";
+    internal static TableColumn WriterColumn(TableMetadata journal, TableMetadata writer)
+    {
+        var document = journal.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Document);
+        if (document != null && document.RefTableCheck.Storage.SqlTableName == writer.SqlTableName)
+            return document;
+        return journal.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Moniker)
+            ?? throw new InvalidOperationException(document == null
+                ? $"{writer.Path} posts into {journal.Path}, which has no field of type 'document' or 'moniker' - nothing would say who wrote the rows"
+                : $"{writer.Path} posts into {journal.Path}, and its table is not the target of [{document.Name}] ('{document.Target}') - a writer of a table of its own is keyed by a field of type 'moniker', which {journal.Path} does not declare");
+    }
 
-    /* Provenance: the id, plus the table it lives in where the journal carries the discriminator.
-     * Ids are per table, so two documents declaring 'table' both have a row 5 and by the id alone
-     * an unpost of one deletes the rows of the other.
+    // what the writer puts into a provenance key of the journal: its Id, its moniker, or nothing - the other one's
+    private String? WriterValue(TableMetadata journal, TableColumn column) =>
+        WriterColumn(journal, _table).Type != column.Type ? null
+        : column.Type == ColumnType.Document ? $"d.[{Constants.FieldNames.Id}]"
+        : MonikerParam;
+
+    /* The storage, not the endpoint that posted: the endpoint is a behaviour-layer name that renames
+     * freely, a storage path only through a migration. One function because the merge writes it, the
+     * filter compares it and the delete of the writer finds its row by it.
+     */
+    internal static String ObjectType(TableMetadata writer) => $"N'{writer.Path}'";
+
+    /* The writer's rows: by its Id, or by its moniker - found by (storage, Id), as the merge wrote it. A
+     * writer that never posted has no moniker, and '= null' finds nothing, as it should.
      *
      * The prefix goes on EVERY term: '@map' selects from a bare table, the recordset from an
      * aliased one.
      */
-    internal static String DocumentFilter(TableMetadata journal, TableMetadata document, String prefix)
+    internal static String DocumentFilter(TableMetadata journal, TableMetadata writer, String prefix)
     {
-        var byDocument = $"{prefix}[{JournalDocumentColumn(journal).Name}] = @Id";
-        var docType = journal.AllColumns().FirstOrDefault(c => c.Type == ColumnType.DocumentType);
-        return docType == null
-            ? byDocument
-            : $"{byDocument} and {prefix}[{docType.Name}] = {DocumentTypeValue(document)}";
+        var column = WriterColumn(journal, writer);
+        return column.Type == ColumnType.Document
+            ? $"{prefix}[{column.Name}] = @Id"
+            : $"{prefix}[{column.Name}] = (select m.[{Constants.FieldNames.Id}] from {TableMetadataDefaults.MonikersSqlTable} m where m.[ObjectType] = {ObjectType(writer)} and m.[ObjectId] = @Id)";
+    }
+
+    /* The writer's row of a2app.Monikers, before anything reads @Moniker. The address and the name are
+     * written on every post - a writer renumbered or redated since shows as it is now; the Id stays, so the
+     * rows of a repost are keyed as the old ones were. The unpost leaves the row: the delete of the writer
+     * removes it (SqlBuilderDbRemove).
+     */
+    private String MergeMoniker() => $"""
+        merge {TableMetadataDefaults.MonikersSqlTable} as t
+        using (select [ObjectType] = {ObjectType(_table)}, [ObjectId] = d.[{Constants.FieldNames.Id}],
+                [ObjectUrl] = N'{_endpoint.Path}/edit', [DisplayName] = {MonikerName()}
+            from {_table.SqlTableName} d where d.[{Constants.FieldNames.Id}] = @Id) as s
+        on t.[ObjectType] = s.[ObjectType] and t.[ObjectId] = s.[ObjectId]
+        when matched then update set t.[ObjectUrl] = s.[ObjectUrl], t.[DisplayName] = s.[DisplayName]
+        when not matched then insert ([ObjectType], [ObjectId], [ObjectUrl], [DisplayName])
+            values (s.[ObjectType], s.[ObjectId], s.[ObjectUrl], s.[DisplayName]);
+        {FindMoniker()}
+        """;
+
+    private String FindMoniker() =>
+        $"select {MonikerParam} = [{Constants.FieldNames.Id}] from {TableMetadataDefaults.MonikersSqlTable} where [ObjectType] = {ObjectType(_table)} and [ObjectId] = @Id;";
+
+    /* The name a link to the writer shows: '@[OpShort.<code>] @[NSign] <number> @[BySign] @[Date:<ISO>]',
+     * localized where it is read - the date in the reader's culture (BaseLocalizer). The code is the operation
+     * the writer carries, its endpoint's name without one; the number is its presentation, '@[NoNo]' when empty.
+     */
+    private String MonikerName()
+    {
+        var code = _table.AllColumns().FirstOrDefault(c => c.IsOperation) is { } op ? $"d.[{op.Name}]" : $"N'{_endpoint.Name}'";
+        var number = String.IsNullOrEmpty(_table.Presentation) ? "null" : $"cast(d.[{_table.Presentation}] as nvarchar(255))";
+        return $"N'@[{MetadataExtensions.OperationShortPrefix}.' + {code} + N'] @[NSign] ' + isnull({number}, N'@[NoNo]') + N' @[BySign] @[Date:' + convert(nchar(10), d.[{Constants.FieldNames.Date}], 23) + N']'";
     }
 
     /* The company of a movement is the company of its document - one for the whole posting, both legs
@@ -234,10 +296,9 @@ internal sealed class PostStatements
                     result.Add((p.InOutInt.ToString(), name));
                     continue;
                 case ColumnType.Document:
-                    result.Add(($"d.[{Constants.FieldNames.Id}]", name));
-                    continue;
-                case ColumnType.DocumentType:
-                    result.Add((DocumentTypeValue(_table), name));
+                case ColumnType.Moniker:                        // the writer's key; the other one stays empty
+                    if (WriterValue(journal, col) is { } writer)
+                        result.Add((writer, name));
                     continue;
                 case ColumnType.Row:                            // detail-row provenance; null when header-only
                     result.Add((detailsTable != null ? $"r.[{Constants.FieldNames.Id}]" : "null", name));
@@ -438,8 +499,7 @@ internal sealed class PostStatements
         {
             String? source = col.Type switch
             {
-                ColumnType.Document => $"d.[{Constants.FieldNames.Id}]",
-                ColumnType.DocumentType => DocumentTypeValue(_table),
+                ColumnType.Document or ColumnType.Moniker => WriterValue(ledger, col),
                 // a document without operations posts none
                 ColumnType.Operation => headerColumns.FirstOrDefault(c => c.IsOperation) is { } op ? $"d.[{op.Name}]" : "null",
                 _ => null

@@ -180,7 +180,7 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
         filter: Period - { From, To } as yyyy-MM-dd; a dimension from report_info - an id. No condition - no restriction: no Period is all the data.
         The answer: rows - one page; total - how many rows there are; summary - the numbers over all rows, not only the page; filter, groupBy, sort, desc, take, skip - what was applied.
         url - an absolute link that opens this report in the application, with these conditions: give it to the user when they want to see it.
-        What a number is made of: when report_info offers Operation or Document, group by it. An Operation names its 'document' when you can open it; without it the movement is real and the document is not open to you.
+        What a number is made of: when report_info offers a dimension of type operation, document or moniker, group by it. An Operation names its 'document' when you can open it; without it the movement is real and the document is not open to you.
         Top N: sort by a number, desc, with take.
         Comparing periods: one call per period. There is no breakdown by date.
         A measure of type qty: quantities of different items may be in different units - summed above Item, summary included, it is not a number to answer with; group by Item and name the unit from catalog_query.

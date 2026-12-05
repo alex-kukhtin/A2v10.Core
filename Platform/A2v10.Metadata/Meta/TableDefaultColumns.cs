@@ -18,6 +18,7 @@ internal static class TableDefaultColumns
             TableKind.Details => DetailsDefaultColumns(table),
             TableKind.Operation => OperationDefaultColumns(table),
             TableKind.User => UserDefaultColumns(),
+            TableKind.Moniker => MonikerDefaultColumns(),
             TableKind.Folders => FolderDefaultColumns(table),
             TableKind.Enum => EnumDefaultColumns(table),
             TableKind.State => StateDefaultColumns(table),
@@ -109,6 +110,14 @@ internal static class TableDefaultColumns
     {
         yield return new TableColumn(Constants.FieldNames.Id, ColumnType.UserKey);
         yield return new TableColumn(Constants.FieldNames.Name, ColumnType.Name);
+    }
+
+    // the shape of a2meta.[Monikers$Ref], as a login's is of its view: what a reference reads
+    static IEnumerable<TableColumn> MonikerDefaultColumns()
+    {
+        yield return new TableColumn(Constants.FieldNames.Id, ColumnType.MonikerKey);
+        yield return new TableColumn(Constants.FieldNames.Name, ColumnType.Name);
+        yield return new TableColumn(TableMetadataDefaults.MonikerObjectId, ColumnType.PlatformId);
     }
 
     /* A closed set of columns: a folder carries a name and nothing the application reads, or moving

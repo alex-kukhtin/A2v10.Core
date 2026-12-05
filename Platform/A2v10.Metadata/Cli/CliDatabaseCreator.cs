@@ -194,6 +194,25 @@ public class CliDatabaseCreator()
             """;
     }
 
+    /* A journal row is written by one writer, keyed one way (PostStatements.WriterColumn): with both keys in
+     * the table, exactly one of them is set - two would be a row the unpost of either deletes, none a row no
+     * unpost finds. The database says it, so a procedure's insert is held to it as the platform's is.
+     */
+    public static String CreateChecks(TableMetadata table)
+    {
+        var document = table.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Document);
+        var moniker = table.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Moniker);
+        if (document == null || moniker == null)
+            return String.Empty;
+        var name = $"CK_{table.Table}_Writer";
+        return $"""
+            {SQL_DIVIDER}
+            if not exists(select * from INFORMATION_SCHEMA.CHECK_CONSTRAINTS where CONSTRAINT_SCHEMA = N'{table.SqlSchema}' and CONSTRAINT_NAME = N'{name}')
+                alter table {table.SqlTableName} add
+                    constraint {name} check ([{document.Name}] is null and [{moniker.Name}] is not null or [{document.Name}] is not null and [{moniker.Name}] is null);
+            """;
+    }
+
     /* Created after the table and its rows, so a unique index meets the data that is already there:
      * duplicates fail the deploy loudly instead of being carried forward under a promise the
      * database does not keep.
