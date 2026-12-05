@@ -155,6 +155,9 @@
 @Chessboard.Header=С дебета в кредит счетов
 @AccountTurnover.Debit=Оборот по дебету
 @AccountTurnover.Credit=Оборот по кредиту
+@AccountCard.Balance=Остаток
+@AccountCard.CurTurnover=Обороты в валюте
+@AccountCard.CurBalance=Остаток в валюте
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Запрос доступа

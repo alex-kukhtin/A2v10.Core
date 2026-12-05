@@ -25,6 +25,33 @@ internal abstract class LedgerReportBuilder : BaseReportBuilder
 
     internal override IEnumerable<String> Measures => [Constants.FieldNames.Sum];
 
+    // found by type: the names are the author's
+    protected TableColumn DocumentColumn => _source.AllColumns().First(c => c.Type == ColumnType.Document);
+    protected TableColumn? OperationColumn => _source.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
+
+    /* A reference a flat row names, joined to what it points at: its id and presentation, and for a
+     * document where it opens and how it draws (TableMetadata.RefSourceName). 'from' - the alias the
+     * row's columns are read from.
+     */
+    protected sealed record JoinedRef(TableColumn Column, String Alias)
+    {
+        private TableMetadata Target => Column.RefTableCheck.Storage;
+
+        internal String Select(String from)
+        {
+            var name = Column.Name;
+            var members = Target.IsDocument
+                ? String.Concat(Constants.FieldNames.RefViewMembers.Select(m => $", [{name}.{m}!T{name}!] = {Alias}.[{m}]"))
+                : String.Empty;
+            return $"[{name}.Id!T{name}!Id] = {from}.[{name}], [{name}.Name!T{name}!Name] = {Alias}.[{Target.Presentation}]{members}";
+        }
+
+        internal String Join(String from) => $"left join {Target.RefSourceName} {Alias} on {Alias}.[Id] = {from}.[{Column.Name}]";
+    }
+
+    protected static List<JoinedRef> JoinRefs(IEnumerable<TableColumn> columns) =>
+        [.. columns.Select((c, ix) => new JoinedRef(c, $"r{ix + 1}"))];
+
     // the chart the accounts are named from
     protected String ChartTableName => _acc.RefTableCheck.Storage.SqlTableName;
 

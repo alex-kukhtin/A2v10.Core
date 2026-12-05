@@ -1,0 +1,8 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"description": "The movement of one account by document, the balance after each row (AccountCardTests).",
+	"type": "accountCard",
+	"surface": "/ledger/national",
+	"filters": [ "Agent", "Company" ],
+	"required": [ "Company" ]
+}

@@ -155,6 +155,9 @@
 @Chessboard.Header=Ze strony Winien na stronę Ma kont
 @AccountTurnover.Debit=Obroty Winien
 @AccountTurnover.Credit=Obroty Ma
+@AccountCard.Balance=Saldo
+@AccountCard.CurTurnover=Obroty w walucie
+@AccountCard.CurBalance=Saldo w walucie
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Prośba o dostęp

@@ -155,6 +155,9 @@
 @Chessboard.Header=Del debe al haber de las cuentas
 @AccountTurnover.Debit=Movimientos del debe
 @AccountTurnover.Credit=Movimientos del haber
+@AccountCard.Balance=Saldo
+@AccountCard.CurTurnover=Movimientos en divisa
+@AccountCard.CurBalance=Saldo en divisa
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Solicitud de acceso

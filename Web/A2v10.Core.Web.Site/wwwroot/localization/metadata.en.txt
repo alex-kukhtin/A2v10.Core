@@ -155,6 +155,9 @@
 @Chessboard.Header=From the debit to the credit of accounts
 @AccountTurnover.Debit=Debit turnover
 @AccountTurnover.Credit=Credit turnover
+@AccountCard.Balance=Balance
+@AccountCard.CurTurnover=Turnover in currency
+@AccountCard.CurBalance=Balance in currency
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Access request

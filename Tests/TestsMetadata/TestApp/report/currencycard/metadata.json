@@ -1,0 +1,8 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"description": "An account card that offers a currency: the same numbers in it under one picked (AccountCardTests).",
+	"type": "accountCard",
+	"surface": "/ledger/national",
+	"filters": [ "Agent", "Currency", "Company" ],
+	"required": [ "Company" ]
+}

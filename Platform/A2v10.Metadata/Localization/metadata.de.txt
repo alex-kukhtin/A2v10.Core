@@ -155,6 +155,9 @@
 @Chessboard.Header=Aus dem Soll ins Haben der Konten
 @AccountTurnover.Debit=Sollumsatz
 @AccountTurnover.Credit=Habenumsatz
+@AccountCard.Balance=Saldo
+@AccountCard.CurTurnover=Umsätze in Währung
+@AccountCard.CurBalance=Saldo in Währung
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Zugriffsanfrage

@@ -28,9 +28,6 @@ internal class AccountEntriesReportBuilder(IServiceProvider serviceProvider, Rep
         The summary is the account's debit and credit turnover, as in the trial balance; with CorrAcc in the filter - its turnover with that account.
         """;
 
-    // found by type: the names are the author's
-    private TableColumn DocumentColumn => _source.AllColumns().First(c => c.Type == ColumnType.Document);
-    private TableColumn? OperationColumn => _source.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
     private TableColumn CorrAccColumn => _source.AllColumns().First(c => c.Name == Constants.FieldNames.CorrAcc);
 
     private IEnumerable<TableColumn> References => new[] { DocumentColumn, OperationColumn, CorrAccColumn }.OfType<TableColumn>();
@@ -49,18 +46,8 @@ internal class AccountEntriesReportBuilder(IServiceProvider serviceProvider, Rep
         var inOut = Constants.FieldNames.InOut;
         var id = Constants.FieldNames.Id;
         var date = Constants.FieldNames.Date;
-        var refs = References.Select((c, ix) => (Column: c, Target: c.RefTableCheck.Storage, Alias: $"r{ix + 1}")).ToList();
+        var refs = JoinRefs(References);
         var leg = String.Join(", ", new[] { id, date }.Concat(refs.Select(r => r.Column.Name)).Select(n => $"j.[{n}]"));
-
-        // a document carries where it opens and how it draws (TableMetadata.RefSourceName)
-        String Reference((TableColumn Column, TableMetadata Target, String Alias) r)
-        {
-            var name = r.Column.Name;
-            var members = r.Target.IsDocument
-                ? String.Concat(Constants.FieldNames.RefViewMembers.Select(m => $", [{name}.{m}!T{name}!] = {r.Alias}.[{m}]"))
-                : String.Empty;
-            return $"[{name}.Id!T{name}!Id] = E.[{name}], [{name}.Name!T{name}!Name] = {r.Alias}.[{r.Target.Presentation}]{members}";
-        }
 
         return $"""
         with E as (
@@ -73,12 +60,12 @@ internal class AccountEntriesReportBuilder(IServiceProvider serviceProvider, Rep
             group by grouping sets ((), ({leg}))
         )
         select [RepData!TRepData!Group] = null, [{id}!!Id] = E.[{id}], E.[{date}],
-            {String.Join(",\n    ", refs.Select(Reference))},
+            {String.Join(",\n    ", refs.Select(r => r.Select("E")))},
             E.[DtSum], E.[CtSum],
             [Entry!!GroupMarker] = E.[Grp],
             [Items!TRepData!Items] = null
         from E
-            {String.Join("\n    ", refs.Select(r => $"left join {r.Target.RefSourceName} {r.Alias} on {r.Alias}.[Id] = E.[{r.Column.Name}]"))}
+            {String.Join("\n    ", refs.Select(r => r.Join("E")))}
         where @Run = 1
         order by E.[Grp] desc, E.[{date}], E.[{id}];
         """;

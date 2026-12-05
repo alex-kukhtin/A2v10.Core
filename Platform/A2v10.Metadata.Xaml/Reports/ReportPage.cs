@@ -37,6 +37,7 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
             ReportType.AccountTurnover => new AccountTurnoverReportPage(endpoint.Report, label, grouping),
             ReportType.AccountSchema => new AccountSchemaReportPage(endpoint.Report, label, grouping),
             ReportType.AccountEntries => new AccountEntriesReportPage(endpoint.Report, label, grouping, endpoint.Surface),
+            ReportType.AccountCard => new AccountCardReportPage(endpoint.Report, label, grouping, endpoint.Surface),
             _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
         };
     }
