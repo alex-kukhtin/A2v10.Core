@@ -18,7 +18,7 @@ internal class AccountEntriesReportPage(ReportMetadata report, String label, Rep
     public override UIElement CreatePage()
     {
         // Document, Moniker or both, one cell: a row is written by one of them
-        var writers = LedgerReportBuilder.WriterColumns(surface);
+        var writers = surface.WriterColumns;
         var operation = surface.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
 
         static SheetCell Sum(String path) => new()

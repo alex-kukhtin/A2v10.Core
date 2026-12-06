@@ -726,9 +726,25 @@ public sealed record TableMetadata
      * index is safe to hold here in a way a primary key was not - nothing else in the platform
      * reads one, so this cannot become a knob that only the DDL honours. What it does buy is a
      * uniqueness the generated SQL can then lean on.
+     *
+     * Declared where the table is built, plus one per writer key of a posting table: unpost deletes by
+     * it, and deleting the writer or its moniker checks the foreign key by it - without one both scan a
+     * journal of millions of rows, and a repost after a load is thousands of them in a row.
+     */
+    private readonly List<TableIndex> _indexes = [];
+    [JsonIgnore]
+    public IReadOnlyList<TableIndex> Indexes
+    {
+        get => [.. _indexes, .. WriterColumns.Select(c => new TableIndex(false, [c.Name]))];
+        init => _indexes = [.. value];
+    }
+
+    /* The keys a posting row is written by - one per row (CliDatabaseCreator.CreateChecks), which one per writer
+     * (PostStatements.WriterColumn). Two keys of two spaces, so two columns of a report and never one map.
      */
     [JsonIgnore]
-    public List<TableIndex> Indexes { get; init; } = [];
+    internal IReadOnlyList<TableColumn> WriterColumns =>
+        [.. this.AllColumns().Where(c => c.Type is ColumnType.Document or ColumnType.Moniker)];
 
     [JsonIgnore]
     public String SqlSequenceName => $"{SqlSchema}.[SQ_{Table}]";

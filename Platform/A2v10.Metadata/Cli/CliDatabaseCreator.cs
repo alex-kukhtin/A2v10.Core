@@ -215,28 +215,20 @@ public class CliDatabaseCreator()
 
     /* Created after the table and its rows, so a unique index meets the data that is already there:
      * duplicates fail the deploy loudly instead of being carried forward under a promise the
-     * database does not keep.
+     * database does not keep. The primary key is not an index of this list.
      *
-     * The table's other indexes are dropped first. The name is composed from the columns, so a key
-     * that changes creates a new index and leaves the old one standing - still unique, and refusing
-     * rows the new key allows (the counters gained Company: the old key kept one row per numbering
-     * and period, and the first company's counter failed on it). Safe here and only here: indexes are
-     * declared in code, by the platform, for tables it builds itself - no author owns one of these,
-     * so no author's index can be dropped. The primary key is not an index of this list.
+     * Nothing is dropped. The name is composed from the columns, so a key the platform changes creates
+     * a new index and leaves the old one standing - and an old UNIQUE one refuses rows the new key
+     * allows (the counters gained Company: the old key kept one row per numbering and period, and the
+     * second company's counter failed on it). That is the one index that fails at work, so it is the
+     * one refused: on a table where the platform keeps a key unique, a unique index whose key holds no
+     * such key stops the deploy and names it; a person drops it. A non-unique index never refuses a
+     * row, and a table where the platform keeps no key is the author's - neither is asked.
      */
     public static String CreateIndexes(TableMetadata table)
     {
         if (table.Indexes.Count == 0)
             return String.Empty;
-
-        var declared = String.Join(", ", table.Indexes.Select(i => $"N'{i.Name(table)}'"));
-        var dropStale = $"""
-            declare @dropIndexes nvarchar(max) = N'';
-            select @dropIndexes += N'drop index ' + quotename(name) + N' on {table.SqlTableName};'
-            from sys.indexes where object_id = object_id(N'{table.SqlTableName}')
-                and type > 0 and is_primary_key = 0 and is_unique_constraint = 0 and name not in ({declared});
-            exec sp_executesql @dropIndexes;
-            """;
 
         String createIndex(TableIndex index)
         {
@@ -250,8 +242,33 @@ public class CliDatabaseCreator()
 
         return $"""
         {SQL_DIVIDER}
-        {dropStale}
+        {RefuseNarrowUnique(table)}
         {String.Join(NL, table.Indexes.Select(createIndex))}
         """;
+    }
+
+    // see CreateIndexes: a unique index that holds none of the keys the platform keeps unique
+    static String RefuseNarrowUnique(TableMetadata table)
+    {
+        var keys = table.Indexes.Where(i => i.Unique).ToList();
+        if (keys.Count == 0)
+            return String.Empty;
+        var rows = String.Join(", ", keys.SelectMany((k, ix) => k.Columns.Select(c => $"({ix}, N'{c}')")));
+        var spelled = String.Join(" or ", keys.Select(k => $"({String.Join(", ", k.Columns)})"));
+        return $"""
+            declare @keys table([Key] int, [Column] sysname);
+            insert into @keys values {rows};
+            declare @narrow sysname = (select top(1) i.[name] from sys.indexes i
+                where i.[object_id] = object_id(N'{table.SqlTableName}') and i.is_unique = 1 and i.is_primary_key = 0
+                    and not exists(select * from (select distinct [Key] from @keys) k
+                        where not exists(select * from @keys c where c.[Key] = k.[Key] and c.[Column] not in (
+                            select col_name(ic.[object_id], ic.column_id) from sys.index_columns ic
+                            where ic.[object_id] = i.[object_id] and ic.index_id = i.index_id and ic.is_included_column = 0))));
+            if @narrow is not null
+            begin
+                declare @msg nvarchar(2048) = N'{table.SqlTableName}: unique index [' + @narrow + N'] holds none of the keys the platform keeps unique {spelled} and refuses rows the platform writes. Drop it by hand: drop index [' + @narrow + N'] on {table.SqlTableName};';
+                throw 60000, @msg, 1;
+            end
+            """;
     }
 }

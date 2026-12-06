@@ -157,21 +157,23 @@ public class CompanyTests
         Assert.Contains("declares no column of type 'company'", ex.Message);
     }
 
-    /* A live database keeps the index of the old key - still unique, refusing the first company's
-     * counter row. The deploy drops what the table no longer declares, and only on a table whose
-     * indexes the platform declares: an author's table is not touched at all.
+    /* A live database keeps the index of the old key - still unique, refusing the second company's
+     * counter row. The deploy drops nothing: a unique index holding none of the keys the platform keeps
+     * unique stops it, and a person drops the index. Only on a table where the platform keeps a key:
+     * an author's table is not asked at all.
      */
     [Fact]
-    public async Task The_counters_lose_an_index_of_their_old_key()
+    public async Task An_index_of_the_old_key_stops_the_deploy()
     {
         var registry = (await LoadNormalAsync("autonum", String.Empty)).Storage;
         var values = TableMetadataDefaults.CreateAutonumValuesTable(registry);
 
         var sql = A2v10.Metadata.Cli.CliDatabaseCreator.CreateIndexes(values);
 
-        Assert.Contains("drop index", sql);
-        Assert.Contains("name not in (N'UX_Autonum$Values_Autonum_Company_Year_Quart_Month')", sql);
-        Assert.True(sql.IndexOf("drop index") < sql.IndexOf("create unique index"));
+        Assert.DoesNotContain("sp_executesql", sql);
+        Assert.Contains("insert into @keys values (0, N'Autonum'), (0, N'Company'), (0, N'Year'), (0, N'Quart'), (0, N'Month');", sql);
+        Assert.Contains("throw 60000, @msg, 1;", sql);
+        Assert.True(sql.IndexOf("throw") < sql.IndexOf("create unique index"));
 
         var agents = (await LoadNormalAsync("catalog", "agent")).Storage;
         Assert.Empty(A2v10.Metadata.Cli.CliDatabaseCreator.CreateIndexes(agents));

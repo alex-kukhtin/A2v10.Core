@@ -344,7 +344,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     internal static void CheckProvenance(TableMetadata storage, String schema, String table)
     {
-        if (storage.Kind is (TableKind.Journal or TableKind.Ledger) && !storage.AllColumns().Any(c => c.Type is ColumnType.Document or ColumnType.Moniker))
+        if (storage.Kind is (TableKind.Journal or TableKind.Ledger) && storage.WriterColumns.Count == 0)
             throw new InvalidOperationException(
                 $"{MetadataFileName(schema, table)}: has no field of type 'document' or 'moniker'. A posting is undone by the rows of its writer; add 'document' with the 'target' where the documents live, or 'moniker' for writers of tables of their own");
     }

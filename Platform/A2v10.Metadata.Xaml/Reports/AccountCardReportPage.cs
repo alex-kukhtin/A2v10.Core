@@ -23,7 +23,7 @@ internal class AccountCardReportPage(ReportMetadata report, String label, Report
     public override UIElement CreatePage()
     {
         // Document, Moniker or both, one cell: a row is written by one of them
-        var writers = LedgerReportBuilder.WriterColumns(surface);
+        var writers = surface.WriterColumns;
         var operation = surface.AllColumns().FirstOrDefault(c => c.Type == ColumnType.Operation);
         var inCurrency = AccountCardReportBuilder.InCurrency(_report, surface);
         const String cur = "Cur";

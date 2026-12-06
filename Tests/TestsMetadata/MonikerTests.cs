@@ -68,6 +68,21 @@ public class MonikerTests
         Assert.Equal(String.Empty, CliDatabaseCreator.CreateChecks(stock));
     }
 
+    // unpost deletes by the writer's key, deleting a writer checks the foreign key by it: indexed, not scanned
+    [Fact]
+    public async Task Each_writer_key_is_indexed()
+    {
+        var national = (await LoadNormalAsync("ledger", "national")).Storage;
+        var stock = (await LoadNormalAsync("journal", "stock")).Storage;
+
+        var indexes = CliDatabaseCreator.CreateIndexes(national);
+        Assert.Contains("create index IX_National_Document on led.[National] ([Document]);", indexes);
+        Assert.Contains("create index IX_National_Moniker on led.[National] ([Moniker]);", indexes);
+        // not unique, so nothing to refuse: the journal is the author's
+        Assert.DoesNotContain("throw", indexes);
+        Assert.Contains("create index IX_StockJournal_Document on jrn.[StockJournal] ([Document]);", CliDatabaseCreator.CreateIndexes(stock));
+    }
+
     [Fact]
     public async Task A_moniker_column_points_at_the_platform_table()
     {
