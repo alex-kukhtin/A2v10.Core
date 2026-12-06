@@ -1,0 +1,6 @@
+<Project>
+	<!-- One version for the packages imported here; the nuspecs and the a2meta stamp: TestsMetadata/VersionTests. -->
+	<PropertyGroup>
+		<Version>10.1.8677</Version>
+	</PropertyGroup>
+</Project>

@@ -2,8 +2,7 @@
 Copyright © 2026 Oleksandr Kukhtin
 
 Last updated : 03 dec 2026
-DO NOT FORGET TO BUMP THE VERSION: the last batch stamps N'10.1.8677', and it must equal
-<Version> in A2v10.Metadata.csproj - the deploy refuses a database stamped with another one.
+The last batch stamps the version of Version.props (the repository root): TestsMetadata/VersionTests.
 */
 ------------------------------------------------
 set nocount on;
