@@ -16,6 +16,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		description.txt = description.txt
 		LICENSE = LICENSE
 		todo.txt = todo.txt
+		Version.props = Version.props
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ViewEngines", "ViewEngines", "{E8C95F64-3001-4F08-B774-A6A89EB2945D}"
