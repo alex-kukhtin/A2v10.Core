@@ -10,6 +10,18 @@ Help documents `DataGrid.GroupBy` as a comma-separated string only, until these 
 - **Open question: server grouping.** `collection-view-server-url` exposes `Parent.Grouping.GroupBy` and sends `group` in the query → `ModelInfo.GroupBy`. Is `DataGrid GroupBy="{Bind Parent.Grouping.GroupBy}"` the intended pairing (would explain the `-` separator)? If yes — what value does the server return in `GroupBy`.
 - `GroupDescription.Title` placeholders `{Value}`, `{Count}`: `String.replace` with a string — first occurrence only.
 
+## Identity: the admin's user acts are open to any signed-in user (2026-12-08)
+
+Found by the demo account's password changed through `/admin/user/user` of NovaEra. Closed so far: `ChangePasswordEnabled = 0` refuses the admin's set password too (`SetPasswordHandler`, `AppUserAdmin.SetPasswordAsync`); another tenant's user is not found by `SetPasswordHandler` and `AppUserAdmin.FindAsync`. The other handlers still lack the tenant check.
+
+- **No admin check in the classic clr handlers** (`Identity.UI/Handlers`): `SetPassword`, `CreateUser`, `InviteUser`, `SendInviteAgain`, `EditUser`, `DeleteUser`, `CreateApiUser`, `DeleteApiUser` take the target from the request and act. `model.json` with no `roles` lets every signed-in user invoke them (`DataService.CheckAccess`); NovaEra's `admin/user/user` has none.
+- **`IsAdmin` cannot be the check.** The `Admin` claim comes from `ViewUsers.Roles` (`AppUserStore.cs:361`), which only the `simple` script has: on MT (`platform`, `mt_*`) it is false for everyone; `TenantAdmin` is commented out (`AppUserStore.cs:339`). The tenant admin is `a2security.Tenants.[Admin]`.
+- **Cross-tenant.** MT `FindUserById` filters by `@Id` alone (catalog, every tenant's users): a user of tenant A finds and acts on a user of tenant B. Fix in C#, no SQL (done for set password): the found `AppUser.Tenant` differs from `ICurrentUser.Identity.Tenant` → refuse. Single-tenant: both null, passes.
+- **Proposed for "is admin":** one procedure per platform script variant, `a2security.[User.CheckAdmin] @UserId` → `AccessDenied`. Simple: `Admin` in `UserRoles`. MT (catalog script): `Tenants.Admin = @UserId`. Called, with the tenant check, by one C# function from every admin handler and `AppUserAdmin`. From the database, not the claim (it lags the stamp; `AdminGate` reads `UserRoles` for the same reason). Price: four script variants and their version; an application not redeployed fails loudly on the missing procedure.
+- **`NotSelf` on set password** in both admins (`UserAdminBuilder.cs:101` has none, unlike block and delete): one's own password only through `ChangePassword`, which asks the old one.
+- **Open: `TwoFactorAuthenticatorHandler`** takes `UserId` from args - whose: one's own or any.
+- `"ChangePasswordNotAllowed"` is spelled in three places (`AccountController`, `SetPasswordHandler`, `AppUserAdmin`).
+
 ## Client (`main.js`)
 
 - **`utils.text.maxChars` truncates text that fits.** `if (text.length < length)` → text of exactly `length` chars loses its last char to `…`. Fix: `<=`. Seen via `PropertyGrid(Item).NameMaxChars`/`ValueMaxChars` (`$maxChars`).

@@ -16,6 +16,7 @@ namespace A2v10.Identity.UI;
 public class SetPasswordHandler(IServiceProvider serviceProvider) : IClrInvokeTarget
 {
     private readonly UserManager<AppUser<Int64>> _userManager = serviceProvider.GetRequiredService<UserManager<AppUser<Int64>>>();
+	private readonly ICurrentUser _currentUser = serviceProvider.GetRequiredService<ICurrentUser>();
 
     public async Task<object> InvokeAsync(ExpandoObject args)
     {
@@ -32,6 +33,17 @@ public class SetPasswordHandler(IServiceProvider serviceProvider) : IClrInvokeTa
 
 		var user = await _userManager.FindByIdAsync(id.ToString())
 			?? throw new InvalidOperationException("UserId not found");
+		// MT: the catalog holds every tenant's users and finds by Id alone; another tenant's user is not found
+		if (user.Tenant != _currentUser.Identity.Tenant)
+			throw new InvalidOperationException("UserId not found");
+
+		// the account's flag, not the user's right: a shared login (demo) is not changed by the admin either
+		if (!user.ChangePasswordEnabled)
+			return new ExpandoObject()
+			{
+				{ "Success", false },
+				{ "Error", "ChangePasswordNotAllowed" }
+			};
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
         var result = await _userManager.ResetPasswordAsync(user, token, pwd);

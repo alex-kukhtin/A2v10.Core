@@ -386,6 +386,7 @@ public enum Icon
 	HelpOutline,
 	History,
 	Home,
+	Hr,
 	Info,
 	InfoBlue,
 	InfoOutline,

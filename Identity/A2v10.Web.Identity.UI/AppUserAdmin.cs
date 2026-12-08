@@ -43,6 +43,9 @@ internal sealed class AppUserAdmin(IServiceProvider _serviceProvider, UserManage
 	public async Task SetPasswordAsync(Int64 id, String password)
 	{
 		var user = await FindAsync(id);
+		// the account's flag, not the user's right: a shared login (demo) is not changed by the admin either
+		if (!user.ChangePasswordEnabled)
+			throw new InvalidOperationException("ChangePasswordNotAllowed");
 		var token = await _userManager.GeneratePasswordResetTokenAsync(user);
 		Check(await _userManager.ResetPasswordAsync(user, token, password));
 	}
@@ -79,7 +82,8 @@ internal sealed class AppUserAdmin(IServiceProvider _serviceProvider, UserManage
 	{
 		var user = await _userManager.FindByIdAsync(id.ToString());
 		// the store answers an unknown id with an empty user, not null
-		if (user == null || user.IsEmpty)
+		// another tenant's user is not found: the MT catalog finds by Id alone
+		if (user == null || user.IsEmpty || user.Tenant != _currentUser.Identity.Tenant)
 			throw new InvalidOperationException($"User '{id}' not found");
 		return user;
 	}
