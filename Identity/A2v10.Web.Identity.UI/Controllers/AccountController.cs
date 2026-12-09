@@ -73,6 +73,16 @@ public class AccountController(
 			Response.Cookies.Delete(key);
 	}
 
+	Task UpdateUserLoginAsync(Int64 userId)
+	{
+		var prms = new ExpandoObject()
+		{
+			{ "Id", userId },
+			{ "LastLoginHost", Request.Host.Host }
+		};
+		return _dbContext.ExecuteExpandoAsync(CatalogDataSource, $"[{SecuritySchema}].[UpdateUserLogin]", prms);
+	}
+
 	private async Task<IActionResult?> SingleExternalAuthenticationSchemesAsync(String[]? splitted)
 	{
 		if (splitted == null)
@@ -223,12 +233,7 @@ public class AccountController(
 			var result = await _signInManager.PasswordSignInAsync(model.Login, model.Password, model.IsPersistent, lockoutOnFailure: true);
 			if (result.Succeeded)
 			{
-				var llprms = new ExpandoObject()
-				{
-					{ "Id", user.Id },
-					{ "LastLoginHost", Request.Host.Host }
-				};
-                await _dbContext.ExecuteExpandoAsync(CatalogDataSource, $"[{SecuritySchema}].[UpdateUserLogin]", llprms);
+				await UpdateUserLoginAsync(user.Id);
 				RemoveAntiforgeryCookie();
 				return new JsonResult(JsonResponse.Redirect(ReturnUrls.LocalOrRoot(Url, model.ReturnUrl)));
 			}
@@ -493,12 +498,7 @@ public class AccountController(
             await _signInManager.SignInAsync(user, isPersistent: true);
             RemoveAntiforgeryCookie();
 
-			var llprms = new ExpandoObject()
-				{
-					{ "Id", user.Id },
-					{ "LastLoginHost", Request.Host.Host }
-				};
-			await _dbContext.ExecuteExpandoAsync(CatalogDataSource, $"[{SecuritySchema}].[UpdateUserLogin]", llprms);
+			await UpdateUserLoginAsync(user.Id);
 
 			return LocalRedirect("/");
         }
@@ -935,6 +935,16 @@ public class AccountController(
 			var user = await _userManager.FindByNameAsync(model.Login)
 				?? throw new InvalidOperationException("User not found");
 
+			/* The 2FA cookie decides who signs in; the form's Login is a second copy of that fact.
+			 * Verify it, never prefer it: two tabs started under two logins would otherwise let the
+			 * code of the one sign in the other, under a login the screen never showed.
+			 */
+			var twoFactorUser = await _signInManager.GetTwoFactorAuthenticationUserAsync()
+				?? throw new InvalidOperationException("User not found");
+
+			if (user.Id != twoFactorUser.Id)
+				return new JsonResult(JsonResponse.Error("Failed"));
+
 			// VERIFY TWO FACTOR CODE
 			var twoFactorResult = await _userManager.VerifyTwoFactorTokenAsync(user, _userManager.Options.Tokens.AuthenticatorTokenProvider, model.Code);
 
@@ -943,6 +953,7 @@ public class AccountController(
 			var signInResult = await _signInManager.TwoFactorAuthenticatorSignInAsync(model.Code, model.IsPersistent, true);
 			if (signInResult.Succeeded)
 			{
+				await UpdateUserLoginAsync(user.Id);
 				RemoveAntiforgeryCookie();
 				return new JsonResult(JsonResponse.Redirect(ReturnUrls.LocalOrRoot(Url, model.ReturnUrl)));
 			}
