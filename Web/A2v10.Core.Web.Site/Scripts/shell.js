@@ -1,6 +1,6 @@
 ﻿// Copyright © 2023-2026 Oleksandr Kukhtin. All rights reserved.
 
-/*20260806-8650*/
+/*20261209-8679*/
 
 /* tabbed:shell.js */
 (function () {
@@ -142,6 +142,7 @@
 				if (tab) {
 					tab.title = title;
 					document.title = title;
+					this.storeTabs();
 				} else {
 					this.homePageTitle = title;
 					document.title = title;

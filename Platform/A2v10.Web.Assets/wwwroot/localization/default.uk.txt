@@ -62,6 +62,7 @@
 @Search=Пошук
 @Help=Допомога
 @Export=Експорт
+@MoreActions=Інші дії
 ;
 @General=Загальні
 @Properties=Властивості

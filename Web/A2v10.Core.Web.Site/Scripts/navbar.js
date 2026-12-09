@@ -1,6 +1,6 @@
 ﻿// Copyright © 2023-2026 Oleksandr Kukhtin. All rights reserved.
 
-/*20260814-8650*/
+/*20261208-8679*/
 /* tabbed:navbar.js */
 (function () {
 
@@ -11,7 +11,8 @@
 		template: `
 <div class="mdi-navbar">
 	<ul class="bar">
-		<li v-for="m in menu" @click.stop.prevent=clickMenu(m) :title=m.Name :class="menuClass(m)">
+		<li v-for="m in menu" @click.stop.prevent=clickMenu(m) :title=m.Name :class="menuClass(m)"
+			:role="menuRole(m)" :aria-expanded="m.Menu ? String(m === activeMenu) : null">
 			<i class="ico" :class="menuIcon(m)"></i>
 			<span v-text="m.Name" class="menu-text"></span>
 		</li>
@@ -22,7 +23,7 @@
 			<li v-for="m in activeMenu.Menu" class="level-0" :style="lev0Style(m)">
 				<span class="folder" v-text="m.Name"></span>
 				<ul v-if="!!m.Menu">
-					<li v-for="im in m.Menu" class="level-1" @click.stop.prevent="clickSubMenu(im.Url, im.Name)">
+					<li v-for="im in m.Menu" class="level-1" role="link" :aria-label="im.Name" @click.stop.prevent="clickSubMenu(im.Url, im.Name)">
 						<span v-text="im.Name"></span>
 						<button v-if="im.CreateUrl" class="btn-plus ico ico-plus-circle" 
 							:title="im.CreateName" @click.stop.prevent="clickSubMenu(im.CreateUrl, im.CreateName)"></button>
@@ -85,6 +86,11 @@
 			},
 			menuClass(m) {
 				return (m.ClassName ? m.ClassName : '') + ((m === this.activeMenu) ? ' active' : '');
+			},
+			menuRole(m) {
+				if (m.ClassName === 'grow')
+					return 'presentation';
+				return m.Menu ? 'button' : 'link';
 			},
 			menuIcon(m) {
 				return 'ico-' + m.Icon;

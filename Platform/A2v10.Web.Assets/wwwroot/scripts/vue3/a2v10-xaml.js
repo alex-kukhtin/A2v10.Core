@@ -518,7 +518,7 @@
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
 		<input v-if="password" type="text" class="fake-pwd-field" tabindex="-1"/>
-		<input ref="input" :type="controlType" v-focus :autocomplete="autocompleteText"
+		<input ref="input" :type="controlType" v-focus :autocomplete="autocompleteText" :aria-label="label"
 			v-bind:value="modelValue"
 				v-on:change="onChange($event.target.value)"
 				v-on:input="onInput($event.target.value)"
@@ -537,7 +537,7 @@
     const textAreaTemplate = `<div :class="cssClass()" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
-		<textarea ref="input" v-focus v-auto-size="autoSize" v-bind:value="modelValue2" :style="areaStyle"
+		<textarea ref="input" v-focus v-auto-size="autoSize" v-bind:value="modelValue2" :style="areaStyle" :aria-label="label"
 			v-on:change="onChange($event.target.value)"
 			v-on:input="onInput($event.target.value)"
 			v-on:keypress="onKey($event)"
@@ -1073,7 +1073,8 @@
     <td class="group-marker" v-if="group"></td>
     */
     const dataGridRowTemplate = `
-<tr @click="rowSelect(row)" :class="rowClass()" v-on:dblclick.prevent="doDblClick" ref="tr" @mousedown="mouseDown(row)">
+<tr @click="rowSelect(row)" :class="rowClass()" v-on:dblclick.prevent="doDblClick" ref="tr" @mousedown="mouseDown(row)"
+	:aria-current="ariaCurrent">
 	<td v-if="isMarkCell" class="marker">
 		<div :class="markClass"></div>
 	</td>
@@ -1097,11 +1098,12 @@
         <i :class="\'ico ico-\' + icon" v-if="icon"></i>
      */
     const dataGridColumnTemplate = `
-<th :class="cssClass" @click.prevent="doSort">
+<th :class="cssClass" @click.prevent="doSort" :aria-sort="ariaSort">
 	<div class="h-fill" v-if="fixedHeader" v-text="headerText">
 	</div>
 	<div class="h-holder">
-		<slot><label v-if=checkAll class="like-checkbox" :class="checkAllClass" @click=doCheckAll><span></span></label>
+		<slot><label v-if=checkAll class="like-checkbox" :class="checkAllClass" @click=doCheckAll
+			role="checkbox" :aria-checked="checkAllAria" :aria-label="checkAllLabel"><span></span></label>
 			<span v-else v-text="headerText"></span>
 		</slot>
 	</div>
@@ -1176,6 +1178,18 @@
             },
             classAlign() {
                 return this.align !== 'left' ? (' text-' + this.align).toLowerCase() : '';
+            },
+            // aria-sort: none only where a click would sort; a column that cannot sort carries no attribute
+            ariaSort() {
+                if (!this.isSortable)
+                    return null;
+                return eqlower(this.dir, 'asc') ? 'ascending' : eqlower(this.dir, 'desc') ? 'descending' : 'none';
+            },
+            checkAllAria() {
+                return ['false', 'true', 'mixed'][this.grid.$checkAllState(this.checkAll)];
+            },
+            checkAllLabel() {
+                return locale$b.$SelectAll;
             },
             checkAllClass() {
                 const state = this.grid.$checkAllState(this.checkAll);
@@ -1426,6 +1440,10 @@
             },
             _itemActive() {
                 return this.isItemActive ? this.isItemActive(this.index, this.row) : !!this.row.$selected;
+            },
+            // Vue 3 does not expose names starting with _ to a template
+            ariaCurrent() {
+                return this._itemActive ? 'true' : null;
             }
         },
         watch: {
@@ -2034,7 +2052,8 @@
     }));
     platform$3.vocabulary.component('a2-panel', vue.defineComponent({
         template: `<div :class="cssClass" :test-id="testId">
-	<div class="panel-header" @click.prevent="toggle" v-if="!noHeader">
+	<div class="panel-header" @click.prevent="toggle" v-if="!noHeader"
+		:role="collapsible ? 'button' : null" :aria-expanded="collapsible ? String(expanded) : null" :tabindex="collapsible ? 0 : null">
 		<slot name='header'></slot>
 		<span v-if="collapsible" class="ico panel-collapse-handle"></span>
 	</div>
@@ -2277,11 +2296,12 @@
 <div class="control-group period-picker" @click.stop.prevent="toggle($event)" :class="{open: isOpen, disabled: disabled}">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/></label>
 	<div class="input-group">
-		<span class="period-text" v-text="text" :class="inputClass" :tabindex="tabIndex"/>
+		<span class="period-text" v-text="text" :class="inputClass" :tabindex="tabIndex"
+			role="combobox" :aria-label="label" :aria-expanded="String(isOpen)" aria-haspopup="dialog"/>
 		<span class="caret"/>
 		<div class="calendar period-pane" v-if="isOpen" @click.stop.prevent="dummy">
 			<ul class="period-menu" style="grid-area: 1 / 1 / span 2 / auto">
-				<li v-for='(mi, ix) in menu' :key="ix" :class="{active: isSelectedMenu(mi.key)}"><a v-text='mi.name' @click.stop.prevent="selectMenu(mi.key)"></a></li>
+				<li v-for='(mi, ix) in menu' :key="ix" :class="{active: isSelectedMenu(mi.key)}"><a v-text='mi.name' href="" @click.stop.prevent="selectMenu(mi.key)"></a></li>
 			</ul>
 			<a2-calendar style="grid-area: 1 / 2" :show-today="false" pos="left" :model="prevModelDate"
 				:set-month="setMonth" :set-day="setDay" :get-day-class="dayClass" :hover="mouseHover"/>
@@ -2523,10 +2543,11 @@
 <div :class="cssClass2()"  :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
-		<div v-if="isCombo" class="selector-combo" :class="colorClass" @click.stop.prevent="open"><span tabindex="-1" class="select-text" v-text="valueText" @keydown="keyDown" ref="xcombo"/></div>
+		<div v-if="isCombo" class="selector-combo" :class="colorClass" @click.stop.prevent="open"><span tabindex="-1" class="select-text" v-text="valueText" @keydown="keyDown" ref="xcombo"
+			role="combobox" :aria-label="label" :aria-expanded="String(isOpen)"/></div>
 		<input v-focus v-model="query" :class="[inputClass, colorClass]" :placeholder="placeholder" v-else
 			@input="debouncedUpdate" @blur.stop="blur" @keydown="keyDown" @keyup="keyUp" ref="input"
-			:readonly="disabled" @click="clickInput($event)" :tabindex="tabIndex"/>
+			:readonly="disabled" @click="clickInput($event)" :tabindex="tabIndex" :aria-label="label"/>
 		<slot></slot>
 		<a class="selector-open" href="" @click.stop.prevent="open" v-if="caret"><span class="caret"></span></a>
 		<a class="selector-clear" href="" @click.stop.prevent="clear" v-if="clearVisible" tabindex="-1">&#x2715;</a>
@@ -2534,15 +2555,16 @@
 		<div class="selector-pane" v-if="isOpen" ref="pane" :class="paneClass">
 			<div class="selector-body" :style="bodyStyle">
 				<slot name="pane" :items="items" :is-item-active="isItemActive2" :item-name="itemName" :hit="hit" :max-chars="maxChars" :line-clamp="lineClamp" :slotStyle="slotStyle">
-					<ul class="selector-ul">
+					<ul class="selector-ul" role="listbox">
 						<li @mousedown.prevent="hit(itm)" :class="{'active': isItemActive(itmIndex)}"
-							v-for="(itm, itmIndex) in items" :key="itmIndex">
+							v-for="(itm, itmIndex) in items" :key="itmIndex"
+							role="option" :aria-selected="String(isItemActive(itmIndex))" :aria-label="itemName(itm)">
 							<span :style="itemStyle(itm)" :class="itemClass(itm, itmIndex)" :title="itemTitle(itm)" v-text="itemName(itm)"></span>
 						</li>
 					</ul>
 				</slot>
 			</div>
-			<a v-if='canNew' class="create-elem a2-hyperlink a2-inline" @mousedown.stop.prevent="doNew()"><i class="ico ico-plus"/> <span v-text="newText"></span></a>
+			<a v-if='canNew' class="create-elem a2-hyperlink a2-inline" role="button" @mousedown.stop.prevent="doNew()"><i class="ico ico-plus"/> <span v-text="newText"></span></a>
 		</div>
 		<div class="selector-pane" v-if="isOpenNew" @click.stop.prevent="dummy">
 			<slot name="new-pane"></slot>
@@ -3008,7 +3030,7 @@
 <div :class="cssClass2()" class="date-picker" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group"  @click="clickInput($event)">
-		<input v-focus v-model.lazy="model" v-if="!isMonth" :class="inputClass" :readonly="inputDisabled"/>
+		<input v-focus v-model.lazy="model" v-if="!isMonth" :class="inputClass" :readonly="inputDisabled" :aria-label="label"/>
 		<div class="month-wrapper" v-if=isMonth v-text=model></div>
 		<a href @click.stop.prevent="toggle($event)" tabindex="-1"><i class="ico ico-calendar"></i></a>
 		<a href v-if="clearVisible" @click.stop.prevent="clear($event)" tabindex="-1">✕</a>
@@ -3173,7 +3195,7 @@
 			<div v-text="getWrapText()" class="select-text" ref="wrap" :class="wrapClass"/>
 			<span class="caret"/>
 		</div>
-		<select v-focus v-model="cmbValue" :disabled="disabled" :tabindex="tabIndex" ref="sel" :title="getWrapText()">
+		<select v-focus v-model="cmbValue" :disabled="disabled" :tabindex="tabIndex" ref="sel" :title="getWrapText()" :aria-label="label">
 			<slot>
 				<optgroup v-for="(grp, grpIndex) in itemsSourceGroup" :key="grpIndex" v-if="groupby"
 					:label="grp.name">
@@ -3806,14 +3828,15 @@
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
 		<div v-focus tabindex="0" @click.stop.prevent="toggle"
-				@keydown="keydown" class="color-picker-wrapper">
+				@keydown="keydown" class="color-picker-wrapper"
+				role="combobox" :aria-label="label" :aria-expanded="String(isOpen)">
 			<span class="tag-label" :class="cmbValue" v-text="text"/>
 			<span class="caret"/>
 		</div>
 		<validator :invalid="invalid" :errors="errors" :options="validatorOptions"></validator>
 		<div class="color-picker-pane" v-show="isOpen">
-			<div class="color-picker-list">
-				<span class="tag-label" :class="itm" @mousedown.prevent="hit(itm)"
+			<div class="color-picker-list" role="listbox">
+				<span class="tag-label" :class="itm" @mousedown.prevent="hit(itm)" role="option" :aria-label="itm"
 					v-for="(itm, ix) in items" :key="ix" v-text="text">
 				</span>
 			</div>
@@ -3911,14 +3934,15 @@
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
 		<div v-focus tabindex="0" @click.stop.prevent="toggle"
-				@keydown="keydown" class="color-picker-wrapper">
+				@keydown="keydown" class="color-picker-wrapper"
+				role="combobox" :aria-label="label" :aria-expanded="String(isOpen)">
 			<span class="tag-label" :class="color" v-text="text"/>
 			<span class="caret"/>
 		</div>
 		<validator :invalid="invalid" :errors="errors" :options="validatorOptions"></validator>
 		<div class="color-picker-pane" v-show="isOpen">
-			<div class="color-picker-list">
-				<span class="tag-label" :class="itemClass(itm)" @mousedown.prevent="hit(itm)"
+			<div class="color-picker-list" role="listbox">
+				<span class="tag-label" :class="itemClass(itm)" @mousedown.prevent="hit(itm)" role="option" :aria-label="itemText(itm)"
 					v-for="(itm, ix) in itemsSource" :key="ix" v-text="itemText(itm)">
 				</span>
 			</div>
@@ -4083,7 +4107,7 @@
 		<slot name="header" v-bind:that="that"></slot>
 	</tr></thead>
 	<tbody ref="pane">
-		<tr v-for="(itm, ix) in rows" :class="rowClass(itm)"
+		<tr v-for="(itm, ix) in rows" :class="rowClass(itm)" :aria-current="itm.elem.$selected ? 'true' : null"
 				@click.stop="select(itm)" v-on:dblclick.prevent="dblClick($event, itm)">
 			<td class="c-m" v-if=isMarkCell :class="rowMarkClass(itm)"></td>
 			<slot name="row" v-bind:itm="itm.elem" v-bind:that="that"></slot>
@@ -4936,7 +4960,8 @@
     const template$2 = `
 <div class="tags-control" :class="cssClass()" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
-	<div class="input-group" :class="{focus: isOpen}" @click.stop.prevent="toggle">
+	<div class="input-group" :class="{focus: isOpen}" @click.stop.prevent="toggle"
+		role="combobox" :aria-label="label" :aria-expanded="String(isOpen)">
 		<ul class="tags-items" v-if="hasItems">
 			<li v-for="(itm, ix) in value" :key="ix" class="tag-body tag-md-close" :class="tagColor(itm)">
 				<span v-text="tagName(itm)" :title="tagTitle(itm)"/>
@@ -4945,8 +4970,8 @@
 		</ul>
 		<div class="tags-placeholder" v-else v-text="placeholder"></div>
 		<div class="tags-pane" v-if=isOpen>
-			<ul class="tags-pane-items">
-				<li v-for="(itm, ix) in actualItemsSource" :key="ix" class="tag-body tag-md" :class="tagColor(itm)"
+			<ul class="tags-pane-items" role="listbox">
+				<li v-for="(itm, ix) in actualItemsSource" :key="ix" class="tag-body tag-md" :class="tagColor(itm)" role="option" :aria-label="tagName(itm)"
 					@click.stop.prevent="addTag(itm)">
 					<span v-text="tagName(itm)" :title="tagTitle(itm)"/>
 				</li>
@@ -4968,7 +4993,8 @@
     const templateFilter = `
 <div class="tags-control" :class="cssClass()" :test-id="testId">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
-	<div class="input-group" :class="{focus: isOpen}" @click.stop.prevent="toggle">
+	<div class="input-group" :class="{focus: isOpen}" @click.stop.prevent="toggle"
+		role="combobox" :aria-label="label" :aria-expanded="String(isOpen)">
 		<ul class="tags-items" v-if="hasItems">
 			<li v-for="(itm, ix) in valueList" :key="ix" class="tag-body tag-md-close" :class="tagColor(itm)">
 				<span v-text="tagName(itm)" :title="tagTitle(itm)"/>
@@ -4977,8 +5003,8 @@
 		</ul>
 		<div class="tags-placeholder" v-else v-text="placeholder"></div>
 		<div class="tags-pane" v-if=isOpen>
-			<ul class="tags-pane-items">
-				<li v-for="(itm, ix) in actualItemsSource" :key="ix" class="tag-body tag-md" :class="tagColor(itm)"
+			<ul class="tags-pane-items" role="listbox">
+				<li v-for="(itm, ix) in actualItemsSource" :key="ix" class="tag-body tag-md" :class="tagColor(itm)" role="option" :aria-label="tagName(itm)"
 						@click.stop.prevent="addTag(itm)">
 					<span v-text="tagName(itm)" :title="tagTitle(itm)" />
 				</li>
@@ -5507,7 +5533,7 @@
 <thead><tr><th colspan="6" v-text="locale.$Hours"></th></tr></thead>
 <tbody>
 	<tr v-for="row in hours">
-		<td v-for="h in row" :class="getHourClass(h)"><a @click.stop.prevent="clickHours(h)" v-text="h"/></td>
+		<td v-for="h in row" :class="getHourClass(h)"><a href="" @click.stop.prevent="clickHours(h)" v-text="h"/></td>
 	</tr>
 </tbody></table>
 <div class="divider"/>
@@ -5515,7 +5541,7 @@
 <thead><tr><th colspan="3" v-text="locale.$Minutes"></th></tr></thead>
 <tbody>
 	<tr v-for="row in minutes">
-		<td v-for="m in row" :class="getMinuteClass(m)"><a @click.stop.prevent="clickMinutes(m)" v-text="m"/></td>
+		<td v-for="m in row" :class="getMinuteClass(m)"><a href="" @click.stop.prevent="clickMinutes(m)" v-text="m"/></td>
 	</tr>
 </tbody></table>
 </div>
@@ -5570,7 +5596,7 @@
 <div :class="cssClass2()" class="date-picker">
 	<label v-if="hasLabel"><span v-text="label"/><slot name="hint"/><slot name="link"></slot></label>
 	<div class="input-group">
-		<input v-focus v-model.lazy="model" :class="inputClass" :disabled="inputDisabled"/>
+		<input v-focus v-model.lazy="model" :class="inputClass" :disabled="inputDisabled" :aria-label="label"/>
 		<a href @click.stop.prevent="toggle($event)"><i class="ico ico-waiting-outline"></i></a>
 		<validator :invalid="invalid" :errors="errors" :options="validatorOptions"></validator>
 		<div class="calendar" v-if="isOpen">

@@ -26,28 +26,31 @@
 	<div class="load-indicator" v-show="processing"></div>
 	<a2-mdi-navbar :menu="menu" :columns="columns"></a2-mdi-navbar>
 	<div class="mdi-tabs-container" v-on:contextmenu.stop.prevent="tabsContextMenu">
-		<ul class="mdi-tabs" :style="{'--maxTabWidth': maxTabWidth}">
-			<li ref="home" v-on:click.stop.prevent="selectHome()" tab-key="10" class="tab-home" v-bind:class="{active: isHomeActive()}">
+		<ul class="mdi-tabs" role="tablist" :style="{'--maxTabWidth': maxTabWidth}">
+			<li ref="home" v-on:click.stop.prevent="selectHome()" tab-key="10" class="tab-home" v-bind:class="{active: isHomeActive()}"
+				role="tab" :aria-selected="String(isHomeActive())" aria-label="@loc.Localize(null, "@[Home]")">
 				<span class="ico ico-home"></span>
 			</li>
 			<li v-for="t in tabs" :key="t.key" :tab-key="t.key" :title="t.title" v-on:mouseleave="t.debug = false"
+				role="tab" :aria-selected="String(isTabActive(t))"
 				ref="tab" :class="{active: isTabActive(t), drag: isDragged(t), willclose: willClose(t)}" v-on:click.stop.prevent="selectTab(t, false, $event)" v-on:mouseup.middle="closeTab(t)"
 					:style="{left:offsetLeft(t), order: t.o}" v-on:pointerdown="pointerDown($event, t)" v-on:pointermove="pointerMove($event, t)" v-on:pointerup="pointerUp($event,t)">
 				<span v-text="tabTitle(t)" class="tab-title"></span>
-				<span class="close ico ico-clear" v-on:click.stop.prevent="closeTab(t)"></span>
+				<span class="close ico ico-clear" role="button" aria-label="@loc["Close"]" v-on:click.stop.prevent="closeTab(t)"></span>
 				<span class="tab-tooltip" v-if="t.debug" v-text="tabTooltip(t)" v-on:click="clickTooltip(t)"></span>
 			</li>
 		</ul>
 		<div class="mdi-tabs-menu">
-			<span class="open-menu ico ico-chevron-down" v-on:click.stop.prevent="toggleTabPopup"></span>
-			<ul class="mdi-tabs-popup menu" v-if="tabPopupOpen" ref="tabPopup"
+			<span class="open-menu ico ico-chevron-down" role="button" aria-label="@loc["OpenTabs"]" :aria-expanded="String(tabPopupOpen)"
+				v-on:click.stop.prevent="toggleTabPopup"></span>
+			<ul class="mdi-tabs-popup menu" role="menu" v-if="tabPopupOpen" ref="tabPopup"
 				v-on:contextmenu.stop.prevent="dummy">
-				<li class="group">@loc["OpenTabs"]</li>
-				<li v-for="t in tabs" v-on:click.stop.prevent="selectTab(t, false, $event)">
+				<li class="group" role="presentation">@loc["OpenTabs"]</li>
+				<li v-for="t in tabs" role="menuitem" v-on:click.stop.prevent="selectTab(t, false, $event)">
 					<span v-text="fitText(t.title)"></span>
 				</li>
-				<li class="group">@loc["RecentlyClosedTabs"]</li>
-				<li v-for="t in closedTabs" v-on:click.stop.prevent="reopenTab(t)">
+				<li class="group" role="presentation">@loc["RecentlyClosedTabs"]</li>
+				<li v-for="t in closedTabs" role="menuitem" v-on:click.stop.prevent="reopenTab(t)">
 					<span v-text="fitText(t.title)"></span>
 				</li>
 			</ul>

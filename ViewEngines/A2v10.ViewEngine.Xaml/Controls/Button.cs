@@ -119,7 +119,11 @@ public class Button : CommandControl
 		if (TabIndex != 0)
 			button.MergeAttribute("tabindex", TabIndex.ToString());
 		if (!HasContent && (Icon != Icon.NoIcon))
+		{
 			button.AddCssClass("btn-icon");
+			if (Tip == null && GetBinding(nameof(Tip)) == null)
+				MergeAriaLabel(button, context);
+		}
 		MergeDisabled(button, context, nativeControl: true);
 		button.MergeAttribute("v-settabindex", String.Empty);
 		button.RenderStart(context);
@@ -148,7 +152,9 @@ public class Button : CommandControl
 		if (hasDropDown && hasCommand)
 		{
 			var open = new TagBuilder("button", "btn btn-caret")
-				.MergeAttribute("toggle", String.Empty);
+				.MergeAttribute("toggle", String.Empty)
+				.MergeAttribute("aria-label", context.Localize("@[MoreActions]"))
+				.MergeAttribute("aria-haspopup", "menu");
 			if (Style != ButtonStyle.Default)
 				open.AddCssClass($"btn-{Style.ToString().ToLowerInvariant()}");
 			MergeVisibilityAttribures(open, context); // Visible only

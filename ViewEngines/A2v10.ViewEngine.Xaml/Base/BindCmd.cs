@@ -714,6 +714,37 @@ public class BindCmd : BindBase
 		};
 	}
 
+	// The accessible name of an icon-only control, from the command alone. Only commands whose type closes the
+	// meaning are named; Execute, Invoke, Dialog Show and the like do what the author says, so a name from the type
+	// would lie - there the author's Tip names the control.
+	internal String? DefaultAriaLabel => Command switch
+	{
+		CommandType.Print => "@[Print]",
+		CommandType.Export or
+		CommandType.ExportTo => "@[Export]",
+		CommandType.Reload => "@[Reload]",
+		CommandType.Refresh or
+		CommandType.Requery => "@[Refresh]",
+		CommandType.Save => "@[Save]",
+		CommandType.SaveAndClose => "@[SaveAndClose]",
+		CommandType.Close => "@[Close]",
+		CommandType.Create => "@[Create]",
+		CommandType.Remove or
+		CommandType.RemoveSelected or
+		CommandType.DbRemove or
+		CommandType.DbRemoveSelected => "@[Delete]",
+		CommandType.Help => "@[Help]",
+		CommandType.Dialog => Action switch
+		{
+			DialogAction.Edit or
+			DialogAction.EditSelected => "@[Edit]",
+			DialogAction.Append or
+			DialogAction.New => "@[Create]",
+			_ => null
+		},
+		_ => null
+	};
+
 	protected void AddXtraMarkup(StringBuilder sw)
 	{
         var arg = GetBinding(nameof(Argument));

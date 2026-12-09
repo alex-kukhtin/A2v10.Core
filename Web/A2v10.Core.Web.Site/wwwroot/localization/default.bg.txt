@@ -58,6 +58,7 @@
 @Search=Търсене
 @Help=Помощ
 @Export=Експорт
+@MoreActions=Още действия
 ;
 @General=Общи
 @Properties=Свойства

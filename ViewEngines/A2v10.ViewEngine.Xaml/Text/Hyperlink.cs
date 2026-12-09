@@ -79,6 +79,9 @@ public class Hyperlink : Inline
 			attrMode &= ~MergeAttrMode.Visibility;
 		MergeAttributesNoBlock(tag, context, attrMode);
 		MergeCommandAttribute(tag, context);
+		if (Content == null && GetBinding(nameof(Content)) == null && Icon != Icon.NoIcon
+			&& Tip == null && GetBinding(nameof(Tip)) == null)
+			MergeAriaLabel(tag, context);
 		tag.AddCssClassBool(Highlight, "highlight");
 		if (IsNoBlock)
 			tag.AddCssClass("a2-inline");

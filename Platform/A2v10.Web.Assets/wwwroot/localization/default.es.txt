@@ -63,6 +63,7 @@
 @Search=Buscar
 @Help=Ayuda
 @Export=Exportar
+@MoreActions=Más acciones
 ;
 @General=General
 @Properties=Propiedades

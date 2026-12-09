@@ -748,7 +748,8 @@ this.a2v10 = this.a2v10 || {};
         template: `
 <div class="mdi-navbar">
 	<ul class="bar">
-		<li v-for="m in menu" @click.stop.prevent=clickMenu(m) :title=m.Name :class="menuClass(m)">
+		<li v-for="m in menu" @click.stop.prevent=clickMenu(m) :title=m.Name :class="menuClass(m)"
+			:role="menuRole(m)" :aria-expanded="m.Menu ? String(m === activeMenu) : null">
 			<i class="ico" :class="menuIcon(m)"></i>
 			<span v-text="m.Name" class="menu-text"></span>
 		</li>
@@ -759,7 +760,7 @@ this.a2v10 = this.a2v10 || {};
 			<li v-for="m in activeMenu.Menu" class="level-0" :style="lev0Style(m)">
 				<span class="folder" v-text="m.Name"></span>
 				<ul v-if="!!m.Menu">
-					<li v-for="im in m.Menu" class="level-1" @click.stop.prevent="clickSubMenu(im.Url, im.Name)">
+					<li v-for="im in m.Menu" class="level-1" role="link" :aria-label="im.Name" @click.stop.prevent="clickSubMenu(im.Url, im.Name)">
 						<span v-text="im.Name"></span>
 						<button v-if="im.CreateUrl" class="btn-plus ico ico-plus-circle" 
 							:title="im.CreateName" @click.stop.prevent="clickSubMenu(im.CreateUrl, im.CreateName)"></button>
@@ -829,6 +830,11 @@ this.a2v10 = this.a2v10 || {};
             },
             menuIcon(m) {
                 return 'ico-' + m.Icon;
+            },
+            menuRole(m) {
+                if (m.ClassName === 'grow')
+                    return 'presentation';
+                return m.Menu ? 'button' : 'link';
             },
             lev0Style(m) {
                 const s = {};
@@ -1005,6 +1011,7 @@ this.a2v10 = this.a2v10 || {};
                 if (tab) {
                     tab.title = title;
                     document.title = title;
+                    this.storeTabs();
                 }
                 else {
                     this.homePageTitle = title;

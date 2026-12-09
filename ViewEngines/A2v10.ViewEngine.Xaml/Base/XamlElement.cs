@@ -174,6 +174,14 @@ public class XamlElement : ISupportBinding, IInitComplete, IBindWriter
 			tag.MergeAttribute(":href", cmd.GetHrefForCommand(context));
 	}
 
+	// aria-label only; whether the control needs it (icon-only, no Tip) is the caller's call
+	internal void MergeAriaLabel(TagBuilder tag, RenderContext context)
+	{
+		var label = GetBindingCommand("Command")?.DefaultAriaLabel;
+		if (label != null)
+			tag.MergeAttribute("aria-label", context.Localize(label));
+	}
+
 	internal Boolean RenderIcon(RenderContext context, Icon icon, String? addClass = null)
 	{
 		var iconBind = GetBinding("Icon");
