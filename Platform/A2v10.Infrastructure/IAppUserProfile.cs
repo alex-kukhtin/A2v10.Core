@@ -23,3 +23,10 @@ public static class UserTheme
 	// the browser's choice, light or dark; the column's default
 	public const String Auto = "A";
 }
+
+// a2security.Users.Locale: a culture the user chose (uk-UA), or AppConfig
+public static class UserLocales
+{
+	// no choice: the application's Globalization:Locale answers; the column's default
+	public const String AppConfig = "appconfig";
+}

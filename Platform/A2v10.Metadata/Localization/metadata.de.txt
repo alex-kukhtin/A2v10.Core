@@ -18,6 +18,7 @@
 @Profile.Personal=Personalisierung
 @Profile.Defaults=Standardwerte
 @Profile.Language=Sprache
+@Profile.Language.AppConfig=Wie in der Anwendung
 @Profile.Theme=Design
 @Profile.Theme.Light=Hell
 @Profile.Theme.Dark=Dunkel

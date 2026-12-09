@@ -128,4 +128,75 @@ public class ProfilePageTests
         Assert.Contains("Value=\"en-US\"", both);
         Assert.Contains("@[Profile.Theme.Auto]", both);
     }
+
+    // 'no choice' is the column's default: it opens the list, named in the reader's language
+    [Fact]
+    public async Task The_language_list_opens_with_the_applications()
+    {
+        var xaml = await PageAsync(new Globalization("uk-UA", "en-US"), new Theme(dark: false));
+
+        var appConfig = xaml.IndexOf($"Value=\"{UserLocales.AppConfig}\"", StringComparison.Ordinal);
+        Assert.True(appConfig >= 0);
+        Assert.True(appConfig < xaml.IndexOf("Value=\"uk-UA\"", StringComparison.Ordinal));
+        Assert.Contains("@[Profile.Language.AppConfig]", xaml);
+    }
+
+    sealed class Profile : IAppUserProfile
+    {
+        public String? Locale { get; private set; }
+        public Task SetPersonalAsync(String? personName, String? locale, String? theme)
+        {
+            Locale = locale;
+            return Task.CompletedTask;
+        }
+    }
+
+    // the test host's services, these three over them
+    sealed class Overlay(Globalization globalization, Profile profile) : IServiceProvider
+    {
+        public Object? GetService(Type serviceType) =>
+            serviceType == typeof(IGlobalization) ? globalization
+            : serviceType == typeof(IAppUserProfile) ? profile
+            : serviceType == typeof(IApplicationTheme) ? new Theme(dark: false)
+            : TestHost.Services.GetService(serviceType);
+    }
+
+    static async Task<String?> SavePersonalAsync(Globalization globalization, String locale)
+    {
+        var profile = new Profile();
+        var url = new PlatformUrl("_page/_profile/index/0");
+        var endpoint = (ProfilePageEndpointMetadata)await TestHost.GetService<DatabaseMetadataProvider>().GetEndpointAsync(null, "_profile", String.Empty);
+        var builder = new ProfilePageBuilder(new Overlay(globalization, profile), endpoint, url, null, new AppPlatformId(typeof(Int64)));
+        var args = new global::System.Dynamic.ExpandoObject();
+        var fields = (IDictionary<String, Object?>)args;
+        fields["PersonName"] = "Admin";
+        fields["Locale"] = locale;
+        await builder.InvokeAsync(null!, ProfilePageBuilder.SetPersonalCommand, args);
+        return profile.Locale;
+    }
+
+    /* A user who never chose holds 'appconfig', and the page sends the whole section back: a list
+     * without it refused every save of such a user.
+     */
+    [Fact]
+    public async Task No_choice_saves_as_it_came()
+    {
+        Assert.Equal(UserLocales.AppConfig, await SavePersonalAsync(new Globalization("uk-UA", "en-US"), UserLocales.AppConfig));
+        Assert.Equal("en-US", await SavePersonalAsync(new Globalization("uk-UA", "en-US"), "en-US"));
+    }
+
+    [Fact]
+    public async Task A_language_the_page_does_not_offer_is_refused()
+    {
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => SavePersonalAsync(new Globalization("uk-UA", "en-US"), "de-DE"));
+
+        Assert.Contains("'de-DE' is not a locale the page offers", ex.Message);
+    }
+
+    // one language configured: nothing offered, nothing written - 'appconfig' stays
+    [Fact]
+    public async Task One_language_writes_none()
+    {
+        Assert.Null(await SavePersonalAsync(new Globalization("en-US"), UserLocales.AppConfig));
+    }
 }

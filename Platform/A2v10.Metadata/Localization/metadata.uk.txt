@@ -18,6 +18,7 @@
 @Profile.Personal=Персоналізація
 @Profile.Defaults=Замовчування
 @Profile.Language=Мова
+@Profile.Language.AppConfig=Як у застосунку
 @Profile.Theme=Тема
 @Profile.Theme.Light=Світла
 @Profile.Theme.Dark=Темна

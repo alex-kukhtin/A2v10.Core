@@ -1,8 +1,8 @@
 ﻿/*
 Copyright © 2008-2026 Oleksandr Kukhtin
 
-Last updated : 06 oct 2026
-module version : 8670
+Last updated : 09 dec 2026
+module version : 8679
 */
 ------------------------------------------------
 -- the type of the application's keys is the application's: declared by _sql/platformid.sql, first in full.sql
@@ -73,7 +73,7 @@ create table a2security.Users
 	LockoutEnabled	bit	not null constraint DF_Users_LockoutEnabled default(1),
 	LockoutEndDateUtc datetimeoffset null,
 	AccessFailedCount int not null constraint DF_Users_AccessFailedCount default(0),
-	[Locale] nvarchar(32) not null constraint DF_Users_Locale2 default(N'uk-UA'),
+	[Locale] nvarchar(32) not null constraint DF_Users_Locale2 default(N'appconfig'),
 	PersonName nvarchar(255) null,
 	LastLoginDate datetime null, /*UTC*/
 	LastLoginHost nvarchar(255) null,
@@ -99,6 +99,15 @@ go
 ------------------------------------------------
 if not exists(select * from INFORMATION_SCHEMA.COLUMNS where TABLE_SCHEMA = N'a2security' and TABLE_NAME = N'Users' and COLUMN_NAME = N'AuthenticatorKey')
 	alter table a2security.Users add AuthenticatorKey nvarchar(64) null;
+go
+------------------------------------------------
+-- Locale: a language the user chose, or 'appconfig' - none, Globalization:Locale answers (UserLocales.AppConfig).
+-- An older database defaults to 'uk-UA'; the rows it wrote stay, a choice and a default can no longer be told apart
+if exists(select * from sys.default_constraints where [name] = N'DF_Users_Locale2' and parent_object_id = object_id(N'a2security.Users') and [definition] <> N'(N''appconfig'')')
+begin
+	alter table a2security.Users drop constraint DF_Users_Locale2;
+	alter table a2security.Users add constraint DF_Users_Locale2 default(N'appconfig') for [Locale];
+end
 go
 ------------------------------------------------
 if not exists(select * from INFORMATION_SCHEMA.TABLES where TABLE_SCHEMA=N'a2security' and TABLE_NAME=N'ApiUserLogins')

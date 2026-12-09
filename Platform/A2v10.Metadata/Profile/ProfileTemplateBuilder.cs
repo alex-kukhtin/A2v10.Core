@@ -33,9 +33,12 @@ internal static class ProfileTemplateBuilder
 
     /* What the page offers, for the page and for the server alike. A choice of one is none: one locale
      * configured, or no dark theme beside the light one, and there is no control at all.
+     * The language list opens with 'no choice' - the column's default, which a save sends back.
      */
     internal static IReadOnlyCollection<String> Locales(IServiceProvider serviceProvider) =>
-        serviceProvider.GetRequiredService<IGlobalization>().AvailableLocales is { Count: > 1 } locales ? locales : [];
+        serviceProvider.GetRequiredService<IGlobalization>().AvailableLocales is { Count: > 1 } locales
+            ? [UserLocales.AppConfig, .. locales]
+            : [];
 
     internal static IReadOnlyCollection<String> Themes(IServiceProvider serviceProvider) =>
         serviceProvider.GetRequiredService<IApplicationTheme>().IsDarkThemeEnabled

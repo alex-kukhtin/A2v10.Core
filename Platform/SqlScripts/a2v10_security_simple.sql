@@ -1,8 +1,8 @@
 ﻿/*
 Copyright © 2008-2026 Oleksandr Kukhtin
 
-Last updated : 30 sep 2026
-module version : 8668
+Last updated : 09 dec 2026
+module version : 8679
 */
 
 -- SECURITY
@@ -251,7 +251,7 @@ begin
 	set transaction isolation level read committed;
 	set xact_abort on;
 
-	set @Locale = isnull(@Locale, N'uk-UA');
+	set @Locale = isnull(@Locale, N'appconfig');
 
 	declare @tenants table(Id int);
 	declare @users table(Id bigint);

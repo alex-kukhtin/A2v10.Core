@@ -204,7 +204,8 @@ public class CurrentUser : ICurrentUser, IDbIdentity
 			//var lang = context.Request.Query["lang"];
 			// TODO: check available locales
 		}
-		Locale = new UserLocale(userLoc);
+		// no choice of the user's own: the culture the server runs in, Globalization:Locale (AppLocale)
+		Locale = new UserLocale(userLoc == UserLocales.AppConfig ? null : userLoc);
 	}
 
 	public void SetCompanyId(Int64 id)

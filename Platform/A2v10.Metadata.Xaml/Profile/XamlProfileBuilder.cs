@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
+using A2v10.Infrastructure;
 using A2v10.Xaml;
 
 namespace A2v10.Metadata;
@@ -59,9 +60,11 @@ internal class XamlProfileBuilder(IServiceProvider _serviceProvider)
         Bindings = b => b.SetBinding(nameof(ComboBox.Value), new Bind(path))
     };
 
-    // a language is named in itself, as every language list does
+    // a language is named in itself, as every language list does; 'no choice' in the reader's
     private static String LocaleName(String locale)
     {
+        if (locale == UserLocales.AppConfig)
+            return "@[Profile.Language.AppConfig]";
         var culture = CultureInfo.GetCultureInfo(locale);
         return String.Concat(culture.NativeName[..1].ToUpper(culture), culture.NativeName[1..]);
     }

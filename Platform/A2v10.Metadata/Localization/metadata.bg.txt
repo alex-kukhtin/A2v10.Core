@@ -18,6 +18,7 @@
 @Profile.Personal=Персонализация
 @Profile.Defaults=Стойности по подразбиране
 @Profile.Language=Език
+@Profile.Language.AppConfig=Като в приложението
 @Profile.Theme=Тема
 @Profile.Theme.Light=Светла
 @Profile.Theme.Dark=Тъмна

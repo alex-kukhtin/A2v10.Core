@@ -18,6 +18,7 @@
 @Profile.Personal=Personalización
 @Profile.Defaults=Valores predeterminados
 @Profile.Language=Idioma
+@Profile.Language.AppConfig=Como en la aplicación
 @Profile.Theme=Tema
 @Profile.Theme.Light=Claro
 @Profile.Theme.Dark=Oscuro

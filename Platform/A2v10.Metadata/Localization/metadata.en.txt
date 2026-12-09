@@ -18,6 +18,7 @@
 @Profile.Personal=Personalization
 @Profile.Defaults=Defaults
 @Profile.Language=Language
+@Profile.Language.AppConfig=As in the application
 @Profile.Theme=Theme
 @Profile.Theme.Light=Light
 @Profile.Theme.Dark=Dark
