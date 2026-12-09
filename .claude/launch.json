@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "core-web-site",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "Web/A2v10.Core.Web.Site", "--launch-profile", "A2v10.Core.Web.Site"],
+      "port": 5000
+    }
+  ]
+}
