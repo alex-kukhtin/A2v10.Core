@@ -78,12 +78,16 @@ public class WebLocalizerDictionary(IWebHostFilesProvider hostFilesProvider, IAp
 		return localMap.Map;
 	}
 
+	/* The last write wins (GetLocalizerDictionary), so the order IS the precedence: every file of the
+	 * platform first, then every file of the application - an application's key overrides the
+	 * platform's whatever its file is named. Within each, the language before the culture ('uk' before
+	 * 'uk-UA'): the more specific is read last.
+	 */
 	IEnumerable<LocalePath> GetLocalizerFilePath(String locale)
 	{
-		// locale may be "uk-UA"
 		const String LocalizationPath = "_localization";
 
-        var dirPath = _hostFilesProvider.MapHostingPath("localization");
+		var dirPath = _hostFilesProvider.MapHostingPath("localization");
 		var appPathes = _appCodeProvider.EnumerateWatchedDirs(LocalizationPath, "*.txt");
 
 		if (!Directory.Exists(dirPath)) // FILE SYSTEM
@@ -93,31 +97,18 @@ public class WebLocalizerDictionary(IWebHostFilesProvider hostFilesProvider, IAp
 			yield break;
 
 		CreateWatchers(dirPath, appPathes);
+
+		// 'uk-UA' is read as 'uk', then as itself
+		String[] names = locale.Length > 2 ? [locale[..2], locale] : [locale];
+
 		if (dirPath != null)
-		{
-			// System.IO
-			foreach (var s in Directory.EnumerateFiles(dirPath, $"*.{locale}.txt"))
-				yield return new LocalePath(s, true);
-		}
-
-		foreach (var s in _appCodeProvider.EnumerateAllFiles(LocalizationPath, $"*.{locale}.txt")
-				.OrderBy(f => f))
-			yield return new LocalePath(s, false);
-
-		// simple locale: uk
-		if (locale.Length > 2)
-		{
-			locale = locale[..2];
-			if (dirPath != null)
-			{
-				// System.IO!
-				foreach (var s in Directory.EnumerateFiles(dirPath, $"*.{locale}.txt"))
+			foreach (var name in names)
+				foreach (var s in Directory.EnumerateFiles(dirPath, $"*.{name}.txt"))
 					yield return new LocalePath(s, true);
-			}
-			foreach (var s in _appCodeProvider.EnumerateAllFiles(LocalizationPath, $"*.{locale}.txt")
-				.OrderBy(f => f))
+
+		foreach (var name in names)
+			foreach (var s in _appCodeProvider.EnumerateAllFiles(LocalizationPath, $"*.{name}.txt").OrderBy(f => f))
 				yield return new LocalePath(s, false);
-		}
 	}
 
 	LocaleMapItem GetCurrentMap(String locale, Action<ConcurrentDictionary<String, String>> action)
