@@ -35,6 +35,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
+		<!-- CVE-2026-128145: fixed in 10.0.16, which Azure.Core does not require yet; drop when it does. net10.0 takes it from the runtime -->
+		<PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' != 'net10.0'" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
 	</ItemGroup>
 
