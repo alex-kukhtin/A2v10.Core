@@ -32,6 +32,9 @@ public record ReportItemMetadata
 
     // the header of the item, on the page and in the picks the query sends back (RepInfoSql)
     internal String LocalizeLabel() => Label.Localize() ?? $"@[{Column}]";
+
+    // the name of a group whose reference is empty: written by the query, so no page shows it before a run
+    internal String NoDataKey => $"@[{Column}.NoData]";
 }
 
 internal class ReportGrouping
@@ -91,7 +94,10 @@ internal class ReportGrouping
      * failed the report and a catalog with another presentation showed what the index does not.
      */
     internal String ReferenceWithGrouping()
-        => String.Join(", ", Grouping.Select((c, ix) => $"[{c.Column}.Id!T{c.Column}!Id] = T.{c.Column}, [{c.Column}.Name!T{c.Column}!Name] = isnull(r{ix + 1}.[{c.Target!.Presentation}], N'@[{c.Column}.NoData]'), [{c.Column}!!GroupMarker] = {c.Column}Grp"));
+        => String.Join(", ", Grouping.Select((c, ix) => $"[{c.Column}.Id!T{c.Column}!Id] = T.{c.Column}, [{c.Column}.Name!T{c.Column}!Name] = isnull(r{ix + 1}.[{c.Target!.Presentation}], N'{c.NoDataKey}'), [{c.Column}!!GroupMarker] = {c.Column}Grp"));
+
+    // every group the report declares, picked or not: a run may pick any of them
+    internal IEnumerable<String> NoDataKeys() => TypedReportItems(ReportItemKind.Grouping).Select(c => c.NoDataKey);
 
     internal String ReferenceJoins()
         => String.Join(" ", Grouping.Select((c, ix) => $"left join {c.Target!.RefSourceName} r{ix + 1} on T.[{c.Column}] = r{ix + 1}.[Id]"));

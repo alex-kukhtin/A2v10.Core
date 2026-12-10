@@ -1,6 +1,7 @@
 // Copyright © 2026 Oleksandr Kukhtin. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -28,8 +29,8 @@ internal interface IPageRenderer
     // the generated view of a form as text - what 'a2 meta materialize' hands the author
     String ViewText(NormalEndpointMetadata endpoint, String action);
 
-    // every page the endpoint draws without data, built and dropped - the view half of the screen stage of validate
-    void BuildPages(EndpointMetadata endpoint);
+    // every page the endpoint draws without data, as text: the view half of a screen (ScreenTexts)
+    IReadOnlyList<String> PageTexts(EndpointMetadata endpoint);
 
     // the one refusal, worded once for every builder
     internal static IPageRenderer Of(IServiceProvider serviceProvider, String path) =>

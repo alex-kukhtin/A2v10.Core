@@ -173,9 +173,17 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                 $"app.json: 'platformid' is '{platformId.SqlTypeName}', but the database rests on '{fact.SqlTypeName}'. The base never changes.");
     }
 
-    // internal for EndpointValidator: the declaration is the only answer a check that never reads the database can have
     internal async Task<AppPlatformId?> DeclaredPlatformIdAsync() =>
         (await AppJsonAsync()).DeclaredPlatformId;
+
+    /* For a check that never reads the database (EndpointValidator, LocalizationValidator): the
+     * declaration is the only answer it can have. None declared is the tool unable to run, not a
+     * finding - the generators type an Id by the base and have nowhere else to read it from.
+     */
+    internal async Task<AppPlatformId> RequireDeclaredPlatformIdAsync() =>
+        await DeclaredPlatformIdAsync()
+            ?? throw new InvalidOperationException(
+                "app.json declares no 'platformid'. The generators type an Id by it, and a check does not read the database, so it has nowhere else to read the base from.");
 
     // rows of a platform table, not a table: they travel to the deploy beside the tables, not among them
     internal async Task<IReadOnlyList<AppRole>?> DeclaredRolesAsync() =>
@@ -1718,21 +1726,24 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
     /* A build copies the declarations next to its output, and the walk would read 'bin/Debug' as an
      * endpoint address. Only the first segment of the module is asked: 'obj' deeper down is a table.
      */
-    private static Boolean IsBuildOutput(String file) =>
+    internal static Boolean IsBuildOutput(String file) =>
         file.NormalizeSlash().Split('/').SkipWhile(s => s.StartsWith('$')).FirstOrDefault() is "bin" or "obj";
+
+    // every address with a metadata.json, as the code provider names it ('$module/' kept): the deploy set
+    internal IEnumerable<String> EndpointPaths() =>
+        _codeProvider.EnumerateAllFilesRecursive("", "metadata.json")
+            .Where(f => !IsBuildOutput(f))
+            .Select(f => Path.GetDirectoryName(f)?.NormalizeSlash())
+            .OfType<String>();
 
     internal async Task<(IEnumerable<TableMetadata> Tables, IReadOnlyList<(String Endpoint, EndpointGrant Grant)> Grants)>
         AllElementsMetadata(String? dataSource)
     {
-        var allMeta = _codeProvider.EnumerateAllFilesRecursive("", "metadata.json");
         var tables = new List<TableMetadata>();
         var operations = new List<OperationMetadata>();
         var grants = new List<(String Endpoint, EndpointGrant Grant)>();
-        foreach (var file in allMeta.Where(f => !IsBuildOutput(f)))
+        foreach (var endpointPath in EndpointPaths())
         {
-            var endpointPath = Path.GetDirectoryName(file)?.NormalizeSlash();
-            if (endpointPath == null)
-                continue;
             var (schema, table) = ParsePath(endpointPath);
             // rights are held on an address, a report's and a document's over a storage too - so before both filters
             var loaded = await GetEndpointAsync(dataSource, schema, table);

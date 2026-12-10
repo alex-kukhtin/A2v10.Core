@@ -104,6 +104,11 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
         _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
     };
 
+    /* The keys the query writes into the data, which no page shows before a run - none, unless the
+     * type's query writes one (ReportGrouping.ReferenceWithGrouping).
+     */
+    internal virtual IEnumerable<String> DataKeys() => [];
+
     /* The picks the query is built for - which groups, which data - resolved against the surface.
      * The page resolves its own from the same url (ReportPage.Create).
      */

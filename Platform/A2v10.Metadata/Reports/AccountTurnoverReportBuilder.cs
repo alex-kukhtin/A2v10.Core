@@ -24,6 +24,9 @@ namespace A2v10.Metadata;
 internal class AccountTurnoverReportBuilder(IServiceProvider serviceProvider, ReportMetadata report, TableMetadata source, AppPlatformId platformId)
     : LedgerReportBuilder(serviceProvider, report, source, platformId)
 {
+    // the query names an empty group by its key (ReferenceWithGrouping)
+    internal override IEnumerable<String> DataKeys() => new ReportGrouping(_report, _source, []).NoDataKeys();
+
     internal override String Reading => """
         The legs of one account (the filter Acc), one row per combination of groupBy. DtStart, CtStart - the balance before the period; DtSum, CtSum - the debit and the credit turnover within it; DtEnd, CtEnd - the balance at its end.
         DtCross, CtCross - the debit and the credit turnover by the corresponding account: Key is that account, Sum the turnover. A leg with no other side (an opening balance, an off-balance account) is in DtSum and CtSum and in no Key.

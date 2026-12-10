@@ -65,6 +65,14 @@ internal sealed partial class Program
             "List the metadata-driven endpoints - the folders with a metadata.json").Build());
         root.Subcommands.Add(metaCommand);
 
+        // localization commands
+        var localizationCommand = new Command("localization")
+        {
+            Description = "Localization commands"
+        };
+        localizationCommand.Subcommands.Add(new LocalizationValidateCommand(_services).Build());
+        root.Subcommands.Add(localizationCommand);
+
         return root.Parse(args).InvokeAsync();
     }
 }

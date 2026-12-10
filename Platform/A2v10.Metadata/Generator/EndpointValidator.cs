@@ -52,9 +52,7 @@ public sealed class EndpointValidator(DatabaseMetadataProvider _metadataProvider
          * declares none cannot be validated at all. That is the tool failing to run and not a
          * finding about the endpoint, hence the one throw here that is deliberately not caught.
          */
-        var platformId = await _metadataProvider.DeclaredPlatformIdAsync()
-            ?? throw new InvalidOperationException(
-                "app.json declares no 'platformid'. Validation types an Id without reading the database, so it has nowhere else to read the base from.");
+        var platformId = await _metadataProvider.RequireDeclaredPlatformIdAsync();
 
         // the address as it will be printed back: the folder, whichever way the argument spelled it
         var name = endpointPath.NormalizeSlash().Trim('/');
@@ -119,7 +117,7 @@ public sealed class EndpointValidator(DatabaseMetadataProvider _metadataProvider
             NormalEndpointMetadata normal =>
             [
                 (Schema, () => Schemas(files!)),
-                (Screen, () => Screens(normal, platformId)),
+                (Screen, () => ScreenTexts.Of(_serviceProvider, normal, platformId)),
                 (Print, () => Prints(normal)),
                 (Localization, () => Localize(normal.Storage))
             ],
@@ -127,7 +125,7 @@ public sealed class EndpointValidator(DatabaseMetadataProvider _metadataProvider
             ReportEndpointMetadata report =>
             [
                 (Schema, () => Schemas(files!)),
-                (Screen, () => ReportScreen(report, platformId))
+                (Screen, () => ScreenTexts.Of(_serviceProvider, report, platformId))
             ],
             // a system endpoint: described nowhere, screen and data in code, so the load is all there is
             _ => []
@@ -210,60 +208,6 @@ public sealed class EndpointValidator(DatabaseMetadataProvider _metadataProvider
             if (files.Set.Validate(schema, JsonSchemaSet.Parse(sr.ReadToEnd())) is { } finding)
                 throw new InvalidOperationException(finding.Format(file));
         }
-    }
-
-    /* Every screen of the endpoint, built exactly as EndpointMaterializer builds it - the view (the
-     * renderer's, IPageRenderer.BuildPages), the template and the .d.ts map - with the text dropped.
-     * No renderer registered is a failed stage, never a skipped one: an unchecked view must not read
-     * as a passing one.
-     *
-     * The set is the BAKED FORMS and not a list of actions: a shape nothing renders (a set, a
-     * numbering) has none, and "there is nothing to build" is not a finding. Same reason the
-     * template of 'browse' is skipped: it shares the index one, and the materializer refuses to
-     * write a second copy of it.
-     */
-    private void Screens(NormalEndpointMetadata endpoint, AppPlatformId platformId)
-    {
-        IPageRenderer.Of(_serviceProvider, endpoint.Path).BuildPages(endpoint);
-        foreach (var action in endpoint.Forms.Keys)
-        {
-            var descriptor = new BuilderDescriptor()
-            {
-                Endpoint = endpoint,
-                PlatformUrl = endpoint.PlatformUrl(action),
-                PlatformId = platformId,
-                // TS only - no batch to gate
-                UseGrants = false,
-            };
-
-            if (action == Constants.FormNames.Browse)
-                continue;
-
-            var ts = new ScriptBuilder(descriptor, isTs: true);
-            if (action == Constants.FormNames.Index)
-            {
-                ts.CreateIndexTemplate();
-                ts.CreateIndexMapTS();
-            }
-            else
-            {
-                ts.CreateEditTemplate();
-                ts.CreateEditMapTS();
-            }
-        }
-    }
-
-    /* A report's screen, which is three refusals in a row: the type names a builder and a page, the builder
-     * over a ledger demands a ledger, and the picks - filters, groups, data - resolve against the
-     * surface column by column. Then the template and the page are built.
-     *
-     * Built with NO parameters, which is the first open: a report is drawn before it is run, so
-     * the defaults of its own declaration are what a page has to survive (IPageRenderer.BuildPages).
-     */
-    private void ReportScreen(ReportEndpointMetadata endpoint, AppPlatformId platformId)
-    {
-        BaseReportBuilder.Create(_serviceProvider, endpoint, platformId, useGrants: false).CreateTemplate();
-        IPageRenderer.Of(_serviceProvider, endpoint.Path).BuildPages(endpoint);
     }
 
     /* The 'Model' of every declared blank, resolved against the shape and turned into SQL. The

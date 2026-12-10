@@ -37,6 +37,9 @@ internal sealed class PostStatements
         {
             var (post, unPost, moniker) = Bodies(own);
             (Post, UnPost) = moniker ? (DeclareMoniker + post, DeclareMoniker + unPost) : (post, unPost);
+            // the code is the document's operation, any of its own - or its name, without an operation column
+            if (moniker)
+                MonikerKeys = OperationColumn == null ? [MonikerKey(_endpoint.Name)] : [.. _endpoint.DocumentOperations().Select(MonikerKey)];
             return;
         }
 
@@ -49,7 +52,14 @@ internal sealed class PostStatements
         var declare = bodies.Any(b => b.Bodies.Moniker) ? DeclareMoniker : String.Empty;
         Post = declare + Dispatch(bodies.Select(b => (b.Id, b.Bodies.Post)));
         UnPost = declare + Dispatch(bodies.Select(b => (b.Id, b.Bodies.UnPost)));
+        // a body runs for the code it is chosen by, so that code is the one its moniker carries
+        MonikerKeys = [.. bodies.Where(b => b.Bodies.Moniker).Select(b => MonikerKey(b.Id))];
     }
+
+    /* The keys the names of this writer's monikers are spelled with, one per code it can carry -
+     * what the dictionary has to translate, since no screen shows them before a document is posted.
+     */
+    internal IReadOnlyList<String> MonikerKeys { get; } = [];
 
     private const String MonikerParam = "@Moniker";
     private const String DeclareMoniker = $"declare {MonikerParam} bigint;\n";
@@ -183,10 +193,16 @@ internal sealed class PostStatements
      */
     private String MonikerName()
     {
-        var code = _table.AllColumns().FirstOrDefault(c => c.IsOperation) is { } op ? $"d.[{op.Name}]" : $"N'{_endpoint.Name}'";
+        var code = OperationColumn is { } op ? $"d.[{op.Name}]" : $"N'{_endpoint.Name}'";
         var number = String.IsNullOrEmpty(_table.Presentation) ? "null" : $"cast(d.[{_table.Presentation}] as nvarchar(255))";
-        return $"N'@[{MetadataExtensions.OperationShortPrefix}.' + {code} + N'] @[NSign] ' + isnull({number}, N'@[NoNo]') + N' @[BySign] @[Date:' + convert(nchar(10), d.[{Constants.FieldNames.Date}], 23) + N']'";
+        // the code spliced into the one spelling of the key: the SQL closes the literal around it
+        return $"N'{MonikerKey($"' + {code} + N'")} @[NSign] ' + isnull({number}, N'@[NoNo]') + N' @[BySign] @[Date:' + convert(nchar(10), d.[{Constants.FieldNames.Date}], 23) + N']'";
     }
+
+    // one spelling for both readers: the SQL above composes it from the column, MonikerKeys from the codes
+    private static String MonikerKey(String code) => $"@[{MetadataExtensions.OperationShortPrefix}.{code}]";
+
+    private TableColumn? OperationColumn => _table.AllColumns().FirstOrDefault(c => c.IsOperation);
 
     /* The company of a movement is the company of its document - one for the whole posting, both legs
      * of a ledger included: a debit in one company and a credit in another balance neither. So the

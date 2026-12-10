@@ -50,6 +50,8 @@ public sealed record DeployDatabaseResult(String File, Boolean Applied);
 public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbContext)
 {
     private const String DB_FILE = "deploydatabase.sql";
+    // the folder of the main module the scripts are written to - built, never the author's
+    internal const String ScriptsFolder = "_sqlscripts";
 
     private readonly CliDatabaseCreator _dbCreator = new();
 
@@ -70,7 +72,7 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
 
             """));
 
-    private String DatabaseFilePath => _appCodeProvider.GetMainModuleFullPath("_sqlscripts", DB_FILE);
+    private String DatabaseFilePath => _appCodeProvider.GetMainModuleFullPath(ScriptsFolder, DB_FILE);
 
     private String DeployFile => DatabaseFilePath.NormalizeSlash();
 

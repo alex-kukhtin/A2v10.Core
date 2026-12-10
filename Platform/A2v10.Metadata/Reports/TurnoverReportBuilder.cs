@@ -11,6 +11,9 @@ internal class TurnoverReportBuilder(IServiceProvider serviceProvider, ReportMet
 {
     static readonly String[] _forms = ["Start", "In", "Out", "End"];
 
+    // the query names an empty group by its key (ReferenceWithGrouping)
+    internal override IEnumerable<String> DataKeys() => new ReportGrouping(_report, _source, []).NoDataKeys();
+
     internal override String Reading => """
         One row per combination of groupBy. Each measure comes four ways: Start<M> before the period, In<M> and Out<M> within it, End<M> = Start + In - Out.
         The balance on a date: Period with To alone, read End<M>.

@@ -1,7 +1,9 @@
 ﻿// Copyright © 2026 Oleksandr Kukhtin. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Dynamic;
+using System.Linq;
 using System.Threading.Tasks;
 
 using A2v10.Infrastructure;
@@ -50,24 +52,15 @@ internal class XamlPageRenderer(IServiceProvider _serviceProvider, DatabaseMetad
         XamlTextBulder.GetXaml(new XamlBuilder(endpoint, endpoint.PlatformUrl(action)).CreateXamlContainer(action));
 
     /* The BAKED FORMS, written as text: a shape nothing renders (a set, a numbering) has none. A
-     * report's page with no picks - the first open - and not as text: nothing ever writes a report
-     * page as text, so serializing it would exercise a road that does not exist.
+     * report's page with no picks - the first open. Written as text too, although nothing serves a
+     * report page as text: the keys of the page are read from it (LocalizationValidator).
      */
-    public void BuildPages(EndpointMetadata endpoint)
+    public IReadOnlyList<String> PageTexts(EndpointMetadata endpoint) => endpoint switch
     {
-        switch (endpoint)
-        {
-            case NormalEndpointMetadata normal:
-                foreach (var action in normal.Forms.Keys)
-                    ViewText(normal, action);
-                break;
-            case ReportEndpointMetadata report:
-                ReportPage.Create(report, new ExpandoObject()).CreatePage();
-                break;
-            default:
-                throw new NotSupportedException($"{endpoint.Path}: no pages to build for {endpoint.GetType().Name}");
-        }
-    }
+        NormalEndpointMetadata normal => [.. normal.Forms.Keys.Select(action => ViewText(normal, action))],
+        ReportEndpointMetadata report => [XamlTextBulder.GetXaml(ReportPage.Create(report, new ExpandoObject()).CreatePage())],
+        _ => throw new NotSupportedException($"{endpoint.Path}: no pages to build for {endpoint.GetType().Name}")
+    };
 
     // the slots are the profile's card editors, bound under its model as the load sends them (SqlBuilderProfile)
     async Task<UIElement> ProfilePageAsync(PageRequest request)

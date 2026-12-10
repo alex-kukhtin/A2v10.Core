@@ -22,6 +22,7 @@ public static class ServicesExtensions
         // no page renderer: the view engine's half is A2v10.Metadata.Xaml (UseAppMetadataXaml)
         services.AddScoped<EndpointMaterializer>();
         services.AddScoped<EndpointValidator>();
+        services.AddScoped<LocalizationValidator>();
 
         services.AddScoped<ILicenseManager, LicenseManager>();  
 
