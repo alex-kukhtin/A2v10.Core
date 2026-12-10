@@ -1,6 +1,5 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "$id": "https://a2v10.com/schemas/metadata-autonum-json-schema.json",
     "title": "A2v10 metadata.json (autonum)",
     "description": "The numberings of the application: one file, at the root of the 'autonum' folder, with no folders under it. An endpoint draws from one of these by writing \"autonum\": \"<id>\" in its own metadata.json, and the number lands in its column of type 'autonum'. What is NOT here: the counters. A numbering has one counter per period it has been used in, they change with every document, and they live in a table of their own - nothing about them is declared.",
     "type": "object",
@@ -8,6 +7,8 @@
     "properties": {
         "$schema": { "type": "string" },
         "description": { "type": "string", "description": "For the model, not the platform: nothing reads it - no generator, runtime or deploy. Where the model writes down what it must know about this endpoint - its rules and the reasons for them - so the next session finds them here." },
+        "synonyms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/synonyms" },
+        "triggers": { "$ref": "metadata-endpoint-json-schema.json#/definitions/triggers" },
         "table": {
             "type": "string",
             "description": "The SQL table of the registry. There is one registry, at one address, so this defaults to 'Autonums' in schema 'doc' and there is no reason to write it. Written, it wins."

@@ -8,6 +8,8 @@
     "properties": {
         "$schema": { "type": "string" },
         "description": { "type": "string", "description": "For the model, not the platform: nothing reads it - no generator, runtime or deploy. Where the model writes down what it must know about this endpoint - its rules and the reasons for them - so the next session finds them here." },
+        "synonyms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/synonyms" },
+        "triggers": { "$ref": "metadata-endpoint-json-schema.json#/definitions/triggers" },
         "table": {
             "type": "string",
             "description": "The SQL table of this ledger, in schema 'led'. No default - a table name is never derived from the folder name."
@@ -20,6 +22,10 @@
         "accplan": {
             "type": "string",
             "description": "The chart this ledger posts against, e.g. '/accplan/national': the target of Acc and CorrAcc. Required, no default - the folder name of the ledger says nothing about its chart. A path that is not a chart of accounts is refused at load. One chart per ledger."
+        },
+        "currency": {
+            "type": "string",
+            "description": "The catalog of currencies the legs are kept in, e.g. '/catalog/currency'. No default. Adds Currency (a reference to it) and CurSum (amount, the leg's sum in that currency) to the baseline; without the key they do not exist. A leg names them in its blocks like Acc: CurSum is read from where 'sum' is (the row under 'each', the header otherwise) and summed when the leg collapses; CurSum without Currency is refused, Currency without CurSum is legal (a revaluation leg). Required when the chart has an IsCurrency account; a path that is not a catalog is refused at load."
         },
         "fields": {
             "$ref": "metadata-endpoint-json-schema.json#/definitions/fields",

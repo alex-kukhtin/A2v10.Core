@@ -215,7 +215,7 @@ as
 		LockoutEnabled, AccessFailedCount, LockoutEndDateUtc, TwoFactorEnabled, [Locale],
 		PersonName, Memo, Void, LastLoginDate, LastLoginHost, EmailConfirmed,
 		PhoneNumberConfirmed, RegisterHost, ChangePasswordEnabled,
-		SecurityStamp2, PasswordHash2, SetPassword, IsBlocked, AuthenticatorKey,
+		SecurityStamp2, PasswordHash2, SetPassword, IsBlocked, AuthenticatorKey, Theme,
 		[Roles] = (
 			select string_agg(ur.[Role], N',') within group (order by ur.[Role])
 			from a2security.UserRoles ur
@@ -1045,6 +1045,41 @@ end
 go
 
 /*
+Copyright © 2026 Oleksandr Kukhtin
+
+Last updated : 05 dec 2026
+module version : 8678
+*/
+------------------------------------------------
+if not exists(select * from INFORMATION_SCHEMA.SCHEMATA where SCHEMA_NAME=N'a2app')
+	exec sp_executesql N'create schema a2app authorization dbo';
+go
+------------------------------------------------
+grant execute on schema ::a2app to public;
+go
+------------------------------------------------
+if not exists(select * from INFORMATION_SCHEMA.SEQUENCES where SEQUENCE_SCHEMA=N'a2app' and SEQUENCE_NAME=N'SQ_Monikers')
+	create sequence a2app.SQ_Monikers as bigint start with 1000 increment by 1;
+go
+------------------------------------------------
+/* The writer of a journal row that is not the target of its document column: a row per
+(storage path, record), written by the post and kept through a repost, so its Id is stable.
+*/
+if not exists(select * from INFORMATION_SCHEMA.TABLES where TABLE_SCHEMA=N'a2app' and TABLE_NAME=N'Monikers')
+create table a2app.Monikers
+(
+	Id bigint not null
+		constraint PK_Monikers primary key
+		constraint DF_Monikers_PK default(next value for a2app.SQ_Monikers),
+	ObjectType nvarchar(255) not null,
+	ObjectId platformid not null,
+	ObjectUrl nvarchar(255) not null,
+	DisplayName nvarchar(255) not null,
+	constraint UNQ_Monikers unique (ObjectType, ObjectId)
+);
+go
+
+/*
 Copyright © 2008-2025 Oleksandr Kukhtin
 
 Last updated : 31 may 2025
@@ -1148,8 +1183,8 @@ go
 /*
 Copyright © 2008-2026 Oleksandr Kukhtin
 
-Last updated : 06 oct 2026
-module version : 8670
+Last updated : 24 nov 2026
+module version : 8675
 */
 ------------------------------------------------
 if not exists(select * from a2security.Users)
@@ -1157,9 +1192,10 @@ begin
 	set nocount on;
 	set transaction isolation level read committed;
 
-	insert into a2security.Users(Id, UserName, Email, SecurityStamp, PasswordHash, PersonName, EmailConfirmed)
+	-- the password is everyone's: the first login sets the admin's own (SetPassword)
+	insert into a2security.Users(Id, UserName, Email, SecurityStamp, PasswordHash, PersonName, EmailConfirmed, SetPassword)
 	values (99, N'admin@admin.com', N'admin@admin.com', N'c9bb451a-9d2b-4b26-9499-2d7d408ce54e', N'AJcfzvC7DCiRrfPmbVoigR7J8fHoK/xdtcWwahHDYJfKSKSWwX5pu9ChtxmE7Rs4Vg==',
-		N'System administrator', 1);
+		N'System administrator', 1, 1);
 end
 go
 ------------------------------------------------

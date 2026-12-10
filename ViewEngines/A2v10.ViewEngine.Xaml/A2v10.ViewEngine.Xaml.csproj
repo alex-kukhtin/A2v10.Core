@@ -27,8 +27,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="A2v10.System.Xaml" Version="10.2.8072" />
-		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
-		<PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Options" Version="10.0.16" />
 	</ItemGroup>
 
 	<PropertyGroup>

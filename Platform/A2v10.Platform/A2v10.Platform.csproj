@@ -37,9 +37,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="A2v10.Data.Core" Version="10.1.7634" />
+		<PackageReference Include="A2v10.Data.Core" Version="10.1.7635" />
 		<PackageReference Include="A2v10.Data.Providers" Version="10.1.7625" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.15" />
+		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
 	</ItemGroup>
 
 	<ItemGroup>

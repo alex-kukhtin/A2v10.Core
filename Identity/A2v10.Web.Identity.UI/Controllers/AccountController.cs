@@ -940,7 +940,7 @@ public class AccountController(
 			 * code of the one sign in the other, under a login the screen never showed.
 			 */
 			var twoFactorUser = await _signInManager.GetTwoFactorAuthenticationUserAsync()
-				?? throw new InvalidOperationException("User not found");
+				?? throw new InvalidOperationException("No two-factor sign-in: not started or expired");
 
 			if (user.Id != twoFactorUser.Id)
 				return new JsonResult(JsonResponse.Error("Failed"));

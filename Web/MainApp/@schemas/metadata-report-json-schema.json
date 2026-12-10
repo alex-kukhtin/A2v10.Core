@@ -5,22 +5,80 @@
     "type": "object",
     "additionalProperties": false,
     "required": [ "type", "surface" ],
-    "if": { "properties": { "type": { "enum": [ "trialBalance", "chessboard" ] } } },
-    "then": {
-        "description": "A report over a ledger groups by the account and measures the sum - both the ledger's baseline, so there is no subset to offer: only 'filters'.",
-        "properties": { "groups": false, "data": false, "defaults": false }
-    },
+    "allOf": [
+        {
+            "if": { "properties": { "type": { "enum": [ "trialBalance", "chessboard" ] } } },
+            "then": {
+                "description": "A report over a ledger groups by the account and measures the sum - both the ledger's baseline, so there is no subset to offer: only 'filters'.",
+                "properties": { "groups": false, "data": false, "defaults": false }
+            }
+        },
+        {
+            "if": { "properties": { "type": { "const": "accountSchema" } } },
+            "then": {
+                "description": "Rows are the corresponding accounts, the measure is the ledger's sum: no subset to offer, only 'filters'. The account is the type's own filter, first and required: 'Acc' is not written in 'filters' or 'required'.",
+                "properties": { "groups": false, "data": false, "defaults": false }
+            }
+        },
+        {
+            "if": { "properties": { "type": { "const": "accountEntries" } } },
+            "then": {
+                "description": "A row per leg of the account, the measure is the ledger's sum: no subset to offer, only 'filters'. The account (required) and the corresponding one (optional) are the type's own filters: neither is written in 'filters' or 'required'.",
+                "properties": { "groups": false, "data": false, "defaults": false }
+            }
+        },
+        {
+            "if": { "properties": { "type": { "const": "balanceCheck" } } },
+            "then": {
+                "description": "A row per account and object whose balance went to the wrong side; the rule is the chart's NormalBalance and the object every reference of the leg: no subset to offer, only 'filters'. The account is the type's own filter, optional: none - every account.",
+                "properties": { "groups": false, "data": false, "defaults": false }
+            }
+        },
+        {
+            "if": { "properties": { "type": { "const": "accountCard" } } },
+            "then": {
+                "description": "A row per document and side of the account, the measure is the ledger's sum: no subset to offer, only 'filters'. The account is the type's own filter, first and required: 'Acc' is not written in 'filters' or 'required'. 'Currency' in 'filters' (a ledger with 'currency') adds the same numbers in the currency picked.",
+                "properties": { "groups": false, "data": false, "defaults": false }
+            }
+        },
+        {
+            "if": { "not": { "properties": { "type": { "enum": [ "trialBalance", "accountSchema" ] } } } },
+            "then": {
+                "description": "Only the turnover of a trial balance and of an account schema is broken down.",
+                "properties": { "entries": false }
+            }
+        },
+        {
+            "if": { "not": { "properties": { "type": { "const": "trialBalance" } } } },
+            "then": {
+                "description": "Only a row of a trial balance is an account's own turnover, broken down by its analytics.",
+                "properties": { "drilldown": false }
+            }
+        },
+        {
+            "if": { "properties": { "type": { "const": "accountTurnover" } } },
+            "then": {
+                "description": "The groups are chosen, the measure is the ledger's sum: no 'data'. The account is the type's own filter, first and required: 'Acc' is not written in 'filters' or 'required'.",
+                "properties": {
+                    "data": false,
+                    "defaults": { "properties": { "data": false } }
+                }
+            }
+        }
+    ],
     "properties": {
         "$schema": { "type": "string" },
         "description": { "type": "string", "description": "For the model, not the platform: nothing reads it - no generator, runtime or deploy. Where the model writes down what it must know about this endpoint - its rules and the reasons for them - so the next session finds them here." },
+        "synonyms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/synonyms" },
+        "triggers": { "$ref": "metadata-endpoint-json-schema.json#/definitions/triggers" },
         "type": {
-            "description": "Form of the answer. 'turnover' - opening balance, movements of the period, closing balance, in the groupings picked. 'trialBalance' - the trial balance of a ledger: per account, opening balance, debit and credit turnover, closing balance, each balance a debit/credit pair laid out by the account's NormalBalance; nothing to pick but the period and the filters. 'chessboard' - the turnover of a ledger in account correspondence: debit accounts down, credit accounts across, read from the debit legs; nothing to pick but the period and the filters.",
+            "description": "Form of the answer. 'turnover' - opening balance, movements of the period, closing balance, in the groupings picked. 'trialBalance' - the trial balance of a ledger: per account, opening balance, debit and credit turnover, closing balance, each balance a debit/credit pair laid out by the account's NormalBalance; nothing to pick but the period and the filters. 'chessboard' - the turnover of a ledger in account correspondence: debit accounts down, credit accounts across, read from the debit legs; nothing to pick but the period and the filters. 'accountTurnover' - one account of a ledger, picked at run: a tree of the analytics in 'groups', per node the opening pair, the debit and credit turnover by corresponding account and in total, the closing pair. 'accountSchema' - one account of a ledger, picked at run, as a T-account: its opening balance, turnover and closing balance, each a debit/credit pair, and a row per corresponding account with the debit and credit turnover; nothing to pick but the period and the filters. 'accountEntries' - the legs of one account of a ledger within the period, picked at run (and, optionally, of its corresponding account): date, document, operation, corresponding account, debit or credit sum; what a turnover of 'trialBalance' or 'accountSchema' is made of ('entries'). 'accountCard' - the movement of one account of a ledger within the period, picked at run: a row per document and side - date, document, operation, debit or credit sum, the account's balance after it as one number on the side the account keeps it; within a day the side of the balance first; the total is the opening balance, the turnover and the closing balance, as in 'accountSchema'. With 'Currency' in 'filters' the same numbers in the currency picked; empty with none. 'balanceCheck' - where the balance of a ledger's account stood on the wrong side at the end of some day of the period: below zero on a Debit account, above zero on a Credit one (Both, Split are not read); a row per account and object (every reference of the leg) with the first such day, the worst balance and its day, the balance at the end; no rows - nothing is wrong.",
             "type": "string",
-            "enum": [ "turnover", "trialBalance", "chessboard" ]
+            "enum": [ "turnover", "trialBalance", "chessboard", "accountTurnover", "accountSchema", "accountEntries", "accountCard", "balanceCheck" ]
         },
         "surface": {
             "type": "string",
-            "description": "The shape this report reads: a journal for 'turnover' ('/journal/stock'), a ledger for 'trialBalance' and 'chessboard' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
+            "description": "The shape this report reads: a journal for 'turnover' ('/journal/stock'), a ledger for 'trialBalance', 'chessboard', 'accountTurnover', 'accountSchema', 'accountEntries', 'accountCard' and 'balanceCheck' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
         },
         "groups": {
             "description": "Dimensions offered for grouping, resolved into the surface at build. Order here is order in the taskpad - there is no 'order' key.",
@@ -38,7 +96,7 @@
             "items": { "type": "string" }
         },
         "defaults": {
-            "description": "Ticked on open. Each name repeats one from the list it belongs to; absent there - refused at build. No 'filters' here: a filter opens empty.",
+            "description": "Ticked on open. Each name repeats one from the list it belongs to; absent there - refused at build. No 'filters' here: what a filter opens on is 'initialValues'.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -51,6 +109,28 @@
                     "items": { "type": "string" }
                 }
             }
+        },
+        "required": {
+            "description": "Filters a run is refused without - 'UI:@[Report.Error.FilterRequired]', on the page and in report_query alike. Each repeats a name from 'filters'; absent there - refused at load. Opening the page is not a run and is not refused.",
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "initialValues": {
+            "$ref": "metadata-endpoint-json-schema.json#/definitions/initialValues",
+            "description": "What a filter is set to when the page opens; a run takes its url as is, so a filter the user cleared stays cleared and report_query gets none. Keys repeat names from 'filters', or a filter of the type ('Acc' of 'accountTurnover', 'accountSchema', 'accountEntries', 'accountCard', 'balanceCheck'; 'CorrAcc' of 'accountEntries'). Sources: 'sql', 'literal', 'context', 'profile' (a slot of the user's profile); 'query' is what a filter already is, 'policy' is not served."
+        },
+        "entries": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "What a turnover is made of: '/report/<name>' each, an 'accountEntries' (its legs), 'accountSchema' (its corresponding accounts) or 'accountCard' (its movement by document; from 'trialBalance' only) report over the same surface. A turnover cell becomes a popover to choose from - a click alone opens nothing; an item is named as the menu names the report and opens it with the row's account, this report's filters and the period. Each takes the row's account ('Acc' from a trial balance, 'CorrAcc' from a schema), every filter of this report, and requires none this report may leave empty - else refused at load. Not written - no links."
+        },
+        "drilldown": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": { "type": "string" }
+            },
+            "description": "Which accounts break down by their analytics: account code of the surface's chart -> '/report/<name>' each, an 'accountTurnover' report over the same surface. Its items join the turnover popover of that account's row, after the 'entries' ones; other rows do not show them. Each report takes every filter of this report and requires none this report may leave empty, an unknown code is refused - at load. Not written - no items."
         },
         "mcp": { "$ref": "metadata-endpoint-json-schema.json#/definitions/mcp" },
         "grants": {

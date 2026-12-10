@@ -1,6 +1,5 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "$id": "https://a2v10.com/schemas/metadata-endpoint-json-schema.json",
     "title": "A2v10 metadata.json (endpoint)",
     "description": "One endpoint: catalog, document, journal, or an operation of a document. A report, the autonum registry, an enum set, a chart of accounts and a ledger have schemas of their own. Enum values are written in camelCase as listed; command tokens are PascalCase and case-sensitive.",
     "type": "object",
@@ -15,6 +14,8 @@
     "properties": {
         "$schema": { "type": "string" },
         "description": { "type": "string", "description": "Read by the model only, never by the platform: the rules of this endpoint and their reasons." },
+        "synonyms": { "$ref": "#/definitions/synonyms" },
+        "triggers": { "$ref": "#/definitions/triggers" },
 
         "table": {
             "type": "string",
@@ -40,10 +41,17 @@
             "type": "string",
             "description": "The column a record is chosen by - a selector, the combo of a set, the text typed to find it. Defaults to 'presentation'. 'Name' with another presentation is refused: the element's Name IS the presentation."
         },
+        "lookup": {
+            "type": "object",
+            "description": "Other fields, besides 'displayAs', a record of this endpoint is found by where it is chosen. Key - a scalar field of this endpoint; value - how the typed text is matched. Each channel becomes a column of input beside the selector of every reference to this endpoint ('<Ref>.<field>' in a form).",
+            "additionalProperties": {
+                "enum": [ "contains", "equal" ],
+                "description": "'contains' - a substring: a selector with a list of candidates. 'equal' - the whole value, on a 'unique' field only: found, the reference becomes that record; not found, it is emptied."
+            }
+        },
 
         "fields": { "$ref": "#/definitions/fields" },
         "details": { "$ref": "#/definitions/details" },
-        "kinds": { "$ref": "#/definitions/kinds" },
         "traits": {
             "type": "array",
             "items": { "$ref": "#/definitions/trait" }
@@ -79,7 +87,7 @@
             "description": "Document only, never on the storage. Operation names in selector order; the first is where a new document starts. Each name is a file '<name>.operation.json' beside this one (metadata-operation-json-schema.json), and every such file is listed here; both checked at load. Requires a field of type 'operation' in the shape; 'post' is then written in the operation files, and 'initialValues' may not name that field.",
             "items": {
                 "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                "pattern": "^[\\p{L}_][\\p{L}\\p{Nd}_]*$"
             },
             "minItems": 1,
             "uniqueItems": true
@@ -107,7 +115,7 @@
                 "type": { "$ref": "#/definitions/columnType" },
                 "target": {
                     "type": "string",
-                    "description": "For a reference: path of the endpoint it points at, e.g. '/catalog/item'. Required, and checked against the kind, for 'enum' ('/enum/...'), 'state' ('/state/...'), 'account' ('/accplan/...'), 'company' ('/catalog/company') and 'basedOn' ('/document/...'); not written for 'user', whose target is the platform's logins. At most one 'company' column per table, none in a collection."
+                    "description": "For a reference: path of the endpoint it points at, e.g. '/catalog/item'. Required for 'ref', and required and checked against the kind for 'enum' ('/enum/...'), 'state' ('/state/...'), 'account' ('/accplan/...'), 'company' ('/catalog/company') and 'basedOn' ('/document/...'); not written for 'user', whose target is the platform's logins. At most one 'company' column per table, none in a collection."
                 },
                 "length": {
                     "type": "integer",
@@ -124,13 +132,28 @@
                     "type": "string",
                     "description": "T-SQL over the columns of the same row: the column is computed by the database, 'as cast(<expr> as <type>)'. Read like any column; nothing writes it, and naming it as a target - a posting, an initial value, a birth - is refused at load. Not a form property: that is 'properties', JavaScript over a column the save writes."
                 },
-                "origin": { "$ref": "#/definitions/origin" }
-            }
+                "origin": { "$ref": "#/definitions/origin" },
+                "synonyms": { "$ref": "#/definitions/synonyms" }
+            },
+            "if": { "properties": { "type": { "enum": [ "ref", "enum", "state", "account", "company", "basedOn" ] } }, "required": [ "type" ] },
+            "then": { "required": [ "target" ] }
         },
 
         "origin": {
             "type": "string",
             "description": "Name of this table, column or value in the system it was carried over from. Written by the model; the platform ignores it."
+        },
+
+        "synonyms": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "For the model, not the platform: other names of this endpoint or field in the language of the domain ('counterparty', 'supplier' for /catalog/agent; 'SKU' for a field 'Article'). Names only - a phrase that points at the entity without naming it goes to 'triggers'."
+        },
+
+        "triggers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "For the model, not the platform: phrases in a user's request that point at this endpoint without naming it ('who owes us' for /journal/settle). A name goes to 'synonyms'."
         },
 
         "details": {
@@ -149,7 +172,6 @@
                 "fields": { "$ref": "#/definitions/fields" },
                 "details": { "$ref": "#/definitions/details" },
                 "kinds": { "$ref": "#/definitions/kinds" },
-                "initialValues": { "$ref": "#/definitions/initialValues" },
                 "rules": { "$ref": "#/definitions/rules" },
                 "properties": { "$ref": "#/definitions/modelProperties" },
                 "array": { "$ref": "#/definitions/array" }
@@ -212,7 +234,7 @@
                 "properties": {
                     "source": { "$ref": "#/definitions/initialSource" },
                     "value": {
-                        "description": "For 'Literal' - the scalar itself, in the JSON type of the receiving domain. For every other source - a name or an expression, so a string.",
+                        "description": "For 'Literal' - the scalar itself, in the JSON type of the receiving domain; a date is \"yyyy-MM-dd\". For every other source - a name or an expression, so a string.",
                         "type": [ "string", "number", "boolean", "null" ]
                     }
                 }
@@ -293,11 +315,9 @@
             "required": [ "type", "get" ],
             "properties": {
                 "type": {
-                    "description": "A value the client holds, never a reference: a reference is drawn through the map, and nothing loads one for a name with no column.",
-                    "allOf": [
-                        { "$ref": "#/definitions/columnType" },
-                        { "not": { "enum": [ "ref", "user", "document", "company", "owner", "basedOn", "operation", "enum", "state", "account", "folder", "image" ] } }
-                    ]
+                    "description": "A value the form shows: the type says format and control, and there is no column to store it. Not a reference or an image (drawn through the map, and nothing loads one for a name with no column), not a type the platform finds a column by, not a SQL spelling.",
+                    "type": "string",
+                    "enum": [ "string", "memo", "amount", "price", "qty", "percent", "factor", "money", "date", "dateTime", "boolean", "integer", "color" ]
                 },
                 "get": { "$ref": "#/definitions/propertyGet" },
                 "set": { "$ref": "#/definitions/propertySet" }
@@ -470,10 +490,12 @@
                 },
                 "row": {
                     "type": "object",
-                    "description": "Journal field -> field of the iterated row.",
+                    "description": "Journal field -> field of the iterated row. Requires 'each': without it there is no row.",
                     "additionalProperties": { "type": "string" }
                 }
-            }
+            },
+            "if": { "required": [ "row" ] },
+            "then": { "required": [ "each" ] }
         },
 
         "basedOn": {
@@ -643,7 +665,7 @@
                 "axis": { "$ref": "#/definitions/flowAxis" },
                 "labelAt": { "$ref": "#/definitions/labelAt" }
             },
-            "$comment": "The branches below are a second reading of FormElement.ContentKeys and CheckElement and of nothing else: what each kind's render reads, and where it may stand. Refused here in the editor, one step before the load refuses the same thing. 'axis'/'labelAt' are refused off a group as well - only CreateGroupPanel reads them, and a schema, unlike the loader, can tell a written enum from an absent one. 'tab' keeps its list keys: the platform has not described what else a tab may carry, and a schema is not the place to decide it - but a tab inside a tab is placement, which is decided (CheckElement: 'a tab is drawn only by its strip'), so a tab's 'elements' take the same node as a body's. An empty strip is refused for the same reason the load refuses it (StripState: 'tabs: no tab declared'). 'is' is required and never defaulted: FormElementKind.Group is C#'s zero, so a node that leaves it out becomes a group in silence, and this file is the only place that can tell an absent key from a written one.",
+            "$comment": "The branches below are a second reading of FormElement.ContentKeys and CheckElement and of nothing else: what each kind's render reads, and where it may stand. Refused here in the editor, one step before the load refuses the same thing. 'axis'/'labelAt' are refused off a group as well - only CreateGroupPanel reads them, and a schema, unlike the loader, can tell a written enum from an absent one. An empty strip is refused for the same reason the load refuses it (StripState: 'tabs: no tab declared'). 'is' is required and never defaulted: FormElementKind.Group is C#'s zero, so a node that leaves it out becomes a group in silence, and this file is the only place that can tell an absent key from a written one.",
             "allOf": [
                 {
                     "if": { "properties": { "is": { "const": "group" } }, "required": [ "is" ] },
@@ -669,8 +691,8 @@
                     "then": {
                         "required": [ "scope" ],
                         "properties": {
-                            "axis": false, "labelAt": false,
-                            "elements": { "items": { "$ref": "#/definitions/formNode" } }
+                            "elements": false, "filters": false, "commands": false,
+                            "axis": false, "labelAt": false
                         }
                     }
                 },
@@ -757,7 +779,7 @@
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "Path of the blank file, relative to the endpoint folder, without extension ('.json' is appended). The last segment is the blank's name; two blanks under one name are refused."
+                    "description": "Path of the blank file, relative to the endpoint folder, without extension: the file is found as '.vxaml', '.xaml' or '.json', and two of them beside each other are refused. The last segment is the blank's name; two blanks under one name are refused."
                 },
                 "title": {
                     "type": "string",
@@ -782,9 +804,9 @@
         },
 
         "postDirection": {
-            "description": "'debit' and 'credit' are aliases of 'in' and 'out'.",
+            "description": "The side of a journal leg. A ledger has no 'dir': it names its legs 'dt' and 'ct'.",
             "type": "string",
-            "enum": [ "none", "in", "out", "debit", "credit" ]
+            "enum": [ "none", "in", "out" ]
         },
 
         "formKind": {
@@ -827,7 +849,7 @@
             "enum": [
                 "string", "memo", "rowNumber", "done", "void", "isSystem",
                 "user", "rowKind", "operation",
-                "document", "documentType", "row", "color", "enum", "state", "account", "autonum",
+                "document", "moniker", "row", "color", "enum", "state", "account", "autonum",
                 "company", "owner", "basedOn", "prefix", "direction",
                 "amount", "price", "qty", "percent", "factor",
                 "ref", "date", "dateTime", "money", "boolean", "image",

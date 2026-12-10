@@ -1,13 +1,15 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "A2v10 metadata.json (accplan)",
-    "description": "A chart of accounts: accplan/<name>/metadata.json, always named, even when there is only one. The table is keyed by the account code; its rows are declared in the seed file beside this one and written by the deploy. The baseline (Id, Name, DisplayName, Parent, AccountType, NormalBalance, SplitBy, Void, IsSystem, RowVersion, stamps) is the platform's and is not written here.",
+    "description": "A chart of accounts: accplan/<name>/metadata.json, always named, even when there is only one. The table is keyed by the account code; its rows are declared in the seed file beside this one and written by the deploy. The baseline (Id, Name, DisplayName, Parent, AccountType, NormalBalance, SplitBy, IsCurrency, Void, IsSystem, RowVersion, stamps) is the platform's and is not written here.",
     "type": "object",
     "additionalProperties": false,
     "required": [ "table", "seed" ],
     "properties": {
         "$schema": { "type": "string" },
         "description": { "type": "string", "description": "For the model, not the platform: nothing reads it - no generator, runtime or deploy. Where the model writes down what it must know about this endpoint - its rules and the reasons for them - so the next session finds them here." },
+        "synonyms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/synonyms" },
+        "triggers": { "$ref": "metadata-endpoint-json-schema.json#/definitions/triggers" },
         "table": {
             "type": "string",
             "description": "The SQL table of this chart, in schema 'acc'. No default - a table name is never derived from the folder name."
@@ -19,13 +21,14 @@
         },
         "seed": {
             "type": "string",
-            "description": "The file of rows, in this folder: a map 'account code -> { column: value }'. Required - nothing is inferred from a file lying in the folder. Checked at load: columns exist and are not the platform's, Name/AccountType/NormalBalance present, AccountType and NormalBalance spelled as their values, SplitBy (an array of ledger columns) exactly when NormalBalance is Split, Parent is a code of the same file with no cycles, no '.' in a code (reserved for user sub-accounts), at most 64 characters."
+            "description": "The file of rows, in this folder: a map 'account code -> { column: value }'. Required - nothing is inferred from a file lying in the folder. Checked at load: columns exist and are not the platform's, Name/AccountType/NormalBalance present, AccountType and NormalBalance spelled as their values, SplitBy (an array of ledger columns) exactly when NormalBalance is Split, IsCurrency true or false (kept in currencies: every ledger over the chart declares 'currency', a leg onto the account names Currency and CurSum), Parent is a code of the same file with no cycles, no '.' in a code (reserved for user sub-accounts), at most 64 characters."
         },
         "fields": {
             "$ref": "metadata-endpoint-json-schema.json#/definitions/fields",
             "description": "The author's own attributes of an account, next to the baseline."
         },
         "forms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/formSet" },
-        "grants": { "$ref": "metadata-endpoint-json-schema.json#/definitions/grants" }
+        "grants": { "$ref": "metadata-endpoint-json-schema.json#/definitions/grants" },
+        "mcp": { "$ref": "metadata-endpoint-json-schema.json#/definitions/mcp" }
     }
 }

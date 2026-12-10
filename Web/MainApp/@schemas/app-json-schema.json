@@ -1,7 +1,7 @@
 ﻿{
 	"$schema": "http://json-schema.org/draft-04/schema",
-	"$version": "10.1.8670",
-	"$date": "2026-10-06",
+	"$version": "10.1.8675",
+	"$date": "2026-11-29",
 	"title": "JSON Schema for app.json",
 	"type": "object",
 
@@ -46,7 +46,9 @@
 				"enum": { "$ref": "#/definitions/aliasFolders" },
 				"state": { "$ref": "#/definitions/aliasFolders" },
 				"accplan": { "$ref": "#/definitions/aliasFolders" },
-				"ledger": { "$ref": "#/definitions/aliasFolders" }
+				"ledger": { "$ref": "#/definitions/aliasFolders" },
+				"autonum": { "$ref": "#/definitions/aliasFolders" },
+				"profile": { "$ref": "#/definitions/aliasFolders" }
 			},
 			"additionalProperties": false
 		},
@@ -54,6 +56,7 @@
 		"copyright": { "type": "string" },
 		"appLogo": { "type": "string" },
 		"links": {
+			"description": "Footer links of the classic shell (no 'Layout' in appsettings); the tabbed shell does not draw them. A url starting with 'http' opens in a new tab, one starting with '/' navigates inside the application.",
 			"type": "array",
 			"items": {
 				"type": "object",
@@ -61,32 +64,12 @@
 					"title": { "type": "string" },
 					"url": {
 						"type": "string",
-						"pattern": "^[\/|http|https].+"
-					}
-				},
-				"additionalProperties": false
-			}
-		},
-		"profileMenu": {
-			"type": "array",
-			"items": {
-				"type": "object",
-				"properties": {
-					"title": { "type": "string" },
-					"icon": { "type": "string" },
-					"type": {
-						"type": "string",
-						"enum": [ "dialog", "page", "external", "separator" ]
-					},
-					"url": {
-						"type": "string",
-						"pattern": "^[\/|http|https].+"
+						"pattern": "^(/|https?://).+"
 					}
 				},
 				"additionalProperties": false
 			}
 		}
-
 	},
 	"additionalProperties": false,
 	"definitions": {
