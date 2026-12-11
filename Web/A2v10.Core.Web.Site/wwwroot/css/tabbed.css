@@ -6687,6 +6687,167 @@ iframe.eusign-iframe {
 .a2-text-editor img.uploading {
   opacity: 0.5;
 }
+.a2-card-list {
+  display: block;
+  overflow: auto;
+  padding: 4px;
+}
+.a2-card-list > .card-list-body {
+  display: grid;
+  grid-template-columns: var(--card-columns);
+  min-width: min-content;
+  row-gap: 8px;
+  column-gap: 1rem;
+}
+.a2-card-list > .card-list-body > .a2-card {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 8px 12px;
+  background-color: var(--bgWhite);
+  border-left: 4px solid transparent;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+.a2-card-list > .card-list-body > .a2-card.expandable {
+  cursor: pointer;
+}
+.a2-card-list > .card-list-body > .a2-card.expandable:not(.expanded):hover {
+  background-color: var(--menu-hover);
+}
+.a2-card-list > .card-list-body > .a2-card.warning,
+.a2-card-list > .card-list-body > .a2-card.yellow {
+  border-left-color: gold;
+}
+.a2-card-list > .card-list-body > .a2-card.danger,
+.a2-card-list > .card-list-body > .a2-card.error,
+.a2-card-list > .card-list-body > .a2-card.red {
+  border-left-color: #fc7c7c;
+}
+.a2-card-list > .card-list-body > .a2-card.success,
+.a2-card-list > .card-list-body > .a2-card.green {
+  border-left-color: #89e489;
+}
+.a2-card-list > .card-list-body > .a2-card.info,
+.a2-card-list > .card-list-body > .a2-card.cyan {
+  border-left-color: #72eaea;
+}
+.a2-card-list > .card-list-body > .a2-card > .card-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: auto;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--neutral300);
+  cursor: default;
+}
+.a2-card-list > .card-list-body > .list-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 8px;
+}
+.a2-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+}
+.a2-steps > .step {
+  position: relative;
+}
+.a2-steps > .step > .step-marker {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--neutral300);
+  background-color: var(--bgWhite);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.a2-steps > .step::after {
+  content: "";
+  position: absolute;
+  background-color: var(--neutral300);
+}
+.a2-steps > .step:last-child::after {
+  display: none;
+}
+.a2-steps > .step.done > .step-marker {
+  border-color: var(--success-base);
+  background-color: var(--success-base);
+}
+.a2-steps > .step.done > .step-marker::before {
+  font-family: 'A2v10';
+  content: "\e978";
+  font-size: 12px;
+  line-height: 1;
+  color: white;
+}
+.a2-steps > .step.done::after {
+  background-color: var(--success-base);
+}
+.a2-steps > .step.current > .step-marker {
+  border-color: var(--warning-base);
+}
+.a2-steps > .step.current > .step-marker::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--warning-base);
+}
+.a2-steps > .step.current > .step-content {
+  font-weight: bold;
+}
+.a2-steps > .step.pending > .step-content {
+  opacity: 0.6;
+}
+.a2-steps.horizontal > .step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.a2-steps.horizontal > .step > .step-content {
+  max-width: 100%;
+  margin-top: 4px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.a2-steps.horizontal > .step::after {
+  top: 8px;
+  height: 2px;
+  left: 50%;
+  right: -50%;
+}
+.a2-steps.vertical {
+  flex-direction: column;
+}
+.a2-steps.vertical > .step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.a2-steps.vertical > .step:last-child {
+  padding-bottom: 0;
+}
+.a2-steps.vertical > .step > .step-content {
+  min-width: 0;
+}
+.a2-steps.vertical > .step::after {
+  left: 8px;
+  width: 2px;
+  top: 18px;
+  bottom: 0;
+}
 table.sheet {
   -webkit-user-select: text;
   -moz-user-select: text;

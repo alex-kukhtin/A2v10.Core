@@ -1,0 +1,78 @@
+@import "Variables.less";
+
+// CardList (design/cardlist.md): the body is the grid, a card is its subgrid, so the zones of all cards line up.
+// The widths are XAML's: --card-columns on the root. The root is the scroll box: below the sum of MinWidth
+// the list scrolls sideways itself, not the page; the scrollbar is at the bottom of the box, so the list wants a bounded height.
+// A card's inset and mark strip are taken from its first and last tracks: Width="280px" on an edge zone gives the content less.
+
+@card-list-row-gap: 8px;
+@card-list-col-gap: 1rem;
+@card-list-inset: 8px 12px;
+
+.a2-card-list {
+	display: block;
+	overflow: auto;
+	padding: 4px; // room for the cards' shadow inside the scroll box
+}
+
+.a2-card-list > .card-list-body {
+	display: grid;
+	grid-template-columns: var(--card-columns);
+	min-width: min-content; // as wide as the tracks: the cards and the scroll end together
+	row-gap: @card-list-row-gap;
+	column-gap: @card-list-col-gap; // a subgrid inherits it: the gap between zones
+
+	> .a2-card {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		align-items: center;
+		padding: @card-list-inset;
+		background-color: var(--bgWhite);
+		border-left: 4px solid transparent;
+		border-radius: @control-brd-radius;
+		.shadow1();
+
+		&.expandable {
+			cursor: pointer;
+
+			// not on an open card: the details under the pointer are not a hovered row
+			&:not(.expanded):hover {
+				background-color: @hover-bg-color;
+			}
+		}
+
+		&.warning, &.yellow {
+			border-left-color: @mark-warning-brd-color;
+		}
+
+		&.danger, &.error, &.red {
+			border-left-color: @mark-danger-brd-color;
+		}
+
+		&.success, &.green {
+			border-left-color: @mark-success-brd-color;
+		}
+
+		&.info, &.cyan {
+			border-left-color: @mark-info-brd-color;
+		}
+
+		// wide details stay inside the card instead of scrolling the page (the probe in the design)
+		> .card-details {
+			grid-column: 1 / -1;
+			min-width: 0;
+			overflow: auto;
+			margin-top: @card-list-row-gap;
+			padding-top: @card-list-row-gap;
+			border-top: 1px solid @border-light;
+			cursor: default;
+		}
+	}
+
+	> .list-empty {
+		grid-column: 1 / -1;
+		text-align: center;
+		padding: 8px;
+	}
+}

@@ -1,0 +1,139 @@
+@import "Variables.less";
+
+// Steps (design/steps.md): ul.a2-steps > li.step > span.step-marker + div.step-content; the state is the li's class.
+// The connector is the li's ::after, from its own marker to the next one, coloured by its own state:
+// out of a done step it is green (the next is done or current), out of any other grey.
+// Horizontal: the steps share the width equally, the content under the marker wraps. Vertical: the content beside the marker.
+
+@steps-marker: 18px;
+@steps-line: 2px;
+@steps-pending-color: @default-brd-color;
+
+.a2-steps {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+
+	> .step {
+		position: relative;
+
+		> .step-marker {
+			position: relative;
+			z-index: 1; // over the connector that starts at its centre
+			flex: none;
+			box-sizing: border-box;
+			width: @steps-marker;
+			height: @steps-marker;
+			border-radius: 50%;
+			border: @steps-line solid @steps-pending-color;
+			background-color: var(--bgWhite);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		&::after {
+			content: "";
+			position: absolute;
+			background-color: @steps-pending-color;
+		}
+
+		&:last-child::after {
+			display: none;
+		}
+
+		&.done {
+			> .step-marker {
+				border-color: @success-base-color;
+				background-color: @success-base-color;
+
+				&::before {
+					font-family: 'A2v10';
+					content: "\e978"; // ico-check
+					font-size: 12px;
+					line-height: 1;
+					color: white;
+				}
+			}
+
+			&::after {
+				background-color: @success-base-color;
+			}
+		}
+
+		&.current {
+			> .step-marker {
+				border-color: @warning-base-color;
+
+				&::before {
+					content: "";
+					width: 8px;
+					height: 8px;
+					border-radius: 50%;
+					background-color: @warning-base-color;
+				}
+			}
+
+			// the marker's colour, darker: the base warning colour is too light for text on white
+			> .step-content {
+				font-weight: bold;
+				color: hsl(from @warning-base-color h s calc(l - 25));
+			}
+		}
+
+		&.pending > .step-content {
+			opacity: .6;
+		}
+	}
+
+	&.horizontal > .step {
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+
+		> .step-content {
+			max-width: 100%;
+			margin-top: 4px;
+			text-align: center;
+			overflow-wrap: break-word;
+		}
+
+		// equal widths: the next marker's centre is one step's width to the right
+		&::after {
+			top: ((@steps-marker - @steps-line) / 2);
+			height: @steps-line;
+			left: 50%;
+			right: -50%;
+		}
+	}
+
+	&.vertical {
+		flex-direction: column;
+
+		> .step {
+			display: flex;
+			align-items: flex-start;
+			gap: 8px;
+			padding-bottom: 12px;
+
+			&:last-child {
+				padding-bottom: 0;
+			}
+
+			> .step-content {
+				min-width: 0;
+			}
+
+			// down the marker's column to the bottom of the step, where the next marker begins
+			&::after {
+				left: ((@steps-marker - @steps-line) / 2);
+				width: @steps-line;
+				top: @steps-marker;
+				bottom: 0;
+			}
+		}
+	}
+}

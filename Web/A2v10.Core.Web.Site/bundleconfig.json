@@ -8,7 +8,9 @@
 			"Scripts/shell.js",
 			"Scripts/bigcalendar.js",
 			"Scripts/multiselect.js",
-			"Scripts/texteditor.js"
+			"Scripts/texteditor.js",
+			"Scripts/cardlist.js",
+			"Scripts/steps.js"
 		],
 		"minify": { "enabled": false }
 	},
@@ -21,7 +23,9 @@
 			"Scripts/shellsp.js",
 			"Scripts/bigcalendar.js",
 			"Scripts/multiselect.js",
-			"Scripts/texteditor.js"
+			"Scripts/texteditor.js",
+			"Scripts/cardlist.js",
+			"Scripts/steps.js"
 		],
 		"minify": { "enabled": false }
 	},
