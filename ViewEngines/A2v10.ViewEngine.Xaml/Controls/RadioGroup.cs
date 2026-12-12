@@ -6,11 +6,15 @@ namespace A2v10.Xaml;
 
 // One option of a RadioGroup. Badge is a slot for the existing Badge, not a string: its colour and size are Badge's.
 // An empty badge is hidden by its own If, the screen decides whether "0" shows.
+// Icon is drawn before the text, as Button's; an item with an icon and no content draws no empty span, so the gap does not shift the icon.
+// Tip is the label's title, the tooltip over the whole segment. An icon-only item has no text for the radio's name, so there
+// Tip is also the input's aria-label; with text it is not: an aria-label would replace the visible name.
 [ContentProperty("Content")]
 public class RadioItem : UIElementBase
 {
 	public Object? Content { get; set; }
 	public Object? Value { get; set; }
+	public Icon Icon { get; set; }
 	public Badge? Badge { get; set; }
 
 	public override void RenderElement(RenderContext context, Action<TagBuilder>? onRender = null)
@@ -24,8 +28,11 @@ public class RadioItem : UIElementBase
 			return;
 		var label = new TagBuilder("label", "radio-item");
 		onRender?.Invoke(label);
-		MergeAttributes(label, context, MergeAttrMode.Visibility);
+		MergeAttributes(label, context, MergeAttrMode.Visibility | MergeAttrMode.Tip);
 		label.RenderStart(context);
+
+		var contBind = GetBinding(nameof(Content));
+		var hasContent = contBind != null || Content != null;
 
 		var input = new TagBuilder("input");
 		input.MergeAttribute("type", "radio");
@@ -39,18 +46,23 @@ public class RadioItem : UIElementBase
 			input.MergeAttribute("value", Value.ToString());
 		else
 			throw new XamlException("The Value attribute is required for RadioItem");
+		if (!hasContent)
+			MergeBindingAttributeString(input, context, "aria-label", nameof(Tip), Tip);
 		input.Render(context, TagRenderMode.SelfClosing);
 
-		var span = new TagBuilder("span");
-		var contBind = GetBinding(nameof(Content));
-		if (contBind != null)
-			span.MergeAttribute("v-text", contBind.GetPathFormat(context));
-		span.RenderStart(context);
-		if (Content is UIElementBase contElem)
-			contElem.RenderElement(context);
-		else if (contBind == null && Content != null)
-			context.Writer.Write(context.LocalizeCheckApostrophe(Content.ToString()?.Trim()));
-		span.RenderEnd(context);
+		var hasIcon = RenderIcon(context, Icon);
+		if (hasContent || !hasIcon)
+		{
+			var span = new TagBuilder("span");
+			if (contBind != null)
+				span.MergeAttribute("v-text", contBind.GetPathFormat(context));
+			span.RenderStart(context);
+			if (Content is UIElementBase contElem)
+				contElem.RenderElement(context);
+			else if (contBind == null && Content != null)
+				context.Writer.Write(context.LocalizeCheckApostrophe(Content.ToString()?.Trim()));
+			span.RenderEnd(context);
+		}
 
 		Badge?.RenderElement(context);
 		label.RenderEnd(context);

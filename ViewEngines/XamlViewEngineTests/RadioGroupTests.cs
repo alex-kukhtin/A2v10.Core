@@ -57,6 +57,34 @@ public partial class RadioGroupTests
     }
 
     [TestMethod]
+    public void IconBeforeText()
+    {
+        // an icon alone draws no empty span
+        var html = Render($$"""
+            <RadioGroup {{NS}} Value="{Bind Root.$$ViewMode}">
+                <RadioItem Value="" Icon="List">Список</RadioItem>
+                <RadioItem Value="kanban" Icon="Board"/>
+            </RadioGroup>
+            """);
+        StringAssert.Contains(html, """value/><i class="ico ico-list"></i> <span>Список</span></label>""");
+        StringAssert.Contains(html, """value="kanban"/><i class="ico ico-board"></i> </label>""");
+    }
+
+    [TestMethod]
+    public void TipTitleAndAriaForIconOnly()
+    {
+        // the tooltip on every item; the radio's name from Tip only where there is no text to name it
+        var html = Render($$"""
+            <RadioGroup {{NS}} Value="{Bind Root.$$ViewMode}">
+                <RadioItem Value="" Icon="List" Tip="Список">Список</RadioItem>
+                <RadioItem Value="kanban" Icon="Board" Tip="{Bind Root.$KanbanTip}"/>
+            </RadioGroup>
+            """);
+        StringAssert.Contains(html, """<label class="radio-item" title="Список"><input type="radio" name="rg-X" v-model="$data.$$ViewMode" value/>""");
+        StringAssert.Contains(html, """<label class="radio-item" :title="$data.$KanbanTip"><input type="radio" name="rg-X" v-model="$data.$$ViewMode" value="kanban" :aria-label="$data.$KanbanTip"/>""");
+    }
+
+    [TestMethod]
     public void NamePerGroup()
     {
         var xaml = $$"""<RadioGroup {{NS}} Value="{Bind Filter.Scope}"><RadioItem Value="a">A</RadioItem><RadioItem Value="b">B</RadioItem></RadioGroup>""";

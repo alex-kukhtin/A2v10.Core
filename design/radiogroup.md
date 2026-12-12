@@ -1,11 +1,11 @@
-# RadioGroup — a filter value chosen from a few options, all of them visible
+# RadioGroup — a value chosen from a few options, all of them visible
 
-> Decisions, why, and what was refused. Decided 2026-12-11 from the scope filter of the tender screen ([cardlist.md](cardlist.md)): `Потребують уваги (3) · Мої тендери · Усі тендери`. Built 2026-12-12 (`Controls/RadioGroup.cs`, `themes/tabbed/RadioGroup.less`); the live sample is the first filter of `MetaAppStand/MainApp/cardlist` (a client `CollectionView`).
+> Decisions, why, and what was refused. Decided 2026-12-11 from the scope filter of the tender screen ([cardlist.md](cardlist.md)): `Потребують уваги (3) · Мої тендери · Усі тендери`. Built 2026-12-12 (`Controls/RadioGroup.cs`, `themes/tabbed/RadioGroup.less`); the live sample is the first filter of `MetaAppStand/MainApp/cardlist` (a client `CollectionView`) and the list ↔ kanban switch on the same row. `RadioItem.Icon` and `Tip` added the same day, for the switch.
 
 ## The cut
 
-- **A value, not navigation.** It narrows the data, binds to a filter value, has a label — the same role as `ComboBox`, `Selector`, `PeriodPicker` ([chip.md](chip.md)), in the same row of filters. A `ComboBox` with every option visible.
-- **Refused: `TabBar`.** `TabBar` switches parts of a page (`MainMenu`, `Tab`, `Wizard` are its styles). The list ↔ kanban switch on the same screen IS a `TabBar`: it picks what part is shown, not what data.
+- **A scalar value, chosen from a few visible options.** A filter value — the same role as `ComboBox`, `Selector`, `PeriodPicker` ([chip.md](chip.md)), in the same row of filters; a `ComboBox` with every option visible. Or a value of the page: the list ↔ kanban switch is a `RadioGroup` on `Root.$$ViewMode` ([cardlist.md](cardlist.md)).
+- **Refused: `TabBar`.** It renders links with a click, not radios. It was first given the list ↔ kanban switch; the switch is a value too, and the segments here are already its look.
 - **Refused: `ComboBox Style="…"`.** `Chip` is a style because it lays CSS over the existing template; a `ComboBox` is a native `<select>`, and no CSS makes segments of it. A style hiding other markup is another control under a borrowed name.
 - **Who chooses `RadioGroup` or `Chip`** — the author, by the number of options. Not a platform rule.
 
@@ -22,6 +22,11 @@
   <RadioItem Value="mine">Мої тендери</RadioItem>
   <RadioItem Value="all">Усі тендери</RadioItem>
 </RadioGroup>
+
+<RadioGroup Value="{Bind Root.$$ViewMode}">
+  <RadioItem Value="" Icon="List" Tip="Список"/>
+  <RadioItem Value="kanban" Icon="Board" Tip="Канбан"/>
+</RadioGroup>
 ```
 
 - `RadioGroup` — a `ValuedControl`: `Value` (a binding, required), `Label`. Options as `RadioItem` children, or `ItemsSource` with exactly one `RadioItem` — the template of every option, its `Value`, `Content`, `Badge` bound in the item's scope.
@@ -31,10 +36,12 @@
 - **Refused: `Badge="…"` string + `BadgeProperty`** (the `TabButton` way, `RenderBadge`): the colour would need a property of its own on the option.
 - **Hiding an empty badge is explicit** (`If`). `RenderBadge` hid it by `v-if`; `Badge` does not. Whether "0" shows is the screen's decision.
 - **A named slot, not the badge inside `Content`**: `Content` is text or an element, and "text with a badge beside it" would be mixed content.
+- **`RadioItem.Icon`** is drawn before the text by `RenderIcon`, as `Button`'s; a binding works. An item with an icon and no content draws no empty `span`, so the gap does not shift the icon off centre.
+- **`RadioItem.Tip`** is `UIElementBase.Tip`: the label's `title`, the tooltip over the whole segment (the input is hidden). An icon-only item has no text to name its radio, so there `Tip` is also the input's `aria-label`; with text it is not, an `aria-label` would replace the visible name.
 
 ## Markup
 
-- **Native radios**: `<fieldset class="radio-group" role="radiogroup"><span class="radio-group-label"/><label class="radio-item"><input type="radio" name v-model value><span>text</span><badge/></label>…</fieldset>`. Arrows inside the group, focus and screen-reader semantics come from the browser (seen on the stand: the arrow moves the choice and the filter follows).
+- **Native radios**: `<fieldset class="radio-group" role="radiogroup"><span class="radio-group-label"/><label class="radio-item" title><input type="radio" name v-model value><i class="ico"/><span>text</span><badge/></label>…</fieldset>`. Arrows inside the group, focus and screen-reader semantics come from the browser (seen on the stand: the arrow moves the choice and the filter follows).
 - **The root is a `fieldset`**: its `disabled` disables every radio inside. Written once, on the group, outside the item scope.
 - **`v-model` is the page's path, resolved before the item scope.** Inside `ItemsSource` it would become `rgItem.Filter.Scope` (caught by a test).
 - **`Label` is a `span` before the strip**, the colon by CSS as on `Chip`; the `label` attribute `Control` merges for a component is removed. `Hint`, `Popover`, `Link`, `AddOns`, `Description` are component slots: not rendered.
@@ -60,4 +67,4 @@
 ## Open
 
 - **One badge colour per style loses meaning**: the screen's amber says "attention". Settled by `Badge` getting a colour, not by `RadioItem`.
-- The segment look may be shared with a compact `TabBar` style (the list ↔ kanban switch): one look, two roles. Not decided.
+- **An icon-only segment is wider than high** (38×28 on the stand): the text items' horizontal padding. The CSS is to be tuned with the rest of the look.

@@ -1,6 +1,6 @@
 # CardList — a collection of cards whose zones are columns of the collection
 
-> Decisions, why, and what was refused. Names marked *working* may change. Decided 2026-12-11 from a tender screen (a list of cards with a stage line, expandable in place; a kanban beside it); the screen is the example, not the shape. Not built.
+> Decisions, why, and what was refused. Names marked *working* may change. Decided 2026-12-11 from a tender screen (a list of cards with a stage line, expandable in place; a kanban beside it); the screen is the example, not the shape. Built 2026-12-12 (`Controls/CardList.cs`, `Scripts/cardlist.js`, `themes/tabbed/CardList.less`); the live sample is `MetaAppStand/MainApp/cardlist`.
 
 ## The cut
 
@@ -61,7 +61,8 @@ Probe 2026-12-11, headless Edge, 1400px window, widths of the four tracks with r
 - **The screen shows the working set, and that bound is the whole answer to paging.** The kanban keeps the filters, so both views read one array under one filter. A `Pager` contradicts the kanban (page 2 reshuffles every lane; a lane count of 4 lies when the set holds 31); a cap (`TOP N`) truncates at random and the lane counts lie the same way. What is "in work" is the customer's rule (questions below); it lives in the procedure and no filter lifts it, so "all" means "all in work". Old closed records are an archive — another screen, a register with `DataGrid` + `Pager`.
 - **Refused: two sources** (the list paged by `CollectionView`, the board an `Include` with its own procedure, top N per lane). Two sources need two filters — two rows on the screen, or one object lifted to the root and read alike by two procedures.
 - **Refused: a `View` filter value.** It existed only to give the two views different data; with one array the switch changes no data.
-- **List ↔ kanban is a `TabBar`** — it picks the part of the page shown. Its value is a client-only property of the root (declared in `template.ts`); F5 returns to the list, accepted. Icons as content (`SpanIcon`); its compact look may share the segments' CSS with `RadioGroup`.
+- **List ↔ kanban is a `RadioGroup`** over a client-only property of the root (`'TRoot.$$ViewMode': String`, `''` is the list), the views under a `Switch` on it; F5 returns to the list, accepted. The view is a scalar chosen from two visible options — what `RadioGroup` is; its strip of segments is already the switch's look, and the items are `RadioItem Icon` + `Tip` with no text ([radiogroup.md](radiogroup.md)).
+- **Refused: `TabBar`** for the switch (decided first). It renders links, not radios, and its one segmented style `ButtonGroup` is full width with a dark active segment: a new `TabBar` style and `TabButton.Icon` would have built a second look of the same strip.
 - **The filters**: the scope is `RadioGroup` ([radiogroup.md](radiogroup.md)); method, category, period are `Style="Chip"` of the existing controls ([chip.md](chip.md)). All are items of one `CollectionView` filter.
 - **Lane counts are counted on the client** over the same array. The scope badges ("Потребують уваги 3") count outside the current filter, or the badge of an unselected option would always be 0: on the client under `RunAt="Client"`, from the server under `Server`.
 - **The kanban is `KanbanBoard`** (`Lanes` = the stage set, `Items`, `StateProperty`). No `DropDelegate`: a drop is a state transition, transitions are not built; a card that can be dragged but not dropped is worse than none.
@@ -80,9 +81,7 @@ The answer to 5 decides `RunAt`: tens or hundreds — `Client` (loaded once; fil
 ## Open
 
 - Narrow screens: fixed zones squeeze the `1*` track to nothing; subgrid wraps nothing.
-- After `$reload`, open cards survive only if cards are keyed by `$id`. Not checked.
+- After `$reload` open cards survive: seen on the stand (Reload keeps them open).
 - A lazy array inside `Details` loading on first open: inferred from `v-if` + `v-lazy`, not checked.
 - `GroupBy`: a group header is an element on `1 / -1` of the same grid. Not built.
-- Where the client component lives: its own file in `Web/A2v10.Core.Web.Site/Scripts` (as `texteditor.js`), or beside `a2-list` in the A2v10_Net48 sources. Not decided.
-- `KanbanBoard`: how `a2-kanban` matches `item[StateProperty]` to a lane (reference, `Id`, value). Not checked.
-- `TabBar` with an icon and no text. Not checked.
+- `KanbanBoard` matches `item[StateProperty].$id` to the lane's `$id`: a reference into the lane set, as `Steps.Value`.
