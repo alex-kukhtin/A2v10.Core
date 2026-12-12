@@ -60,7 +60,8 @@ public class ComboBoxItems : List<ComboBoxItem>
 public enum ComboBoxStyle
 {
 	Default,
-	Hyperlink
+	Hyperlink,
+	Chip
 }
 
 [ContentProperty("Children")]
@@ -104,7 +105,8 @@ public class ComboBox : ValuedControl, ITableControl
 			combo.MergeAttribute("groupby", GroupBy);
 		MergeAttributes(combo, context);
 		MergeAlign(combo, context, Align);
-        if (Highlight)
+        // has-value, the chip's active state, is drawn by the client only under highlight
+        if (Highlight || Style == ComboBoxStyle.Chip)
             combo.MergeAttribute(":highlight", "true");
         MergeBoolAttribute(combo, context, nameof(ShowValue), ShowValue);
 		SetSize(combo, nameof(ComboBox));

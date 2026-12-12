@@ -7,7 +7,8 @@ namespace A2v10.Xaml;
 public enum PeriodPickerStyle
 {
 	Default,
-	Hyperlink
+	Hyperlink,
+	Chip
 }
 
 public enum DisplayMode
@@ -35,6 +36,9 @@ public class PeriodPicker : ValuedControl, ITableControl
 		onRender?.Invoke(tag);
 		if (Style != PeriodPickerStyle.Default)
 			tag.AddCssClass($"pp-{Style.ToString().ToLowerInvariant()}");
+		// has-value, the chip's active state, is drawn by the template only under highlight: a period other than "all time"
+		if (Style == PeriodPickerStyle.Chip)
+			tag.MergeAttribute(":highlight", "true");
 		if (Size != ControlSize.Default)
 			tag.AddCssClass($"pp-{Size.ToString().ToLowerInvariant()}");
 		if (ShowAllData != null)

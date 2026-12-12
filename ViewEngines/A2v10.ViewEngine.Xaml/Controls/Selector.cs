@@ -8,7 +8,8 @@ public enum SelectorStyle
 {
 	Default,
 	ComboBox,
-	Hyperlink
+	Hyperlink,
+	Chip
 }
 
 
@@ -62,7 +63,13 @@ public class Selector : ValuedControl, ITableControl
         input.MergeAttribute("color-prop", ColorProperty);
         if (PanelPlacement != DropDownPlacement.BottomLeft)
 			input.MergeAttribute("placement", PanelPlacement.ToString().ToKebabCase());
-		if (Style != SelectorStyle.Default)
+		// the client knows the modes combo-box and hyperlink only (isCombo): a chip is the hyperlink mode with a look of its own
+		if (Style == SelectorStyle.Chip)
+		{
+			input.MergeAttribute("mode", "hyperlink");
+			input.AddCssClass("selector-chip");
+		}
+		else if (Style != SelectorStyle.Default)
 			input.MergeAttribute("mode", Style.ToString().ToKebabCase());
 		SetSize(input, nameof(Selector));
 		if (ListSize != null)
@@ -76,9 +83,13 @@ public class Selector : ValuedControl, ITableControl
 		}
 		if (ShowCaret.HasValue && ShowCaret.Value)
 			input.MergeAttribute(":caret", "true");
-        if (Highlight)
+        // has-value, the chip's active state, is drawn by the client only under highlight
+        if (Highlight || Style == SelectorStyle.Chip)
             input.MergeAttribute(":highlight", "true");
-        if (UseAll)
+        // a chip is a filter, so it has "all": reset by the list's first item, not by a cross
+        if (Style == SelectorStyle.Chip)
+            input.MergeAttribute(":use-all", "true");
+        else if (UseAll)
         {
             input.MergeAttribute(":has-clear", "true");
             input.MergeAttribute(":use-all", "true");

@@ -2909,7 +2909,7 @@ a.btn {
   white-space: nowrap;
   border-radius: 4px;
 }
-.period-picker.open:not(.pp-navbar):not(.pp-hyperlink) .period-text {
+.period-picker.open:not(.pp-navbar):not(.pp-hyperlink):not(.pp-chip) .period-text {
   z-index: 1071;
   background-color: var(--bgPrimary);
 }
@@ -6804,6 +6804,7 @@ iframe.eusign-iframe {
 }
 .a2-steps > .step.current > .step-content {
   font-weight: bold;
+  color: hsl(from var(--warning-base) h s calc(l - 25));
 }
 .a2-steps > .step.pending > .step-content {
   opacity: 0.6;
@@ -6847,6 +6848,123 @@ iframe.eusign-iframe {
   width: 2px;
   top: 18px;
   bottom: 0;
+}
+.control-group.combo-chip,
+.control-group.selector-chip,
+.control-group.pp-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3em;
+  padding: 0 0.6em;
+  border: 1px solid var(--neutral400);
+  border-radius: 4px;
+  background-color: var(--bgControl);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.control-group.combo-chip > label,
+.control-group.selector-chip > label,
+.control-group.pp-chip > label {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  color: var(--text-label);
+}
+.control-group.combo-chip > label > span:first-child::after,
+.control-group.selector-chip > label > span:first-child::after,
+.control-group.pp-chip > label > span:first-child::after {
+  content: ':';
+}
+.control-group.combo-chip .input-group,
+.control-group.selector-chip .input-group,
+.control-group.pp-chip .input-group {
+  position: static;
+  border: none;
+  background-color: transparent;
+  min-width: 0;
+}
+.control-group.combo-chip .input-group.focus,
+.control-group.selector-chip .input-group.focus,
+.control-group.pp-chip .input-group.focus {
+  box-shadow: none;
+}
+.control-group.combo-chip .input-group .caret,
+.control-group.selector-chip .input-group .caret,
+.control-group.pp-chip .input-group .caret {
+  display: none;
+}
+.control-group.combo-chip:hover,
+.control-group.selector-chip:hover,
+.control-group.pp-chip:hover {
+  border-color: var(--link);
+}
+.control-group.combo-chip:focus-within,
+.control-group.selector-chip:focus-within,
+.control-group.pp-chip:focus-within {
+  border-color: var(--link);
+  box-shadow: 0 0 1px 1px rgba(13, 130, 248, 0.3);
+}
+.control-group.combo-chip.has-value,
+.control-group.selector-chip.has-value,
+.control-group.pp-chip.has-value {
+  border-color: var(--link);
+  background-color: var(--activeBkLight);
+}
+.control-group.combo-chip.has-value .input-group,
+.control-group.selector-chip.has-value .input-group,
+.control-group.pp-chip.has-value .input-group {
+  background-color: transparent;
+}
+.control-group.combo-chip.disabled,
+.control-group.selector-chip.disabled,
+.control-group.pp-chip.disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.control-group.combo-chip .input-group .select-wrapper {
+  position: static;
+  padding: 0;
+}
+.control-group.combo-chip .input-group .select-text {
+  max-width: 16em;
+}
+.control-group.combo-chip select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.control-group.selector-chip .input-group .selector-combo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.control-group.selector-chip .input-group .select-text {
+  display: block;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+  border-bottom: none;
+}
+.control-group.selector-chip .input-group > .selector-pane {
+  width: max-content;
+  max-width: 24rem;
+}
+.control-group.selector-chip .input-group > a.selector-open {
+  display: none;
+}
+.control-group.selector-chip .input-group > a.selector-clear {
+  position: relative;
+  z-index: 1;
+}
+.control-group.pp-chip .input-group .period-text {
+  width: auto;
+  min-height: 0;
+  max-width: 16em;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 table.sheet {
   -webkit-user-select: text;

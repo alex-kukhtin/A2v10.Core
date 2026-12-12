@@ -1,0 +1,134 @@
+@import "Variables.less";
+
+// Style="Chip" (design/chip.md): a filter drawn as a button with text, on the existing templates of combobox, a2-selector, a2-period-picker.
+// The frame is the root; the label, already a sibling of .input-group, is inside it. .input-group is static, so what is absolute in it
+// (the select, the selector's click layer, the panes, the validator) is placed against the root. No caret: the frame says "button".
+// After Control.less, Selector.less, DatePicker.less: the Hyperlink rules of equal weight are overridden by order.
+
+@chip-value-max-width: 16em;
+
+.control-group.combo-chip, .control-group.selector-chip, .control-group.pp-chip {
+	display: inline-flex;
+	align-items: baseline;
+	gap: .3em;
+	padding: 0 .6em;
+	border: 1px solid @control-brd-color;
+	border-radius: @control-brd-radius;
+	background-color: @bk-control;
+	cursor: pointer;
+	white-space: nowrap;
+
+	> label {
+		display: inline;
+		margin: 0;
+		font-size: inherit;
+		color: @label-color;
+
+		> span:first-child::after {
+			content: ':';
+		}
+	}
+
+	.input-group {
+		position: static;
+		border: none;
+		background-color: transparent;
+		min-width: 0;
+	}
+
+	.input-group.focus {
+		box-shadow: none;
+	}
+
+	// the weight of .control-group .input-group .select-wrapper .caret, which shows it: equal, so after it by order
+	.input-group .caret {
+		display: none;
+	}
+
+	&:hover {
+		border-color: @control-focus-color;
+	}
+
+	&:focus-within {
+		border-color: @control-focus-color;
+		box-shadow: @focus-box-shadow;
+	}
+
+	// has-value: an empty filter is no filter (combobox, selector: the base cssClass under highlight; period: its template)
+	&.has-value {
+		border-color: @control-focus-color;
+		background-color: @active-bg-color-light;
+
+		.input-group {
+			background-color: transparent;
+		}
+	}
+
+	&.disabled {
+		cursor: default;
+		opacity: .5;
+	}
+}
+
+// the native select, transparent, stretches over the root: a click on the label opens it too
+.control-group.combo-chip {
+	.input-group {
+		.select-wrapper {
+			position: static;
+			padding: 0;
+		}
+
+		.select-text {
+			max-width: @chip-value-max-width;
+		}
+	}
+
+	select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+// opening is on .selector-combo; its ::after over the root takes the click on the label
+.control-group.selector-chip {
+	.input-group {
+		.selector-combo::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+		}
+
+		.select-text {
+			display: block;
+			max-width: @chip-value-max-width;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			color: inherit;
+			border-bottom: none;
+		}
+
+		// the pane is at least as wide as the chip (Selector.less); a narrow chip would break its items by letter
+		> .selector-pane {
+			width: max-content;
+			max-width: 24rem;
+		}
+
+		> a.selector-open {
+			display: none;
+		}
+	}
+}
+
+// the click is on the root already
+.control-group.pp-chip {
+	.input-group .period-text {
+		width: auto;
+		min-height: 0;
+		max-width: @chip-value-max-width;
+		padding: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
