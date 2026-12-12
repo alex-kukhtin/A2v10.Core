@@ -6954,10 +6954,6 @@ iframe.eusign-iframe {
 .control-group.selector-chip .input-group > a.selector-open {
   display: none;
 }
-.control-group.selector-chip .input-group > a.selector-clear {
-  position: relative;
-  z-index: 1;
-}
 .control-group.pp-chip .input-group .period-text {
   width: auto;
   min-height: 0;
@@ -6965,6 +6961,72 @@ iframe.eusign-iframe {
   padding: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+fieldset.radio-group {
+  display: inline-flex;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  white-space: nowrap;
+}
+fieldset.radio-group > .radio-group-label {
+  align-self: center;
+  margin-right: 0.5em;
+  color: var(--text-label);
+}
+fieldset.radio-group > .radio-group-label::after {
+  content: ':';
+}
+fieldset.radio-group > .radio-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 2em;
+  padding: 0 0.75em;
+  border: 1px solid var(--neutral400);
+  background-color: var(--bgControl);
+  cursor: pointer;
+}
+fieldset.radio-group > .radio-item + .radio-item {
+  margin-left: -1px;
+}
+fieldset.radio-group > .radio-item:first-of-type {
+  border-radius: 4px 0 0 4px;
+}
+fieldset.radio-group > .radio-item:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+fieldset.radio-group > .radio-item:only-of-type {
+  border-radius: 4px;
+}
+fieldset.radio-group > .radio-item:hover {
+  z-index: 1;
+  border-color: var(--link);
+}
+fieldset.radio-group > .radio-item:has(> input:checked) {
+  z-index: 1;
+  border-color: var(--link);
+  background-color: var(--activeBkLight);
+}
+fieldset.radio-group > .radio-item:has(> input:focus-visible) {
+  z-index: 2;
+  box-shadow: 0 0 1px 1px rgba(13, 130, 248, 0.3);
+}
+fieldset.radio-group:disabled {
+  opacity: 0.5;
+}
+fieldset.radio-group:disabled > .radio-item {
+  cursor: default;
+}
+fieldset.radio-group:disabled > .radio-item:hover {
+  border-color: var(--neutral400);
+}
+fieldset.radio-group:disabled > .radio-item > input:disabled + span {
+  opacity: 1;
+  cursor: default;
 }
 table.sheet {
   -webkit-user-select: text;

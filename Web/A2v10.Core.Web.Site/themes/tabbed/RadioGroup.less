@@ -1,0 +1,89 @@
+@import "Variables.less";
+
+// RadioGroup (design/radiogroup.md): native radios drawn as segments of one strip, the label before it.
+// The input is hidden by CheckBox.less (input[type="radio"], absolute: the item is its box). The checked segment
+// and the focus ring are by :has() on the item, so the client adds no class. The root is a fieldset: its defaults reset.
+
+fieldset.radio-group {
+	display: inline-flex;
+	align-items: stretch;
+	margin: 0;
+	padding: 0;
+	border: none;
+	min-width: 0;
+	white-space: nowrap;
+
+	> .radio-group-label {
+		align-self: center;
+		margin-right: .5em;
+		color: @label-color;
+
+		&::after {
+			content: ':';
+		}
+	}
+
+	> .radio-item {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: .4em;
+		min-height: @control-height;
+		padding: 0 .75em;
+		border: 1px solid @control-brd-color;
+		background-color: @bk-control;
+		cursor: pointer;
+
+		// one frame: neighbours share a border
+		& + .radio-item {
+			margin-left: -1px;
+		}
+
+		&:first-of-type {
+			border-radius: @control-brd-radius 0 0 @control-brd-radius;
+		}
+
+		&:last-of-type {
+			border-radius: 0 @control-brd-radius @control-brd-radius 0;
+		}
+
+		&:only-of-type {
+			border-radius: @control-brd-radius;
+		}
+
+		// over the neighbour, so the whole border of the segment shows
+		&:hover {
+			z-index: 1;
+			border-color: @control-focus-color;
+		}
+
+		&:has(> input:checked) {
+			z-index: 1;
+			border-color: @control-focus-color;
+			background-color: @active-bg-color-light;
+		}
+
+		&:has(> input:focus-visible) {
+			z-index: 2;
+			box-shadow: @focus-box-shadow;
+		}
+	}
+
+	// the whole group is dimmed once; CheckBox.less would dim the text of each disabled radio a second time
+	&:disabled {
+		opacity: .5;
+
+		> .radio-item {
+			cursor: default;
+
+			&:hover {
+				border-color: @control-brd-color;
+			}
+
+			> input:disabled + span {
+				opacity: 1;
+				cursor: default;
+			}
+		}
+	}
+}
