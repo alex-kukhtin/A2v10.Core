@@ -43,9 +43,16 @@
   - Refused: **a cross (×)** — a second gesture only the selector would have, and a small target inside a button clickable all over. **A new attribute** instead of `UseAll` — the same meaning; no XAML in Core or Net48 used `UseAll`, so nobody's list grows an item by surprise.
 - **`Selector`: in a plain holder the value is replaced, never merged into.** `hit()` merged the picked row into the current value whenever the value had `$merge`. A model element's object property is its own instance, so that is right there; a plain holder — a `CollectionView`'s filter, `{Stage: null}` — got a reference to a row of the source on the first pick, and the second pick `$merge`d into that row (seen: in `Root.Stages` "Збір" became "Комітет"); `clear()` would `$empty()` it. `ownsValue` = the holder is a model element (`_meta_`); otherwise `hit()` does `platform.set`, `clear()` writes `null`. Model elements: unchanged.
 
+## The icon (decided 2026-12-12, not built)
+
+- **`FilterList` on every chip, fixed.** It says "a filter", as the frame says "a button": a part of the look, not of the control's content.
+- **CSS on the root's `::before`**, first item of the `inline-flex` root, before the label — on the root, not on `<label>`: a chip without `Label` keeps it. Grey as `ico-inline`, the frame's accent colour under `has-value`.
+- **No code point in `Chip.less`**: `&::before:extend(.ico, .ico-filter-list:before) {}` adds the chip's selector to the rules of `Font.less`, so the glyph lives in one place and a regenerated font is picked up. (The first version deferred the icon for a hand-written code point; `:extend` removes that.)
+- **Refused for now: a configurable icon.** `::before` takes no per-instance value: it would be an `Icon` on three controls and an `<i>` in three client templates in A2v10_Net48. When a chip needs its own icon (a calendar on the period), it is that template change, the fixed one its default.
+- **The row height jumps** (seen by the author); the cause is not measured. The icon alone fixes it only if it is the tallest item of every chip; `height: @control-height` on the root — the height of `RadioGroup`'s segments — is the candidate. Check on the stand when built.
+
 ## Not in the first version
 
-- **The filter icon on the first chip.** CSS can only do it as an icon-font glyph in `::before` with the code point written by hand — brittle.
 - **The full value in `title` on `Selector` and `PeriodPicker`.** Their value spans have none; a template change.
 - **The keyboard does not reach the selector's "all" item.** The arrows walk `items`, the item is outside them.
 - **Whether the metadata layer's default filter panel draws chips** — a decision for Filters in `Platform/A2v10.Metadata/CLAUDE.md`, not here.

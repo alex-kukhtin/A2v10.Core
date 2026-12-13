@@ -370,6 +370,7 @@ public enum Icon
 	FileUser,
 	FileWarning,
 	Filter,
+	FilterList,
 	FilterOutline,
 	Flame,
 	Folder,
