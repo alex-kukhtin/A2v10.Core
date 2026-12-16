@@ -249,6 +249,7 @@
                 "required": { "$ref": "#/definitions/fieldNames" },
                 "visible": { "$ref": "#/definitions/expressions" },
                 "inherit": { "$ref": "#/definitions/inherits" },
+                "owner": { "$ref": "#/definitions/owners" },
                 "vat": { "$ref": "#/definitions/vat" },
                 "when": {
                     "type": "array",
@@ -284,7 +285,8 @@
                 "test": { "type": "string" },
                 "required": { "$ref": "#/definitions/fieldNames" },
                 "visible": { "$ref": "#/definitions/expressions" },
-                "inherit": { "$ref": "#/definitions/inherits" }
+                "inherit": { "$ref": "#/definitions/inherits" },
+                "owner": { "$ref": "#/definitions/owners" }
             }
         },
 
@@ -342,6 +344,12 @@
         "expressions": {
             "type": "object",
             "description": "Field -> JavaScript expression, written in full with 'this.'.",
+            "additionalProperties": { "type": "string" }
+        },
+
+        "owners": {
+            "type": "object",
+            "description": "Reference -> the field that holds its owner: the reference picks among the records whose owner is that field, and the save holds it. Written where the owner cannot be found - two fields could hold it (Debtor and Creditor, Agent and Consignee) - and where the found one is not meant. The key is a reference of this scope; the value is found here, then in the header. Layers by key, as inherit. Refused at load under 'when' and in an operation file.",
             "additionalProperties": { "type": "string" }
         },
 

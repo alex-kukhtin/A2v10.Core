@@ -36,21 +36,23 @@ internal partial class ScriptBuilder
      */
     private IEnumerable<String> OwnerProperties()
     {
-        String query(TableColumn reference, String type, TableMetadata scope, TableMetadata? header)
+        String query(IReadOnlyList<OwnerLink> links, TableColumn reference, String type)
         {
-            var owners = reference.OwnerLinks(scope, header).Select(l =>
+            var owners = links.Select(l =>
                 $"{l.Owner.Name}: {(l.Header ? $"this.$root.{Table.Model}" : "this")}.{l.Field.ModelName}.$id");
             return $$"""'{{type}}.{{reference.OwnersName()}}'({{Self(type)}}) { return { {{String.Join(", ", owners)}} }; }""";
         }
 
-        foreach (var column in Table.AllColumns(c => c.OwnerLinks(Table, null).Count > 0))
-            yield return query(column, Table.TypeName, Table, null);
+        foreach (var column in Table.AllColumns())
+            if (column.OwnerLinks(Table, null, Endpoint.Declaration.Owners) is { Count: > 0 } links)
+                yield return query(links, column, Table.TypeName);
 
-        // a property of the TYPE, and a kind is its own type
+        // a property of the TYPE, and a kind is its own type - with its own rule 'owner'
         foreach (var (collection, rows) in Table.Details)
-            foreach (var column in rows.AllColumns(c => c.OwnerLinks(rows, Table).Count > 0))
-                foreach (var rs in Endpoint.Declaration.Details[collection].RowSets)
-                    yield return query(column, rs.Type, rows, Table);
+            foreach (var rs in Endpoint.Declaration.Details[collection].RowSets)
+                foreach (var column in rows.AllColumns())
+                    if (column.OwnerLinks(rows, Table, rs.Owners) is { Count: > 0 } links)
+                        yield return query(links, column, rs.Type);
     }
 
     /* A declared property lands on the TYPE, and a kind is its own type - which is why the types had

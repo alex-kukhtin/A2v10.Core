@@ -1,0 +1,56 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-endpoint-json-schema.json#",
+	"table": "DebtMoves",
+	"model": "Move",
+	"presentation": "Memo",
+	"fields": {
+		"Company": {
+			"type": "Company",
+			"target": "/catalog/company"
+		},
+		"Debtor": {
+			"type": "Ref",
+			"target": "/catalog/agent"
+		},
+		"Creditor": {
+			"type": "Ref",
+			"target": "/catalog/agent"
+		},
+		"Contract": {
+			"type": "Ref",
+			"target": "/catalog/contract"
+		}
+	},
+	"rules": {
+		"owner": { "Contract": "Debtor" }
+	},
+	"details": {
+		"Rows": {
+			"model": "Row",
+			"fields": {
+				"Kind": {
+					"type": "RowKind"
+				},
+				"Contract": {
+					"type": "Ref",
+					"target": "/catalog/contract"
+				},
+				"Sum": {
+					"type": "Amount"
+				}
+			},
+			"kinds": {
+				"Debit": {
+					"rules": {
+						"owner": { "Contract": "Debtor" }
+					}
+				},
+				"Credit": {
+					"rules": {
+						"owner": { "Contract": "Creditor" }
+					}
+				}
+			}
+		}
+	}
+}

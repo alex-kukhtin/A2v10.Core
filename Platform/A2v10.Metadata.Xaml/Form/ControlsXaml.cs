@@ -56,7 +56,7 @@ internal partial class XamlBuilder
             {
                 b.SetBinding(nameof(SelectorSimple.Value), new Bind($"{at.Prefix}{column.ModelName}") { DataType = column.Type.ToXamlDataType() });
                 // the owner is found in the editor's own scope first, then in the header beyond it
-                if (column.OwnerLinks(at.Scope, at.Header).Count > 0)
+                if (column.OwnerLinks(at.Scope, at.Header, at.Owners).Count > 0)
                     b.SetBinding(nameof(SelectorSimple.Data), new Bind($"{at.Prefix}{column.OwnersName()}"));
             }
         };
@@ -216,13 +216,16 @@ internal partial class XamlBuilder
      * bound in the row's own scope); the reach of the model root (a set's candidates are an array at
      * the root, which a row names 'Root.' - $data, RenderContext.GetNormalizedPath); the table the
      * control's own scope is and the header beyond it (an owner is found in the row first, then in
-     * the header); and whether it stands in a cell, where the column gives the width and the header
+     * the header) with the rule 'owner' in force there - a row set's own, a kind can name another
+     * field; and whether it stands in a cell, where the column gives the width and the header
      * the caption, so a control takes neither.
      */
-    private sealed record Reach(String Prefix, String Root, TableMetadata Scope, TableMetadata? Header, Boolean InRow);
+    private sealed record Reach(String Prefix, String Root, TableMetadata Scope, TableMetadata? Header,
+        IReadOnlyDictionary<String, OwnerDescriptor> Owners, Boolean InRow);
 
-    private Reach Card => new($"{Table.Model}.", String.Empty, Table, null, InRow: false);
-    private Reach Row(TableMetadata rows) => new(String.Empty, "Root.", rows, Table, InRow: true);
+    private Reach Card => new($"{Table.Model}.", String.Empty, Table, null, Endpoint.Declaration.Owners, InRow: false);
+    private Reach Row(FormElement tab) => new(String.Empty, "Root.", Table.Details[tab.Scope!], Table,
+        Endpoint.Declaration.Details[tab.Scope!].RowSets.First(rs => rs.Kind == tab.Kind).Owners, InRow: true);
 
     /* The one place a member becomes a control, wherever it stands - see CLAUDE.md, "Members". A
      * column goes to the editor table below; what a trait or a property contributes has a control
@@ -313,7 +316,7 @@ internal partial class XamlBuilder
             Rows = [
                 new TableRow()
                 {
-                    Cells = [..tab.Members.Select(m => MemberControl(m, Row(Table.Details[tab.Scope!]), inherits)), RemoveRowCell()]
+                    Cells = [..tab.Members.Select(m => MemberControl(m, Row(tab), inherits)), RemoveRowCell()]
                 }
             ]
         };

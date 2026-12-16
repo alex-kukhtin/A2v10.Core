@@ -23,6 +23,12 @@ public abstract record RuleSet
     public Dictionary<String, String> Visible { get; init; } = [];
     public Dictionary<String, InheritMetadata> Inherit { get; init; } = [];
 
+    /* Reference -> the field that holds its owner, as written. For a record where the owner cannot be
+     * found - two fields could hold it (Debtor and Creditor, Agent and Consignee) - and for one where
+     * the found one is not meant. MetadataExtensions.OwnerLinks; resolved as OwnerDescriptor.
+     */
+    public Dictionary<String, String> Owner { get; init; } = [];
+
     /* Role -> path, as written (VatRoles). null - not written, which '{}' is not: a layer that writes
      * the map replaces the one beneath it (Merge).
      */
@@ -86,6 +92,7 @@ public sealed record RuleMetadata : RuleSet
         When = [.. storage.When, .. own.When],
         Visible = ByKey(own.Visible, storage.Visible),
         Inherit = ByKey(own.Inherit, storage.Inherit),
+        Owner = ByKey(own.Owner, storage.Owner),
         Vat = own.Vat ?? storage.Vat
     };
 
@@ -177,6 +184,12 @@ public sealed record PrintFormMetadata(String Path, String Title, String? Header
  */
 public sealed record InheritDescriptor(TableColumn Field, TableColumn Ref, String Source);
 
+/* The field a rule 'owner' names, resolved: in the scope of the reference, or in the header beyond it -
+ * the order in which an owner is found (MetadataExtensions.OwnerLinks). Which owner column of the
+ * target it holds is the far half, matched there by target.
+ */
+public sealed record OwnerDescriptor(TableColumn Field, Boolean Header);
+
 /* One row set, as everything downstream needs it: the names the generated side calls it by, and
  * the rules in force for it. Built by the bake from the collection and the kind together. A
  * collection without kinds is one row set and not a special case, as TableMetadata.RowSets() has
@@ -193,6 +206,7 @@ public sealed record RowSetDeclaration(
     Dictionary<String, PropertyMetadata> Properties,
     Dictionary<String, ArrayPropertyMetadata> ArrayProperties,
     Dictionary<String, InheritDescriptor[]> Inherits,
+    Dictionary<String, OwnerDescriptor> Owners,
     VatDescriptor? Vat);
 
 public sealed record DeclarationMetadata
@@ -437,6 +451,10 @@ public sealed record DeclarationMetadata
      */
     [JsonIgnore]
     public Dictionary<String, InheritDescriptor[]> Inherits { get; init; } = [];
+
+    // the rule 'owner' of this node resolved, keyed by the reference; as Inherits, per row set for a collection
+    [JsonIgnore]
+    public Dictionary<String, OwnerDescriptor> Owners { get; init; } = [];
 
     /* The row sets of THIS collection - empty on the root, which is a record and has none. Filled
      * by the bake from the shape, so it covers every row set the shape has and not only the ones

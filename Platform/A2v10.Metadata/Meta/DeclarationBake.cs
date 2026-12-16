@@ -65,6 +65,40 @@ internal static class DeclarationBake
         return Resolve().GroupBy(d => d.Ref.Name).ToDictionary(g => g.Key, g => g.ToArray());
     }
 
+    /* The rule 'owner' of one scope, names turned into columns - the near half. The key is a reference
+     * of this scope, as every rule's key is; the value is found where an owner is found, here and then in
+     * the header, so a contract in a row names the debtor of the document. Whether the target has an
+     * owner the field can hold is the far half, asked where the links are (MetadataExtensions.OwnerLinks).
+     */
+    private static Dictionary<String, OwnerDescriptor> BuildOwners(TableMetadata table, TableMetadata? header, RuleMetadata rules)
+    {
+        Dictionary<String, OwnerDescriptor> owners = [];
+        foreach (var (name, holder) in rules.Owner)
+        {
+            var reference = table.AllColumns().FirstOrDefault(c => c.Name == name)
+                ?? throw new InvalidOperationException($"owner: field '{name}' not found in {table.SqlTableName}");
+            if (!reference.IsRef)
+                throw new InvalidOperationException($"owner: '{name}' is not a reference - only a reference picks among the records of an owner");
+            var head = $"owner: '{name}' -> '{holder}'";
+            if (holder == name)
+                throw new InvalidOperationException($"{head}: a reference is not its own owner");
+            var field = table.AllColumns().FirstOrDefault(c => c.Name == holder && !ReferenceEquals(c, reference));
+            var inHeader = false;
+            if (field == null && header != null)
+            {
+                field = header.AllColumns().FirstOrDefault(c => c.Name == holder);
+                inHeader = field != null;
+            }
+            if (field == null)
+                throw new InvalidOperationException(
+                    $"{head}: field '{holder}' not found in {table.SqlTableName}{(header != null ? $" nor in the header {header.SqlTableName}" : "")}");
+            if (!field.IsRef)
+                throw new InvalidOperationException($"{head}: '{holder}' is not a reference, and an owner is a record");
+            owners[name] = new OwnerDescriptor(field, inHeader);
+        }
+        return owners;
+    }
+
     /* The 'vat' map of one row set, resolved. A path is '[$root.<Model>.]Field[.Field]': the prefix
      * moves to the root, the second name reads through a reference - one hop, as 'inherit' does - and
      * stays a name until phase 4 (VatOperand). An output is a field of the row itself: the rule writes
@@ -227,6 +261,10 @@ internal static class DeclarationBake
             if (w.Inherit.Count > 0)
                 throw new InvalidOperationException(
                     $"when '{w.Test}': declares 'inherit'. An inherit under a condition is not generated yet; declare it unconditionally.");
+            // the save check is SQL over what was sent, and a client test does not run there
+            if (w.Owner.Count > 0)
+                throw new InvalidOperationException(
+                    $"when '{w.Test}': declares 'owner'. Whose record a reference holds is checked on save, where no condition runs; declare it unconditionally.");
             if (w.Vat != null)
                 throw new InvalidOperationException(
                     $"when '{w.Test}': declares 'vat'. A vat under a condition is not generated; declare it unconditionally - a document without VAT fixes the field its 'IsVat' names ('fixed').");
@@ -252,13 +290,14 @@ internal static class DeclarationBake
         {
             IEnumerable<ConditionalRuleMetadata> conditional()
             {
-                if (rules.Required.Length > 0 || rules.Visible.Count > 0 || rules.Inherit.Count > 0 || rules.Vat != null)
+                if (rules.Required.Length > 0 || rules.Visible.Count > 0 || rules.Inherit.Count > 0 || rules.Owner.Count > 0 || rules.Vat != null)
                     yield return new()
                     {
                         Test = test,
                         Required = rules.Required,
                         Visible = rules.Visible,
                         Inherit = rules.Inherit,
+                        Owner = rules.Owner,
                         Vat = rules.Vat
                     };
                 foreach (var w in rules.When)
@@ -506,6 +545,7 @@ internal static class DeclarationBake
         return declaration with
         {
             Inherits = BuildInherits(table, declaration.Rules),
+            Owners = BuildOwners(table, ReferenceEquals(table, root) ? null : root, declaration.Rules),
             Details = table.Details.ToDictionary(
                 kp => kp.Key,
                 kp => (declaration.Details.GetValueOrDefault(kp.Key) ?? new()).BakeCollection(kp.Value, root))
@@ -540,7 +580,7 @@ internal static class DeclarationBake
                 if (vat != null)
                     CheckVatNotProperty(vat, properties, root: false);
                 return new RowSetDeclaration(rs.Kind, rs.Collection, rs.Type, rules, properties,
-                    arrayProperties, BuildInherits(table, rules), vat);
+                    arrayProperties, BuildInherits(table, rules), BuildOwners(table, root, rules), vat);
             })]
         };
     }

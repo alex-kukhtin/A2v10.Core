@@ -377,17 +377,18 @@ internal partial class SqlBuilder
      * (MetadataExtensions.OwnerLinks): a record owned by someone else is refused, one owned by nobody
      * is everyone's and passes (SqlExtensions.OwnerMatch). An empty field checks nothing, as it filtered
      * nothing. Over what was SENT and before the merge: the picker is the browser's half, this is the
-     * half that is not.
+     * half that is not. A row set at a time: the rule 'owner' of a kind can name another field than
+     * its neighbour's (a debit row by the debtor, a credit row by the creditor).
      */
-    internal static String OwnerCheck(TableMetadata table)
+    internal static String OwnerCheck(TableMetadata table, DeclarationMetadata declaration)
     {
         var sb = new StringBuilder();
 
-        void check(String source, TableMetadata scope, TableMetadata? header)
+        void check(String source, TableMetadata scope, TableMetadata? header, IReadOnlyDictionary<String, OwnerDescriptor> declared)
         {
             foreach (var reference in scope.AllColumns())
             {
-                var links = reference.OwnerLinks(scope, header);
+                var links = reference.OwnerLinks(scope, header, declared);
                 if (links.Count == 0)
                     continue;
                 var mismatch = links.Select(l =>
@@ -405,14 +406,11 @@ internal partial class SqlBuilder
             }
         }
 
-        check($"@{table.Model}", table, null);
+        check($"@{table.Model}", table, null, declaration.Owners);
         // the parameters the save sends: one per kind, or one per collection (SavePlainModelAsync)
         foreach (var (collection, rows) in table.Details)
-        {
-            IEnumerable<String> sources = rows.Kinds.Count > 0 ? rows.Kinds.Keys.Select(rows.KindCollectionName) : [collection];
-            foreach (var source in sources)
-                check($"@{source}", rows, table);
-        }
+            foreach (var rowSet in declaration.Details[collection].RowSets)
+                check($"@{(rowSet.Kind is { } kind ? rows.KindCollectionName(kind) : collection)}", rows, table, rowSet.Owners);
         return sb.ToString();
     }
 
@@ -695,7 +693,7 @@ internal partial class SqlBuilder
             // STEP:1 - check row version
             sb.AppendLine(CheckRowVersion());
             sb.AppendLine(CheckReadOnly());
-            sb.AppendLine(OwnerCheck(Table));
+            sb.AppendLine(OwnerCheck(Table, Endpoint.Declaration));
             sb.AppendLine(SentOperationCheck());
 
             // STEP:2 - merge main

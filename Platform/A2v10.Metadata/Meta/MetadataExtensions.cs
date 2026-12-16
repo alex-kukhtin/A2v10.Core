@@ -194,17 +194,32 @@ internal static class MetadataExtensions
      * address, so a reference to a second address over the same catalog still holds the owner.
      * No field is no filter; two are a guess, and refused.
      *
+     * Unless the rule 'owner' of the scope names the field (declared, the bake's OwnerDescriptor): it
+     * holds the owner column of its own target, and the guess is not made. Named for a reference whose
+     * target has no owner it could hold, the rule says nothing true and is refused. Company is never
+     * named - found by type, it is never a guess.
+     *
      * Asked where the SQL and the screen are written, not in the bake: the owner columns are the
      * far half of the reference, linked after publication.
      */
-    internal static IReadOnlyList<OwnerLink> OwnerLinks(this TableColumn reference, TableMetadata scope, TableMetadata? header)
+    internal static IReadOnlyList<OwnerLink> OwnerLinks(this TableColumn reference, TableMetadata scope, TableMetadata? header,
+        IReadOnlyDictionary<String, OwnerDescriptor> declared)
     {
         if (!reference.IsRef || reference.RefTable is not { } target)
             return [];
+        var named = declared.GetValueOrDefault(reference.Name);
+        Boolean holds(TableColumn owner) => named != null && owner.Type == ColumnType.Owner
+            && ReferenceEquals(named.Field.RefTable?.Storage, owner.RefTableCheck.Storage);
+        // before the search: a rule that holds nothing is the author's error, not the guess it was written to end
+        if (named != null && !target.Storage.OwnerColumns().Any(holds))
+            throw new InvalidOperationException(
+                $"{scope.SqlTableName}: owner: '{reference.Name}' -> '{named.Field.Name}', and no owner of the records [{reference.Name}] picks among is of the target of [{named.Field.Name}]");
         List<OwnerLink> links = [];
         foreach (var owner in target.Storage.OwnerColumns())
         {
-            if (OwnerField(reference, owner, scope) is { } field)
+            if (holds(owner))
+                links.Add(new OwnerLink(owner, named!.Field, named.Header));
+            else if (OwnerField(reference, owner, scope) is { } field)
                 links.Add(new OwnerLink(owner, field, false));
             else if (header != null && OwnerField(reference, owner, header) is { } headerField)
                 links.Add(new OwnerLink(owner, headerField, true));
@@ -226,7 +241,7 @@ internal static class MetadataExtensions
             ? c.Type == ColumnType.Company
             : c.IsRef && ReferenceEquals(c.RefTable?.Storage, owner.RefTableCheck.Storage))).ToList();
         return found.Count <= 1 ? found.FirstOrDefault() : throw new InvalidOperationException(
-            $"{table.SqlTableName}: [{reference.Name}] picks among records owned by [{owner.Name}], and {String.Join(", ", found.Select(c => $"[{c.Name}]"))} could hold it - which one is a guess");
+            $"{table.SqlTableName}: [{reference.Name}] picks among records owned by [{owner.Name}], and {String.Join(", ", found.Select(c => $"[{c.Name}]"))} could hold it - which one is a guess. Name it in the rules of the scope of [{reference.Name}]: \"owner\": {{ \"{reference.Name}\": \"{found[0].Name}\" }}");
     }
 
     // the picker's query: a property of the record, '$' so it never travels back on save
