@@ -9,7 +9,8 @@
 			<span class="error" v-text="serverError"></span>
 		</div>
 		<div>
-			<p>@Html.Raw(_loc["ConfirmRegister"]?.Replace("{0}", Model.Email))</p>
+			@* the email is the registrant's text: encoded for HTML, v-pre keeps {{ }} in it from Vue *@
+			<p v-pre>@Html.Raw(_loc["ConfirmRegister"]?.Replace("{0}", System.Text.Encodings.Web.HtmlEncoder.Default.Encode(Model.Email ?? "")))</p>
 
 			<div class="control-group" style="width:15rem;margin:auto" v-bind:class="{invalid: !!errors.code}">
 				<label class="a2-label required">@Html.Raw(_loc["ConfirmCode"])</label>

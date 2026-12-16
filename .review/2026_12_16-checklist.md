@@ -179,16 +179,26 @@ DLL с новой схемой без обновлённой базы попро
 - `nosniff` нужен на чужом контенте; он есть на blob, file и image.
 - `nosniff` только на ответах blob/file/image. HSTS и редирект на HTTPS есть (`Platform/ServicesExtensions.cs:124-128`).
 
-### 16. Легаси `_file`/`_image` POST без allowlist; нет лимита размера запроса — [аудит]
+### ~~16. Легаси `_file`/`_image` POST без allowlist; нет лимита размера запроса — [аудит]~~
+**Снято 2026-12-16.** Тип от клиента хранится как есть, но отдача безопасна: `nosniff`, а не показываемое
+inline уходит `attachment` (`FileController.cs:49-60`, `ImageController.cs:51-53`). Лимит размера — дефолт
+Kestrel/IIS ~30 МБ, для легаси разумно; у новых blob-ов свой `maxSize` на двери.
 - `FileController.cs:102`, `ImageController.cs:78` сохраняют `ContentType` клиента как есть; лимиты — на совести
   процедуры. Отдача безопасна (nosniff, SVG — download).
 - `MaxRequestBodySize`/`FormOptions`/`RequestSizeLimit` нигде нет → дефолт Kestrel/IIS ~30 МБ.
 
-### 17. `ConfirmCode.cshtml` — email через `Html.Raw` — [аудит], низкая
+### ~~17. `ConfirmCode.cshtml` — email через `Html.Raw` — [аудит], низкая~~
+**Закрыто 2026-12-16** (не закоммичено). Серьёзнее, чем «низкая»: формат email сервер не проверяет, токен выдан
+самому регистрирующемуся, и ссылку можно отправить жертве — скрипт на нашем origin зовёт `_data/*` от её имени.
+Плюс `<p>` внутри `#app`: Vue компилирует `{{ }}` даже после HTML-кодирования. Оба views (Vue 2, несмотря на
+заморозку, и Vue 3): email через `HtmlEncoder`, `<p v-pre>`. Собирается; на стенде не проверено — нужна регистрация.
 - `ConfirmCode.cshtml:12` (и `.vue3.cshtml:12`) `Html.Raw(... Replace("{0}", Model.Email))`. Email из защищённого
   токена (`AccountController.cs:606`), но это текст, введённый при регистрации, на анонимной странице.
 
-### 18. `A2v10.ApiHost` — если где-то развёрнут — [аудит]
+### ~~18. `A2v10.ApiHost` — если где-то развёрнут — [аудит]~~
+**Снято 2026-12-16.** Решено раньше (P1.5 в `2026_10_10_fix.md`, 2026-10-11): заглушка для проверки подъёма хоста,
+нигде не развёрнута. Проект `Sdk.Web`, не пакет; `Tests/` на него не ссылаются. Опасное в нём — только на
+развёрнутом хосте.
 - `/api/generatekey` `[AllowAnonymous]` (`A2v10.ApiHost/Controllers/ApiController.cs:73-87`) выдаёт ключ для user 99;
   ключ проходит — `SkipCheckUser = true` (`Startup.cs:125-126`). `AgentController`/`WaybillController` без
   `[Authorize]`, fallback-политики нет. `UseDeveloperExceptionPage` во всех окружениях (`Startup.cs:133-136`).
