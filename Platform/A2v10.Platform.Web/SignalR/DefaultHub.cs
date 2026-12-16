@@ -4,12 +4,16 @@ using System;
 using System.Dynamic;
 using System.Threading.Tasks;
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 using A2v10.Infrastructure;
 
 namespace A2v10.Platform.Web;
 
+// signed in only: a signal to everyone (UserId -1) reached an anonymous connection too;
+// only the shell connects, after the login
+[Authorize]
 public class DefaultHub : Hub
 {
 	public override Task OnConnectedAsync()

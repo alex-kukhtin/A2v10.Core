@@ -123,11 +123,15 @@ public class ImageController(IApplicationHost host,
 			if (String.IsNullOrEmpty(pathInfo))
 				throw new ArgumentOutOfRangeException(nameof(pathInfo), nameof(StaticImage));
 			pathInfo = pathInfo.Replace('-', '.');
+			// an image and nothing else: model.json, sql, templates lie under the same root;
+			// refused as missing, so the answer does not tell a closed file from no file
+			var mime = MimeTypes.GetMimeMapping(PathHelpers.GetExtension(pathInfo));
+			if (!mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+				throw new FileNotFoundException($"File not found '{pathInfo}'");
 			// without using! The FileStreamResult will close stream
 			var stream = _appCodeProvider.FileStreamRO(pathInfo)
                 ?? throw new FileNotFoundException($"File not found '{pathInfo}'");
-            var ext = PathHelpers.GetExtension(pathInfo);
-			return new FileStreamResult(stream, MimeTypes.GetMimeMapping(ext));
+			return new FileStreamResult(stream, mime);
 		} 
 		catch (Exception ex)
 		{

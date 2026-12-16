@@ -1,6 +1,7 @@
 ﻿// Copyright © 2015-2026 Oleksandr Kukhtin. All rights reserved.
 
 using System;
+using System.Collections.Concurrent;
 using System.Threading.Tasks;
 using System.Linq;
 using System.Dynamic;
@@ -355,6 +356,23 @@ public class AccountController(
 		return View(_appOptions.Framework.ViewName("ForgotPassword"), m);
 	}
 
+	/* One letter per account a minute: the flood stops, the user has the first code anyway. In the
+	 * process, not the database: the aim is to stop a flood, not to count - per instance on a scale-out,
+	 * cleared by a restart. Swept on every request, so only the last minute is held.
+	 */
+	static readonly TimeSpan ResetMailInterval = TimeSpan.FromMinutes(1);
+	static readonly ConcurrentDictionary<Int64, DateTime> _resetMailSent = new();
+
+	static Boolean ResetMailAllowed(Int64 userId)
+	{
+		var now = DateTime.UtcNow;
+		// by the pair: an entry written again since it was read is not removed
+		foreach (var entry in _resetMailSent)
+			if (now - entry.Value >= ResetMailInterval)
+				_resetMailSent.TryRemove(entry);
+		return _resetMailSent.TryAdd(userId, now);
+	}
+
     [HttpPost]
     public async Task<IActionResult> ForgotPassword([FromForm] ForgotPasswordViewModel model)
     {
@@ -373,6 +391,10 @@ public class AccountController(
 
 			if (!user.ChangePasswordEnabled)
                 return new JsonResult(JsonResponse.Error("NotAllowed"));
+
+			// the same Success: an answer of its own would tell, by two requests, that the account exists
+			if (!ResetMailAllowed(user.Id))
+				return new JsonResult(JsonResponse.Ok("Success"));
 
             String code = await _userManager.GenerateTwoFactorTokenAsync(user, TokenOptions.DefaultEmailProvider);
 

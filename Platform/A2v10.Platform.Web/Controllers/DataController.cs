@@ -14,6 +14,7 @@ namespace A2v10.Platform.Web.Controllers;
 
 [Route("_data/[action]")]
 [ExecutingFilter]
+[XhrOnly]
 [Authorize]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public class DataController(IApplicationHost host,
