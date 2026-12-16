@@ -89,6 +89,15 @@ public sealed record FormElement
 
     [JsonIgnore]
     internal String? RowSet { get; init; }
+
+    /* A tab with no scope is a page of the record: it lays out editors as a group does, and 'Name'
+     * gives it the two things a row set gives a scoped tab - its caption (@[Name]) and the value its
+     * strip switches on. Required exactly there, refused everywhere else (CheckElement).
+     */
+    public String? Name { get; init; }
+
+    // what its strip switches on: the row set, or the page's name
+    internal String? TabValue => RowSet ?? Name;
     public List<FormElement> Elements { get; init; } = [];
     public List<String> Fields { get; init; } = [];
 
@@ -137,18 +146,26 @@ public sealed record FormElement
         if (!String.IsNullOrEmpty(el.Scope) && el.Is != FormElementKind.Tab)
             throw new InvalidOperationException(
                 $"'{Word(el.Is)}' with scope '{el.Scope}': a collection is shown only by a tab inside tabs");
-        /* A tab without a scope is asked first: the message below names the tab by its scope. A strip
-         * draws its children as tabs and nothing else (XamlBuilder.CreateTabsScope), so anything else
-         * inside one is a node that renders as a nameless empty case; and a tab without a scope is the
-         * same thing spelled shorter - it is the row set that gives a tab its content, its caption and
-         * the value the strip switches on.
-         */
-        if (el.Is == FormElementKind.Tab && String.IsNullOrEmpty(el.Scope))
+        // a kind is one of a collection's: with no scope there is nothing it could be one of
+        if (!String.IsNullOrEmpty(el.Kind) && String.IsNullOrEmpty(el.Scope))
             throw new InvalidOperationException(
-                "tab: 'scope' is not declared. A tab shows one row set, and 'scope' is how it names one");
+                $"'{Word(el.Is)}' with kind '{el.Kind}' and no scope: a kind is one of a collection's");
+        if (!String.IsNullOrEmpty(el.Name) && el.Is != FormElementKind.Tab)
+            throw new InvalidOperationException(
+                $"'{Word(el.Is)}' with name '{el.Name}': only a tab of the record is named");
+        /* A tab is asked for its identity first: the messages below name it by it. A row set's tab
+         * takes caption and value from the row set, a page of the record from 'name' - neither is a
+         * tab the strip could switch to or caption; both is two captions for one button.
+         */
+        if (el.Is == FormElementKind.Tab && String.IsNullOrEmpty(el.Scope) && String.IsNullOrEmpty(el.Name))
+            throw new InvalidOperationException(
+                "tab: neither 'scope' nor 'name'. A tab shows a row set ('scope') or a page of the record ('name')");
+        if (el.Is == FormElementKind.Tab && !String.IsNullOrEmpty(el.Scope) && !String.IsNullOrEmpty(el.Name))
+            throw new InvalidOperationException(
+                $"tab '{el.Scope}' with name '{el.Name}': the tab of a row set is captioned by its scope and kind");
         if (el.Is == FormElementKind.Tab && parent != FormElementKind.Tabs)
             throw new InvalidOperationException(
-                $"tab '{el.Scope}' outside tabs: a tab is drawn only by its strip");
+                $"tab '{el.Scope ?? el.Name}' outside tabs: a tab is drawn only by its strip");
         if (parent == FormElementKind.Tabs && el.Is != FormElementKind.Tab)
             throw new InvalidOperationException(
                 $"'{Word(el.Is)}' inside tabs: a strip shows tabs and nothing else");
@@ -167,13 +184,16 @@ public sealed record FormElement
      * 'labelAt' are enums whose first member is the default, so 'written' and 'not written' are one
      * value - the same reason 'kinds' is examined for emptiness alone (TableMetadata.CheckKinds).
      */
-    private static String[]? ContentKeys(FormElementKind kind) => kind switch
+    private static String[]? ContentKeys(FormElement el) => el.Is switch
     {
         FormElementKind.Filters => ["filters"],
         FormElementKind.Taskpad or FormElementKind.Tabs => ["elements"],
         FormElementKind.Toolbar => ["commands"],
-        // a tab draws the grid of its rows and nothing else (XamlBuilder.CreateTabsScope)
-        FormElementKind.DataGrid or FormElementKind.TreeGrid or FormElementKind.Tab => ["fields"],
+        /* What a tab shows is what its scope resolves to (XamlBuilder.CreateTabsScope): rows - the
+         * grid of them; the record - its editors, laid out as a group.
+         */
+        FormElementKind.Tab => String.IsNullOrEmpty(el.Scope) ? ["fields", "elements"] : ["fields"],
+        FormElementKind.DataGrid or FormElementKind.TreeGrid => ["fields"],
         // its own editors, and the groups under it
         FormElementKind.Group => ["fields", "elements"],
         FormElementKind.Pager => [],
@@ -186,7 +206,7 @@ public sealed record FormElement
      */
     private static void CheckContents(FormElement el)
     {
-        var reads = ContentKeys(el.Is);
+        var reads = ContentKeys(el);
         if (reads == null)
             return;
 
@@ -257,21 +277,23 @@ public sealed record FormElement
         };
     }
 
-    /* Asked of the BAKED tabs, because both answers are about row sets and only the bake resolves
-     * (scope, kind) into one. A strip showing the same row set twice draws a second button onto a
-     * case the switch can never reach - the one failure this format leaves no trace of - and an
-     * empty strip is a tab bar with nothing to switch, which is what the author meant to fill.
+    /* Asked of the BAKED tabs, because both answers are about what the strip switches on and only
+     * the bake resolves (scope, kind) into a row set. Two tabs switching on one value - a row set
+     * shown twice, a page named as twice, a page named as a row set beside it - draw a second
+     * button onto a case the switch can never reach, the one failure this format leaves no trace
+     * of; and an empty strip is a tab bar with nothing to switch, which is what the author meant
+     * to fill.
      */
     private static String StripState(List<FormElement> tabs)
     {
         if (tabs.Count == 0)
-            throw new InvalidOperationException("tabs: no tab declared. A strip switches between row sets and has none");
+            throw new InvalidOperationException("tabs: no tab declared. A strip switches between tabs and has none");
         var shown = new HashSet<String>();
         foreach (var tab in tabs)
-            if (!shown.Add(tab.RowSet!))
+            if (!shown.Add(tab.TabValue!))
                 throw new InvalidOperationException(
-                    $"tabs: '{tab.RowSet}' is shown by two tabs of one strip. A strip switches, so its tabs are different row sets");
-        return $"$$Tab{tabs[0].RowSet}";
+                    $"tabs: two tabs of one strip switch on '{tab.TabValue}'. A strip switches, so its tabs are different row sets and pages");
+        return $"$$Tab{tabs[0].TabValue}";
     }
 }
 public enum FormKind

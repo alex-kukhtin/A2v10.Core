@@ -342,8 +342,9 @@ internal partial class XamlBuilder
             Cases = [..tabs.Elements.Select(tab =>
                 new Case()
                 {
-                    Value = tab.RowSet,
-                    Children = [
+                    Value = tab.TabValue,
+                    // a page of the record is laid out as a group; a row set, as its grid
+                    Children = tab.RowSet == null ? [CreateGroupPanel(tab)] : [
                         new Grid(_xamlServiceProvider)
                         {
                             Rows = RowDefinitions.FromString("Auto,1*"),
@@ -539,11 +540,13 @@ internal partial class XamlBuilder
                         Bindings = b => b.SetBinding(nameof(TabBar.Value), new Bind($"{Table.Model}.{elem.TabState}")),
                         Buttons = [.. elem.Elements.Select<FormElement, TabButton>(tab =>
                             new TabButton() {
-                                // caption keys off the part the user sees named - the kind,
+                                // caption keys off the part the user sees named - the page, the kind,
                                 // or the collection when there are none
-                                Content = $"@[{tab.Kind ?? tab.Scope}]",
-                                ActiveValue= tab.RowSet,
-                                Bindings = b => b.SetBinding(nameof(TabButton.Badge), new Bind($"{Table.Model}.{tab.RowSet}.Count"))
+                                Content = $"@[{tab.Name ?? tab.Kind ?? tab.Scope}]",
+                                ActiveValue= tab.TabValue,
+                                // a count of rows; a page of the record has none
+                                Bindings = tab.RowSet == null ? null
+                                    : b => b.SetBinding(nameof(TabButton.Badge), new Bind($"{Table.Model}.{tab.RowSet}.Count"))
                             })
                         ]
                     },

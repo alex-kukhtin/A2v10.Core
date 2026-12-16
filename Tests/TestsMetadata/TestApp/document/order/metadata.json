@@ -45,6 +45,26 @@
 			}
 		}
 	},
+	"forms": {
+		"edit": {
+			"is": "page",
+			"body": [
+				{ "is": "group", "fields": [ "Number", "Date" ] },
+				{
+					"is": "tabs",
+					"elements": [
+						{
+							"is": "tab", "name": "Main", "axis": "rows",
+							"fields": [ "Agent" ],
+							"elements": [ { "is": "group", "fields": [ "Store" ] } ]
+						},
+						{ "is": "tab", "scope": "Rows" }
+					]
+				},
+				{ "is": "group", "fields": [ "Sum" ] }
+			]
+		}
+	},
 	"post": [
 		{
 			"ledger": "/ledger/national",

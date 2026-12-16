@@ -638,7 +638,7 @@
         },
 
         "formTab": {
-            "description": "A strip shows tabs and nothing else.",
+            "description": "A strip shows tabs and nothing else: a row set's ('scope') or a page of the record ('name').",
             "allOf": [
                 { "$ref": "#/definitions/formElement" },
                 { "properties": { "is": { "const": "tab" } } }
@@ -673,6 +673,10 @@
                     "type": "string",
                     "description": "One kind of that collection. Required together with 'scope' exactly when the collection declares kinds."
                 },
+                "name": {
+                    "type": "string",
+                    "description": "A tab of the record: its caption is @[name], and it is the value the strip switches on. Required on a tab exactly when it has no 'scope'; refused anywhere else."
+                },
                 "elements": {
                     "type": "array",
                     "items": { "$ref": "#/definitions/formElement" }
@@ -693,13 +697,13 @@
                 "axis": { "$ref": "#/definitions/flowAxis" },
                 "labelAt": { "$ref": "#/definitions/labelAt" }
             },
-            "$comment": "The branches below are a second reading of FormElement.ContentKeys and CheckElement and of nothing else: what each kind's render reads, and where it may stand. Refused here in the editor, one step before the load refuses the same thing. 'axis'/'labelAt' are refused off a group as well - only CreateGroupPanel reads them, and a schema, unlike the loader, can tell a written enum from an absent one. An empty strip is refused for the same reason the load refuses it (StripState: 'tabs: no tab declared'). 'is' is required and never defaulted: FormElementKind.Group is C#'s zero, so a node that leaves it out becomes a group in silence, and this file is the only place that can tell an absent key from a written one.",
+            "$comment": "The branches below are a second reading of FormElement.ContentKeys and CheckElement and of nothing else: what each kind's render reads, and where it may stand. Refused here in the editor, one step before the load refuses the same thing. 'axis'/'labelAt' are refused off a group and a tab of the record as well - only CreateGroupPanel reads them, and a schema, unlike the loader, can tell a written enum from an absent one. An empty strip is refused for the same reason the load refuses it (StripState: 'tabs: no tab declared'). 'is' is required and never defaulted: FormElementKind.Group is C#'s zero, so a node that leaves it out becomes a group in silence, and this file is the only place that can tell an absent key from a written one.",
             "allOf": [
                 {
                     "if": { "properties": { "is": { "const": "group" } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "filters": false, "commands": false,
+                            "scope": false, "kind": false, "name": false, "filters": false, "commands": false,
                             "elements": { "items": { "$ref": "#/definitions/formNode" } }
                         }
                     }
@@ -708,7 +712,7 @@
                     "if": { "properties": { "is": { "const": "tabs" } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "fields": false, "filters": false,
+                            "scope": false, "kind": false, "name": false, "fields": false, "filters": false,
                             "commands": false, "axis": false, "labelAt": false,
                             "elements": { "minItems": 1, "items": { "$ref": "#/definitions/formTab" } }
                         }
@@ -717,10 +721,17 @@
                 {
                     "if": { "properties": { "is": { "const": "tab" } }, "required": [ "is" ] },
                     "then": {
-                        "required": [ "scope" ],
-                        "properties": {
-                            "elements": false, "filters": false, "commands": false,
-                            "axis": false, "labelAt": false
+                        "properties": { "filters": false, "commands": false },
+                        "if": { "required": [ "scope" ] },
+                        "then": {
+                            "properties": { "name": false, "elements": false, "axis": false, "labelAt": false }
+                        },
+                        "else": {
+                            "required": [ "name" ],
+                            "properties": {
+                                "kind": false,
+                                "elements": { "items": { "$ref": "#/definitions/formNode" } }
+                            }
                         }
                     }
                 },
@@ -728,7 +739,7 @@
                     "if": { "properties": { "is": { "enum": [ "dataGrid", "treeGrid" ] } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "elements": false, "filters": false,
+                            "scope": false, "kind": false, "name": false, "elements": false, "filters": false,
                             "commands": false, "axis": false, "labelAt": false
                         }
                     }
@@ -737,7 +748,7 @@
                     "if": { "properties": { "is": { "const": "taskpad" } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "fields": false, "filters": false,
+                            "scope": false, "kind": false, "name": false, "fields": false, "filters": false,
                             "commands": false, "axis": false, "labelAt": false,
                             "elements": { "items": { "$ref": "#/definitions/formNode" } }
                         }
@@ -747,7 +758,7 @@
                     "if": { "properties": { "is": { "const": "toolbar" } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "elements": false, "fields": false,
+                            "scope": false, "kind": false, "name": false, "elements": false, "fields": false,
                             "filters": false, "axis": false, "labelAt": false
                         }
                     }
@@ -756,7 +767,7 @@
                     "if": { "properties": { "is": { "const": "pager" } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "elements": false, "fields": false,
+                            "scope": false, "kind": false, "name": false, "elements": false, "fields": false,
                             "filters": false, "commands": false, "axis": false, "labelAt": false
                         }
                     }
@@ -765,7 +776,7 @@
                     "if": { "properties": { "is": { "const": "filters" } }, "required": [ "is" ] },
                     "then": {
                         "properties": {
-                            "scope": false, "kind": false, "elements": false, "fields": false,
+                            "scope": false, "kind": false, "name": false, "elements": false, "fields": false,
                             "commands": false, "axis": false, "labelAt": false
                         }
                     }
@@ -849,9 +860,9 @@
                 "group", "tabs", "tab", "dataGrid", "treeGrid", "taskpad", "toolbar", "pager", "filters"
             ],
             "enumDescriptions": [
-                "A layout panel: the editors it carries ('fields') and the groups under it ('elements'). The only kind that reads 'axis' and 'labelAt'.",
-                "A tab strip. Holds tabs and nothing else; the tabs of one strip are different row sets.",
-                "One row set inside a strip: 'scope' names the collection, 'kind' one of its kinds. Drawn only by its strip.",
+                "A layout panel: the editors it carries ('fields') and the groups under it ('elements'). Reads 'axis' and 'labelAt', as a tab of the record does.",
+                "A tab strip. Holds tabs and nothing else; no two tabs of one strip switch on the same row set or name.",
+                "One tab of a strip, drawn only by it. With 'scope' (and 'kind') - a row set, shown as its grid ('fields'); with 'name' instead - a page of the record, laid out as a group ('fields', 'elements', 'axis', 'labelAt').",
                 "A grid over the collection this form is scoped to. Shows 'fields'.",
                 "A tree over the collection this form is scoped to, read whole. Shows 'fields'.",
                 "The side panel. Holds 'elements'.",

@@ -26,7 +26,7 @@ internal partial class ScriptBuilder
     private IEnumerable<String> TabStateProperties()
     {
         foreach (var strip in Endpoint.Form(Constants.FormNames.Edit).TabStrips())
-            yield return $$"""'{{Table.TypeName}}.{{strip.TabState}}': {type: String, value: '{{strip.Elements[0].RowSet}}'}""";
+            yield return $$"""'{{Table.TypeName}}.{{strip.TabState}}': {type: String, value: '{{strip.Elements[0].TabValue}}'}""";
     }
 
     /* The query a picker sends - to its browse as the url's, to its fetch as arguments: every owner
