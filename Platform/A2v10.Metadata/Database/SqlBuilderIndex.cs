@@ -64,11 +64,12 @@ internal partial class SqlBuilder
         // parse query
         if (qry != null)
         {
+            // below the bounds is a fault of the fetch clause (it wants rows > 0, offset >= 0), taken as unparsed
             if (qry.HasProperty(Constants.QueryNames.Offset))
-                if (!Int32.TryParse(qry.Get<String>(Constants.QueryNames.Offset) ?? "0", out offset))
+                if (!Int32.TryParse(qry.Get<String>(Constants.QueryNames.Offset) ?? "0", out offset) || offset < 0)
                     offset = 0;
             if (qry.HasProperty(Constants.QueryNames.PageSize))
-                if (!Int32.TryParse(qry.Get<String>(Constants.QueryNames.PageSize) ?? DEFAULT_PAGE_SIZE.ToString(), out pageSize))
+                if (!Int32.TryParse(qry.Get<String>(Constants.QueryNames.PageSize) ?? DEFAULT_PAGE_SIZE.ToString(), out pageSize) || pageSize < 1)
                     pageSize = DEFAULT_PAGE_SIZE;
             fragment = qry.Get<String?>(Constants.QueryNames.Fragment);
             if (Table.HasTags)

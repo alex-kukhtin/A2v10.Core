@@ -929,8 +929,15 @@ public class AccountController(
 		if (String.IsNullOrEmpty(login))
 			throw new InvalidOperationException("Login is null");
 
-		var user = await _userManager.FindByNameAsync(login) ??
-			throw new InvalidOperationException("User not found");
+		/* The page is the second step of a login that has passed the password, so the 2FA cookie it
+		 * set decides, and the login in the URL must be that user - as the POST checks. A store answers
+		 * an unknown login with an empty user, not null: by the URL alone the page showed a known
+		 * account's name and '' for an unknown one. No cookie, or another user - one answer, the login.
+		 */
+		var twoFactorUser = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+		var user = await _userManager.FindByNameAsync(login);
+		if (twoFactorUser == null || user == null || user.IsEmpty || user.Id != twoFactorUser.Id)
+			return LocalRedirect("/account/login");
 
 		var vm = new TwoFactorViewModel()
 		{

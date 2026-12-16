@@ -51,7 +51,7 @@ JS-литерал (`JsonConvert.ToString`, `EscapeHtml`), в `sourceURL` — URL
 - Исходник `main.js` — в `A2v10_Net48` (8 копий в Core; см. память client-js-sources-net48).
 
 ### ~~5. `_static_image` отдаёт исходники приложения залогиненному — [код]~~
-**Закрыто 2026-12-16** (не закоммичено): `ImageController.StaticImage` отдаёт только MIME `image/*` по `MimeTypes`,
+**Закрыто 2026-12-16** (коммит `dcf8029d`): `ImageController.StaticImage` отдаёт только MIME `image/*` по `MimeTypes`,
 остальное — как отсутствующий файл. Не собрано, не проверено на стенде. Вопрос про `file/{*pathInfo}` ниже открыт.
 - `ImageController.cs:125` `pathInfo.Replace('-', '.')` → `_appCodeProvider.FileStreamRO` — любой файл под корнем
   приложения: `_static_image/catalog/agent/model-json`, `.sql`, шаблоны. Корневая защита
@@ -82,7 +82,7 @@ JS-литерал (`JsonConvert.ToString`, `EscapeHtml`), в `sourceURL` — URL
   лога) для всего, что не `UI:`. Решение эксплуатации: поддержка идёт в лог, а не в скриншот.
 
 ### ~~8. Нет rate limiting — [аудит]~~
-**Закрыто 2026-12-16** (не закоммичено), перепроверено по коду.
+**Закрыто 2026-12-16** (коммит `dcf8029d`), перепроверено по коду.
 - `ForgotPassword`: одно письмо на аккаунт в минуту (`AccountController.ResetMailAllowed`, статический
   `ConcurrentDictionary` с очисткой на каждом запросе); лишний запрос получает тот же `Success`, чтобы два запроса
   не выдавали, что аккаунт существует. Не проверено на стенде.
@@ -96,7 +96,7 @@ JS-литерал (`JsonConvert.ToString`, `EscapeHtml`), в `sourceURL` — URL
   `/oauth/register`, `/oauth/token` — без ограничения.
 
 ### ~~9. CSRF на `_data/*` держится только на SameSite=Lax — [аудит]~~
-**Закрыто 2026-12-16** (не закоммичено). `[XhrOnly]` на `DataController` (`Filters/XhrOnlyAttribute.cs`): без
+**Закрыто 2026-12-16** (коммит `dcf8029d`). `[XhrOnly]` на `DataController` (`Filters/XhrOnlyAttribute.cs`): без
 `X-Requested-With: XMLHttpRequest` → 400. Свой заголовок делает `fetch` с другого origin preflight-ным, CORS нет;
 форма его не ставит. Оба клиента его уже слали (Vue 2 `doRequest`/`upload`, Vue 3 то же) — не хватало проверки.
 Стенд: клиентский Reload 200; без заголовка и с чужим значением 400; с заголовком 200. Остаток (`DarkMode`, `Logout`,
@@ -136,7 +136,7 @@ DLL с новой схемой без обновлённой базы попро
   с `SkipCheckUser` ключ не отозвать.
 
 ### ~~12. SignalR-хаб анонимный — [аудит]~~
-**Закрыто 2026-12-16** (не закоммичено). `[Authorize]` на `DefaultHub`: к хабу подключается только оболочка после
+**Закрыто 2026-12-16** (коммит `dcf8029d`). `[Authorize]` на `DefaultHub`: к хабу подключается только оболочка после
 входа (`tabbed.js`, `tabbedsp.js`, Vue 3 `a2v10-core.js`). Стенд: оболочка `negotiate` 200, без куки 401.
 - Открыто, вопрос автору: `Clients.All` (`UserId == -1`) — все соединения приложения, при мультитенантном хостинге
   все тенанты. Закрыли бы группы по тенанту; не делалось, пока неизвестно, шлёт ли кто-то `-1` в мультитенантном
@@ -144,17 +144,39 @@ DLL с новой схемой без обновлённой базы попро
 - `DefaultHub.cs:13` без `[Authorize]`, `MapHub` без `RequireAuthorization` (`Platform/ServicesExtensions.cs:148`);
   `Clients.All` (`DefaultHub.cs:26,36`) доходит до неаутентифицированных соединений.
 
-### 13. `PageSize`/`Offset` без границ; LIKE без экранирования — [аудит]
+### ~~13. `PageSize`/`Offset` без границ; LIKE без экранирования — [аудит]~~
+**Закрыто 2026-12-16** (не закоммичено), частично, по решению автора.
+- Нижние границы: `PageSize < 1` → по умолчанию, `Offset < 0` → 0 (`SqlBuilderIndex.cs:67-73`). Одно место —
+  его читают и экран, и REST API, и MCP (через строку запроса индекса).
+- Верхняя граница `PageSize` — не трогаем пока: сначала проверить, не просит ли клиент «всё» для экспорта или печати.
+- LIKE без экранирования — **решено оставить**: пользователи ищут с `%` и `_` намеренно, это возможность, а не дыра.
+  Права не затрагиваются — поиск внутри видимого.
 - `SqlBuilderIndex.cs:71` `Int32.TryParse` без clamp → `:323` `fetch next @PageSize rows only`: `Int32.MaxValue` —
   вся таблица, `0`/отрицательное — SQL-ошибка. То же в API/MCP (`EndpointDataService.cs:196-197`).
 - `SqlBuilderIndex.cs:214`, `SqlBuilderFetch.cs:30,181,200`: `N'%' + @Fragment + N'%'` в `nvarchar(255)` —
   `%`/`_`/`[` работают как шаблон; длиннее 253 символов — хвостовой `%` теряется.
 
-### 14. Перечисление аккаунтов — [аудит]
+### ~~14. Перечисление аккаунтов — [аудит]~~
+**Закрыто 2026-12-16** (не закоммичено), частично.
+- `TwoFactor` GET: деталь пункта неверна — не бросал (`AppUserStore.FindByNameAsync` отдаёт пустого пользователя,
+  `?? throw` мёртв), но `init.login` страницы был именем известного аккаунта и `''` неизвестного. Теперь пользователь —
+  из куки второго шага (`GetTwoFactorAuthenticationUserAsync`) и сверяется с логином из URL, как в POST (`eb1386ca`);
+  нет куки или другой пользователь — один ответ, редирект на вход. Стенд: без куки известный и неизвестный логин —
+  одинаково `/account/login`. Путь с настоящим 2FA не проверен — на стенде нет пользователя с 2FA.
+- `EmailNotConfirmed` до пароля — оставлено: выдаёт только неподтверждённые аккаунты, а перестановка при
+  `RequireConfirmedEmail = true` требует ручной проверки пароля со счётчиком блокировки.
+- Принято как стандарт ASP.NET: `LockedOut` после 5 попыток, `NotAllowed` в `ForgotPassword`, «логин занят» при регистрации.
 - `AccountController.cs:214-218` `EmailNotConfirmed` отвечается до проверки пароля; `TwoFactor` GET бросает
   «User not found» (`:910-911`).
 
-### 15. Нет X-Frame-Options / CSP — [аудит]
+### ~~15. Нет X-Frame-Options / CSP — [аудит]~~
+**Снято 2026-12-16.**
+- Clickjacking с другого сайта уже закрыт `SameSite=Lax`: кука не уходит в `iframe` с чужого сайта, во фрейме
+  открывается страница входа. На страницах входа `X-Frame-Options: SAMEORIGIN` ставит сам antiforgery
+  (`GetAndStoreTokens`). Остаётся только соседний поддомен — тот же узкий случай, что в п.9.
+- CSP не нужен: скрипты страниц инлайн, шаблоны Vue компилируются в браузере — `script-src` потребовал бы
+  `'unsafe-inline' 'unsafe-eval'` и ничего бы не закрыл.
+- `nosniff` нужен на чужом контенте; он есть на blob, file и image.
 - `nosniff` только на ответах blob/file/image. HSTS и редирект на HTTPS есть (`Platform/ServicesExtensions.cs:124-128`).
 
 ### 16. Легаси `_file`/`_image` POST без allowlist; нет лимита размера запроса — [аудит]
