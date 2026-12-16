@@ -375,6 +375,7 @@ internal static class DeclarationBake
         CheckProperties(table, declaration.Properties, declaration.Rules);
         NoLeftovers(table, declaration.Kinds.Keys, [], "kinds");
         CheckFilterNames(table, declaration);
+        DeclarationMetadata.CheckFill(table, declaration.Fill);
         var baked = declaration.BakeNode(table, table);
         foreach (var rowSet in baked.AllRowSets())
             if (rowSet.Vat is { } vat)
@@ -560,6 +561,9 @@ internal static class DeclarationBake
             throw new InvalidOperationException(
                 $"forms: declared on '{table.DetailsKey}', which is a collection. A form belongs to the "
                 + "endpoint that shows it and reaches the rows through 'scope'.");
+        if (declaration.Fill.Count > 0)
+            throw new InvalidOperationException(
+                $"fill: declared on '{table.DetailsKey}', which is a collection. A fill acts on the record, and is declared beside its fields.");
         if (declaration.InitialValues.Count > 0)
             throw new InvalidOperationException(
                 $"initialValues: declared on '{table.DetailsKey}', which is a collection. A new row is made on the client, "

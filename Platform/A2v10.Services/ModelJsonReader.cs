@@ -124,7 +124,10 @@ public class ModelJsonReader(IModelJsonPartProvider _partProvider, IAppRuntimeBu
 	{
 		var ms = await TryLoad(url);
 		if (ms != null)
+		{
+			ms.CheckOwnCommands(_appRuntimeBuilder.ServesCommand);
 			return ms;
+		}
 		if (_appRuntimeBuilder.IsAutoSupported)
 			return CreateAuto(url, command);
 		if (_appRuntimeBuilder.IsMetaSupported)

@@ -24,7 +24,8 @@ public enum EntityCommandType
     Reload,
     Post,
     UnPost,
-    Attachments
+    Attachments,
+    Fill
 }
 
 public enum CommandBarItemKind

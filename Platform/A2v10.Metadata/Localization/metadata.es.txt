@@ -44,6 +44,7 @@
 @UnPost=Anular contabilización
 @Transactions=Asientos
 @BasedOn=Crear a partir de
+@Fill=Rellenar
 @Filters=Filtros
 @Autonum.Auto=Automático
 ;
@@ -54,6 +55,7 @@
 @Confirm.Delete.Folder=¿Eliminar la carpeta?
 @Confirm.Document.Post=¿Contabilizar el documento?
 @Confirm.Document.UnPost=¿Anular la contabilización del documento?
+@Confirm.Document.Fill=Las filas se rellenarán de nuevo. ¿Continuar?
 ;
 ; Validation and errors
 @Error.Required=Campo obligatorio
@@ -69,6 +71,7 @@
 @Error.Document.Deleted=El documento está eliminado y no se puede contabilizar
 @Error.Document.NotPosted=El documento no está contabilizado
 @Error.Document.AlreadyApplied=El documento está contabilizado y no se puede modificar
+@Error.Document.Void=El documento está eliminado y no se puede modificar
 @Error.Document.BasedOnNotFound=No se encontró el documento de origen
 ;
 ; Folders and tags

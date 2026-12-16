@@ -44,4 +44,8 @@ public interface IAppRuntimeBuilder
     Task<ExpandoObject> LoadLazyAsync(IPlatformUrl platformUrl, IModelView view);
     // null: this layer has no such address
     Task<EndpointDescriptor?> DescribeAsync(String path);
+    /* A command name the layer runs on a data endpoint ('post', 'fill', '<field>.unique'): a command
+     * written in model.json beside metadata.json may not take one - it would take over the platform's.
+     */
+    Boolean ServesCommand(String command) => false;
 }

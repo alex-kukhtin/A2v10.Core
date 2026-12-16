@@ -24,6 +24,10 @@
 	"rules": {
 		"owner": { "Contract": "Debtor" }
 	},
+	"fill": [
+		{ "title": "@[Fill.Debts]", "sql": "doc.[DebtMove.FillDebts]" },
+		{ "title": "@[Fill.Mirror]", "sql": "doc.[DebtMove.FillMirror]" }
+	],
 	"details": {
 		"Rows": {
 			"model": "Row",

@@ -220,6 +220,10 @@ internal partial class ScriptBuilder
         const String jsDivider = ",\n\t\t";
 
         var endpoint = Endpoint.Path;
+        /* fill: the bar saved the record first (XamlBuilder.ButtonFill) and passes the entry's procedure;
+         * the procedure wrote rows the card shows, so the card is read again. 'this' is a parameter in TS only
+         */
+        var fillArgs = String.Join(", ", new[] { Self("TRoot"), $"sql{Ann("string")}" }.Where(a => a.Length > 0));
         var templ = $$"""
         {{Imports(TemplateTypes(), "./edit")}}{{RuleRequires()}}{{TemplateDecl}} {
             options: {
@@ -236,7 +240,8 @@ internal partial class ScriptBuilder
             },
             commands: {
                 post,
-                unPost
+                unPost,
+                fill
             }
         };
 
@@ -255,6 +260,12 @@ internal partial class ScriptBuilder
             await ctrl.$invoke('unpost', {Id: this.{{Table.Model}}.Id}, '{{endpoint}}');
         	this.{{Table.Model}}.Done = false;
             ctrl.$emitGlobal('g.document.posted', this);
+            ctrl.$requery();
+        }
+
+        async function fill({{fillArgs}}) {
+            const ctrl{{Ann("IController")}} = this.$ctrl;
+            await ctrl.$invoke('fill', {Id: this.{{Table.Model}}.Id, Sql: sql}, '{{endpoint}}');
             ctrl.$requery();
         }
 

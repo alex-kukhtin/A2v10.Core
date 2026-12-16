@@ -386,6 +386,16 @@ public enum ModelCommandType
 
 public class ModelJsonCommand : ModelJsonBase, IModelCommand
 {
+	/* On a '$meta' root a command the file writes is the author's and runs on the classic road - its
+	 * procedure, its rights; only one the file does not write is synthesized and goes to the layer
+	 * (ModelJson.TryGetCommand). '$meta' is inherited for actions, where a written view keeps the layer's
+	 * data, and not for commands, where nothing of the layer is left to keep. A written name the layer
+	 * serves is refused when the file is read (ModelJson.CheckOwnCommands). A2v10.Metadata/CLAUDE.md,
+	 * "Two files in one folder".
+	 */
+	internal Boolean Synthesized { get; init; }
+	Boolean IModelBase.IsMeta => Synthesized;
+
 	public ModelCommandType Type { get; init; }
 	public String? Procedure { get; init; }
 	public String? File { get; init; }
@@ -522,12 +532,22 @@ public class ModelJson
             return command;
         if (IsMeta)
         {
-            var empty = new ModelJsonCommand();
+            var empty = new ModelJsonCommand() { Synthesized = true };
             empty.SetParent(this);
             return empty;
         }
         return null;
     }
+
+	// a written command taking a name the layer serves would take over the platform's: the generated template calls $invoke('post')
+	internal void CheckOwnCommands(Func<String, Boolean> servedByLayer)
+	{
+		if (!IsMeta)
+			return;
+		foreach (var key in Commands.Keys.Where(servedByLayer))
+			throw new ModelJsonException(
+				$"{_localPath}/model.json: command '{key}' is the platform's on a metadata endpoint. Name yours otherwise; a fill of the document is 'fill' in metadata.json");
+	}
 
 	// an empty element under the root: it inherits what the root declares, as a synthesized action does
 	public IModelBase GetBase()

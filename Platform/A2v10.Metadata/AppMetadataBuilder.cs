@@ -70,6 +70,8 @@ internal class AppMetadataBuilder(
         var iBuilder = await _modelBuilderFactory.BuildAsync(platformUrl, cmd);
         return await iBuilder.InvokeAsync(cmd, command, prms);
     }
+    public Boolean ServesCommand(String command) => BaseModelBuilder.Serves(command);
+
     public Task<IDataModel> ExecuteCommandAsync(IModelCommand command, ExpandoObject parameters)
     {
         throw new NotSupportedException(

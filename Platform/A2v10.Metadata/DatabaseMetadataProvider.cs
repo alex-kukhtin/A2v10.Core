@@ -920,6 +920,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
      *                       the shape and has no act, so there is nothing there to inherit.
      *   'basedOn'         - what may be created from this document: a command of its screen, and
      *                       two documents over one table give rise to different ones.
+     *   'fill'            - the fills of the card, for the reason 'printForms' is not.
      *   'grants'          - the rights on an address, and every document over the storage is an
      *                       address of its own. Read off the endpoint's file before this merge.
      */

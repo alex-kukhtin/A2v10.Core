@@ -44,6 +44,7 @@
 @UnPost=Anuluj księgowanie
 @Transactions=Księgowania
 @BasedOn=Utwórz na podstawie
+@Fill=Wypełnij
 @Filters=Filtry
 @Autonum.Auto=Automatycznie
 ;
@@ -54,6 +55,7 @@
 @Confirm.Delete.Folder=Usunąć folder?
 @Confirm.Document.Post=Zaksięgować dokument?
 @Confirm.Document.UnPost=Anulować księgowanie dokumentu?
+@Confirm.Document.Fill=Wiersze zostaną wypełnione od nowa. Kontynuować?
 ;
 ; Validation and errors
 @Error.Required=Pole wymagane
@@ -69,6 +71,7 @@
 @Error.Document.Deleted=Dokument został usunięty i nie może zostać zaksięgowany
 @Error.Document.NotPosted=Dokument nie jest zaksięgowany
 @Error.Document.AlreadyApplied=Dokument jest zaksięgowany, nie można go zmienić
+@Error.Document.Void=Dokument jest usunięty, nie można go zmienić
 @Error.Document.BasedOnNotFound=Nie znaleziono dokumentu źródłowego
 ;
 ; Folders and tags

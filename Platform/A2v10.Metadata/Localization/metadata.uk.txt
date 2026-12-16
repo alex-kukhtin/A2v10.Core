@@ -44,6 +44,7 @@
 @UnPost=Скасувати проведення
 @Transactions=Проводки
 @BasedOn=Створити на підставі
+@Fill=Заповнити
 @Filters=Фільтри
 @Autonum.Auto=Автоматично
 ;
@@ -54,6 +55,7 @@
 @Confirm.Delete.Folder=Видалити папку?
 @Confirm.Document.Post=Провести документ?
 @Confirm.Document.UnPost=Скасувати проведення документа?
+@Confirm.Document.Fill=Рядки буде заповнено заново. Продовжити?
 ;
 ; Validation and errors
 @Error.Required=Обов'язкове поле
@@ -69,6 +71,7 @@
 @Error.Document.Deleted=Документ видалено, провести його неможливо
 @Error.Document.NotPosted=Документ не проведено
 @Error.Document.AlreadyApplied=Документ проведено, змінити його неможливо
+@Error.Document.Void=Документ видалено, змінити його неможливо
 @Error.Document.BasedOnNotFound=Документ-підставу не знайдено
 ;
 ; Folders and tags

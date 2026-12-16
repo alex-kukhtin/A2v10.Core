@@ -44,6 +44,7 @@
 @UnPost=Buchung stornieren
 @Transactions=Buchungen
 @BasedOn=Erstellen auf Basis
+@Fill=Ausfüllen
 @Filters=Filter
 @Autonum.Auto=Automatisch
 ;
@@ -54,6 +55,7 @@
 @Confirm.Delete.Folder=Ordner löschen?
 @Confirm.Document.Post=Beleg buchen?
 @Confirm.Document.UnPost=Buchung des Belegs stornieren?
+@Confirm.Document.Fill=Die Zeilen werden neu ausgefüllt. Fortfahren?
 ;
 ; Validation and errors
 @Error.Required=Pflichtfeld
@@ -69,6 +71,7 @@
 @Error.Document.Deleted=Der Beleg ist gelöscht und kann nicht gebucht werden
 @Error.Document.NotPosted=Der Beleg ist nicht gebucht
 @Error.Document.AlreadyApplied=Der Beleg ist gebucht und kann nicht geändert werden
+@Error.Document.Void=Der Beleg ist gelöscht und kann nicht geändert werden
 @Error.Document.BasedOnNotFound=Das Basisdokument wurde nicht gefunden
 ;
 ; Folders and tags

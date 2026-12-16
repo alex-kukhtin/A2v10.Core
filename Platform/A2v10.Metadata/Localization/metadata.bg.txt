@@ -44,6 +44,7 @@
 @UnPost=Отмени осчетоводяването
 @Transactions=Счетоводни статии
 @BasedOn=Създай на основание
+@Fill=Попълни
 @Filters=Филтри
 @Autonum.Auto=Автоматично
 ;
@@ -54,6 +55,7 @@
 @Confirm.Delete.Folder=Изтриване на папката?
 @Confirm.Document.Post=Осчетоводяване на документа?
 @Confirm.Document.UnPost=Отмяна на осчетоводяването на документа?
+@Confirm.Document.Fill=Редовете ще бъдат попълнени наново. Продължаване?
 ;
 ; Validation and errors
 @Error.Required=Задължително поле
@@ -69,6 +71,7 @@
 @Error.Document.Deleted=Документът е изтрит и не може да бъде осчетоводен
 @Error.Document.NotPosted=Документът не е осчетоводен
 @Error.Document.AlreadyApplied=Документът е осчетоводен и не може да бъде променен
+@Error.Document.Void=Документът е изтрит и не може да бъде променен
 @Error.Document.BasedOnNotFound=Документът-основание не е намерен
 ;
 ; Folders and tags

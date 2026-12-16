@@ -167,6 +167,11 @@ public sealed record InheritMetadata(String Ref, String Field);
  * not a kind - it has no window of its own and is opened from inside the endpoint - so it is a flat
  * list here, and the file it names is addressed by path and need not lie anywhere near.
  */
+/* One item of the Fill menu: its caption, and the procedure. The procedure takes @Id and @UserId and
+ * reads the rest from the saved document; the frame around it is the platform's (SqlBuilder.FillSql).
+ */
+public sealed record FillMetadata(String? Title, String? Sql);
+
 public sealed record PrintFormMetadata(String Path, String Title, String? Header = null)
 {
     /* What '?form=' names, and what the menu item that opens it is built with - so the address the
@@ -288,6 +293,43 @@ public sealed record DeclarationMetadata
      * post'.
      */
     public List<PrintFormMetadata> PrintForms { get; init; } = [];
+
+    /* The fills this document offers, in menu order: each a procedure that fills the record from what
+     * it holds - saved first, so the procedure reads it. Per endpoint and NOT layered from storage, as
+     * the blanks are. Empty is the whole answer to 'does this fill'. See CLAUDE.md, "Fill".
+     */
+    public List<FillMetadata> Fill { get; init; } = [];
+
+    /* The fill a request names. By its procedure, which is what makes an entry one (CheckFill): an
+     * index would run another fill after the list is reordered under an open card, and a fill replaces
+     * rows - a wrong one is a silent loss, an unknown one is refused.
+     */
+    internal FillMetadata FillOf(String? sql) =>
+        Fill.FirstOrDefault(f => String.Equals(f.Sql, sql, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                $"fill: '{sql}' is not a fill of this document. Declared: {String.Join(", ", Fill.Select(f => $"'{f.Sql}'"))}");
+
+    // before anything resolves: what the file alone answers
+    internal static void CheckFill(TableMetadata table, List<FillMetadata> fill)
+    {
+        if (fill.Count == 0)
+            return;
+        if (table.Kind != TableKind.Document)
+            throw new InvalidOperationException(
+                $"fill: declared on a {table.Kind}. A fill acts on the record a document card shows - a document only, today");
+        foreach (var f in fill)
+        {
+            if (String.IsNullOrEmpty(f.Sql))
+                throw new InvalidOperationException("fill: an entry declares no 'sql' - the procedure it runs");
+            // one runs from the button and its title is shown nowhere; of several, the title is the menu item
+            if (fill.Count > 1 && String.IsNullOrEmpty(f.Title))
+                throw new InvalidOperationException(
+                    $"fill: '{f.Sql}' declares no 'title'. Of {fill.Count} fills each is a menu item, and the title is its caption");
+        }
+        var twice = fill.GroupBy(f => f.Sql, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        if (twice != null)
+            throw new InvalidOperationException($"fill: '{twice.Key}' is declared twice. An entry is its procedure");
+    }
 
     /* The blank a request names. One place, because the fetch, the template and the page all ask -
      * and two blanks answering to one name is refused rather than won by the first: the URL would

@@ -4,6 +4,7 @@
 	"model": "Order",
 	"presentation": "Number",
 	"autonum": "order",
+	"fill": [ { "sql": "doc.[Order.Fill]" } ],
 	"fields": {
 		"Number": {
 			"type": "Autonum"

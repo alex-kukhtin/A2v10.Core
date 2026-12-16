@@ -44,6 +44,7 @@
 @UnPost=Unpost
 @Transactions=Transactions
 @BasedOn=Create based on
+@Fill=Fill
 @Filters=Filters
 @Autonum.Auto=Automatic
 ;
@@ -54,6 +55,7 @@
 @Confirm.Delete.Folder=Delete the folder?
 @Confirm.Document.Post=Post the document?
 @Confirm.Document.UnPost=Unpost the document?
+@Confirm.Document.Fill=The rows will be filled anew. Continue?
 ;
 ; Validation and errors
 @Error.Required=Required field
@@ -69,6 +71,7 @@
 @Error.Document.Deleted=The document is deleted and cannot be posted
 @Error.Document.NotPosted=The document is not posted
 @Error.Document.AlreadyApplied=The document is posted and cannot be changed
+@Error.Document.Void=The document is deleted and cannot be changed
 @Error.Document.BasedOnNotFound=The document to base on is not found
 ;
 ; Folders and tags

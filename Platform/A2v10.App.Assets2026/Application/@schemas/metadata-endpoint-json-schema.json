@@ -82,6 +82,11 @@
             "description": "Documents that may be created from this one, in the order of the 'create on basis' menu; each target once. Of the document, never of an operation. Not inherited from 'storage'.",
             "items": { "$ref": "#/definitions/basedOn" }
         },
+        "fill": {
+            "type": "array",
+            "description": "Procedures that fill the saved document, in menu order: one runs from the Fill button, several are its menu. Each runs in the platform's frame (gate 'edit', refused on a posted or deleted document, one transaction); the platform asks before every run and reads the card again. A document only. Not inherited from 'storage'.",
+            "items": { "$ref": "#/definitions/fill" }
+        },
         "operations": {
             "type": "array",
             "description": "Document only, never on the storage. Operation names in selector order; the first is where a new document starts. Each name is a file '<name>.operation.json' beside this one (metadata-operation-json-schema.json), and every such file is listed here; both checked at load. Requires a field of type 'operation' in the shape; 'post' is then written in the operation files, and 'initialValues' may not name that field.",
@@ -506,6 +511,21 @@
             "then": { "required": [ "each" ] }
         },
 
+        "fill": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "sql" ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "The menu item, '@[key]'. Required when the list has more than one entry; a single entry runs from the button and its title is shown nowhere."
+                },
+                "sql": {
+                    "type": "string",
+                    "description": "The procedure, schema-qualified: exec <sql> @Id, @UserId. It reads the saved document, does not own the transaction and fails by throwing; not verified at load. Names the entry - unique in the list."
+                }
+            }
+        },
         "basedOn": {
             "type": "object",
             "additionalProperties": false,
@@ -759,7 +779,7 @@
             "enum": [
                 "$sep",
                 "Create", "Edit", "Delete", "Save", "SaveAndClose", "Print", "BasedOn", "Copy",
-                "Show", "ShowTrans", "Search", "Reload", "Post", "UnPost", "Attachments"
+                "Show", "ShowTrans", "Search", "Reload", "Post", "UnPost", "Attachments", "Fill"
             ]
         },
 

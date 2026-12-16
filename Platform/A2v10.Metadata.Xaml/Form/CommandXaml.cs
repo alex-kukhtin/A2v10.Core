@@ -65,6 +65,12 @@ internal partial class XamlBuilder
             ? [CommandBarItem.Separator, EntityCommandType.BasedOn]
             : [];
 
+    // the card's alone: a fill saves the record first and reads it again, which a grid row does not have
+    List<CommandBarItem> FillCommand() =>
+        Declaration.Fill.Count > 0
+            ? [CommandBarItem.Separator, EntityCommandType.Fill]
+            : [];
+
     Toolbar IndexToolbar(FormElement slot) => Table.Kind switch
     {
         // no Show: the owner's page it opens is not built yet (Constants.Actions.Show)
@@ -113,6 +119,8 @@ internal partial class XamlBuilder
                 yield return p;
             foreach (var b in BasedOnCommand())
                 yield return b;
+            foreach (var f in FillCommand())
+                yield return f;
             /* The whole posting group or none of it - including its leading separator, which
              * otherwise doubles up with the next one. A document whose endpoint declares no 'post'
              * has no Post, no UnPost and nothing to show in the transactions dialog.
@@ -199,6 +207,7 @@ internal partial class XamlBuilder
             },
             EntityCommandType.Print => ButtonPrint(scope),
             EntityCommandType.BasedOn => ButtonBasedOn(scope),
+            EntityCommandType.Fill => ButtonFill(),
             /* The attachments of this record under the table's address: one area for every address over
              * the table, so a second window on the same rows shows the same files. A new record has no
              * owner yet - the dialog opens on the saved one
@@ -271,6 +280,47 @@ internal partial class XamlBuilder
         },
         _ => throw new InvalidOperationException($"Invalid CommandType {cmd}")
 
+        };
+    }
+
+    /* One fill runs from the button, several are a menu of their titles - as print, but a single entry
+     * is not worth a menu of one. Each passes its procedure, which names the entry on the server
+     * (DeclarationMetadata.FillOf). Saved first and never validated: the procedure reads the saved
+     * record, and what it finds wanting it refuses itself. The question is the platform's and always
+     * asked - a fill replaces rows. Hidden on a posted document, which the frame refuses.
+     */
+    Button ButtonFill()
+    {
+        BindCmdExec Exec(FillMetadata fill) => new("fill")
+        {
+            SaveRequired = true,
+            Argument = fill.Sql,
+            Confirm = new Confirm() { Message = "@[Confirm.Document.Fill]" }
+        };
+        void hide(XamlElement b) => b.SetBinding(nameof(Button.If), new Bind($"!{Table.Model}.Done"));
+
+        if (Declaration.Fill is [var one])
+            return new Button()
+            {
+                Content = "@[Fill]",
+                Bindings = b =>
+                {
+                    b.SetBinding(nameof(Button.Command), Exec(one));
+                    hide(b);
+                }
+            };
+        return new Button()
+        {
+            Content = "@[Fill]",
+            Bindings = hide,
+            DropDown = new DropDownMenu()
+            {
+                Children = [.. Declaration.Fill.Select(f => new MenuItem()
+                {
+                    Content = f.Title,
+                    Bindings = b => b.SetBinding(nameof(MenuItem.Command), Exec(f))
+                })]
+            }
         };
     }
 
