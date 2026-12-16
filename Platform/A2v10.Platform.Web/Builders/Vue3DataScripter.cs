@@ -32,13 +32,13 @@ public class Vue3DataScripter(
 	const String FOOTER = """
 
 		return {
-			baseUrl: '$(BaseUrl)',
+			baseUrl: $(BaseUrl),
 			inDialog: $(IsDialog),
 			isIndex: $(IsIndex),
 			isSkipDataStack: $(IsSkipDataStack),
 			createModel: () => currentModule().dataModel
 		};
-		//# sourceURL=a2v10://$(BaseUrl)
+		//# sourceURL=a2v10://$(SourceUrl)
 		</script>
 		""";
 
@@ -46,11 +46,7 @@ public class Vue3DataScripter(
 	{
 		var vue2 = await base.GetModelScript(msi);
 		// the macros are replaced in the footer alone: the model function carries the application's text and data
-		var footer = new StringBuilder(FOOTER)
-			.Replace("$(BaseUrl)", msi.BaseUrl)
-			.Replace("$(IsDialog)", msi.IsDialog.ToString().ToLowerInvariant())
-			.Replace("$(IsIndex)", msi.IsIndex.ToString().ToLowerInvariant())
-			.Replace("$(IsSkipDataStack)", msi.IsSkipDataStack.ToString().ToLowerInvariant());
+		var footer = ReplaceFooter(new StringBuilder(FOOTER), msi);
 		var script = new StringBuilder(HEADER)
 			.Replace("$(CurrentModule)", vue2.DataScript)
 			.Append(footer);

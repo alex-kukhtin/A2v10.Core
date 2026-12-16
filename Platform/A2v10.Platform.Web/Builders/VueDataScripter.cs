@@ -107,10 +107,10 @@ vm.$data._host_ = {
 	$ctrl: vm.__createController__(vm)
 };
 
-vm.__doInit__('$(BaseUrl)');
+vm.__doInit__($(BaseUrl));
 
 })();
-//# sourceURL=a2v10://$(BaseUrl)
+//# sourceURL=a2v10://$(SourceUrl)
 </script>
 ";
 }
@@ -185,6 +185,20 @@ function modelData(template, data) {
 ";
 	}
 
+	// a value of the request in JS text is a literal; '<' too, so '</script>' cannot close the tag
+	static String JsLiteral(String s) => JsonConvert.ToString(s, '\'', StringEscapeHandling.EscapeHtml);
+
+	// a line comment ends at any line terminator: the path as a URL has none
+	static String SourceUrl(String s) => Uri.EscapeDataString(s).Replace("%2F", "/");
+
+	// one footer substitution for both frameworks; no BaseUrl is '', as the raw substitution gave
+	protected static StringBuilder ReplaceFooter(StringBuilder sb, ModelScriptInfo msi) => sb
+		.Replace("$(BaseUrl)", JsLiteral(msi.BaseUrl ?? String.Empty))
+		.Replace("$(SourceUrl)", SourceUrl(msi.BaseUrl ?? String.Empty))
+		.Replace("$(IsDialog)", msi.IsDialog.ToString().ToLowerInvariant())
+		.Replace("$(IsIndex)", msi.IsIndex.ToString().ToLowerInvariant())
+		.Replace("$(IsSkipDataStack)", msi.IsSkipDataStack.ToString().ToLowerInvariant());
+
 	static String SetModelInfo(IDataHelper helper, IReadOnlyDictionary<String, Object?>? sys)
 	{
 		if (sys == null)
@@ -195,8 +209,8 @@ function modelData(template, data) {
 			var val = k.Value;
 			if (val is Boolean bVal)
 				val = bVal ? "true" : "false";
-			else if (val is String)
-				val = $"'{val}'";
+			else if (val is String s)
+				val = JsLiteral(s);
 			else if (val is DateTime dateTimeObj)
 				val = helper.DateTime2StringWrap(dateTimeObj);
 			else if (val is Object valObj)
@@ -601,12 +615,7 @@ function modelData(template, data) {
 		header.Replace("$(CurrentModule)", modelFunc.ToString());
 		output.Append(header);
 
-		var footer = new StringBuilder(SCRIPT_PARTS.FOOTER)
-		.Replace("$(RootId)", msi.RootId)
-		.Replace("$(BaseUrl)", msi.BaseUrl)
-		.Replace("$(IsDialog)", msi.IsDialog.ToString().ToLowerInvariant())
-		.Replace("$(IsIndex)", msi.IsIndex.ToString().ToLowerInvariant())
-		.Replace("$(IsSkipDataStack)", msi.IsSkipDataStack.ToString().ToLowerInvariant());
+		var footer = ReplaceFooter(new StringBuilder(SCRIPT_PARTS.FOOTER).Replace("$(RootId)", msi.RootId), msi);
 		output.Append(footer);
 
 		return new ScriptInfo(
