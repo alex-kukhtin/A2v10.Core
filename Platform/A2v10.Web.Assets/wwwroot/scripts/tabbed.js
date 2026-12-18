@@ -287,7 +287,6 @@ app.modules['std:signalR'] = function () {
 				dataCounter: 0,
 				sidePaneUrl: '',
 				tabPopupOpen: false,
-				navigatingUrl: '',
 				homePageTitle: '',
 				homeRoot: null,
 				homeLoaded: false,
@@ -351,29 +350,32 @@ app.modules['std:signalR'] = function () {
 				this.storeTabs();
 			},
 			navigateUrl(url, query) {
-				this.navigatingUrl = url;
 				this.navigate({ url: url, title: '', query: query || "" });
 			},
 			navigateTo(to) {
-				this.navigatingUrl = to.url;
 				this.navigate({ url: to.url, title: '' });
 			},
 			dummy() { },
 			reloadApplication() {
 				window.location.reload();
 			},
-			setDocTitle(title) {
-				let tab = this.activeTab;
-				if (!tab && this.navigatingUrl)
-					tab = this.tabs.find(tab => tab.url === this.navigatingUrl);
+			// The title comes with the page's root and names the tab that holds that root, never the active one: a page
+			// reloaded in a background tab (a parent requeried by its child's event) renamed the tab in front, for good
+			// via storeTabs. The first title is sent while the page's script runs, before tabLoadComplete binds the root,
+			// so a title with no tab yet waits on the root (__docTitle__) and tabLoadComplete applies it.
+			setDocTitle(title, root) {
+				let tab = this.tabs.find(t => t.root === root);
 				if (tab) {
 					tab.title = title;
-					document.title = title;
 					this.storeTabs();
-				} else {
+					if (tab === this.activeTab)
+						document.title = title;
+				} else if (root === this.homeRoot) {
 					this.homePageTitle = title;
-					document.title = title;
-				}
+					if (!this.activeTab)
+						document.title = title;
+				} else
+					root.__docTitle__ = title;
 			},
 			setNewId(route) {
 				let tab = this.tabs.find(tab => tab.url === route.from);
@@ -389,7 +391,7 @@ app.modules['std:signalR'] = function () {
 			},
 			async tabLoadError(url, err) {
 				if (err) err = err.replace('\\n', '\n');
-				let tab = this.activeTab || this.tabs.find(t => t.url == url);
+				let tab = this.tabs.find(t => this.tabSource(t) === url);
 				if (tab) {
 					if (err.indexOf('UI:') === 0)
 						await this._alert(err.substring(3));
@@ -403,21 +405,28 @@ app.modules['std:signalR'] = function () {
 				} else
 					alert(err);
 			},
+			// The tab is the one whose source was loaded (page.src is the include's tabSource), not the active one: a
+			// background reload bound its root to the tab in front, and every lookup by root ($isDirty, close, requery,
+			// events to the parent) then hit the wrong page.
 			tabLoadComplete(page) {
-				if (page) {
-					let tab = this.activeTab || this.tabs.find(t => t.url == page.src);
-					if (tab) {
-						this.replaceState(tab);
-						tab.root = page.root;
+				if (!page) return;
+				let root = page.root;
+				if (page.src === '/_home/index/0')
+					this.homeRoot = root;
+				else {
+					let tab = this.tabs.find(t => this.tabSource(t) === page.src);
+					if (!tab) return;
+					this.replaceState(tab);
+					tab.root = root;
+					if (tab === this.activeTab)
 						document.title = tab.title;
-						if (page.root) {
-							page.root.__tabUrl__ = tabUrlKey(tab);
-							page.root.$store.commit('setroute', tab.url);
-						}
-					} else if (page.src === '/_home/index/0')
-						this.homeRoot = page.root;
+					if (root) {
+						root.__tabUrl__ = tabUrlKey(tab);
+						root.$store.commit('setroute', tab.url);
+					}
 				}
-				this.navigatingUrl = '';
+				if (root && root.__docTitle__ !== undefined)
+					this.setDocTitle(root.__docTitle__, root);
 			},
 			isTabActive(tab) {
 				return tab === this.activeTab;
@@ -586,8 +595,6 @@ app.modules['std:signalR'] = function () {
 					for (let i = 0; i < len; i++) {
 						let t = elems.tabs[i];
 						let loaded = ix === i;
-						if (loaded)
-							this.navigatingUrl = t.url;
 						this.tabs.push({
 							title: t.title, url: t.url, query: t.query,
 							cnt: t.cnt || len - i - 1, o: i + 1, loaded, key: tabKey++, root: null, parentUrl: t.parentUrl, reload: 0, debug: false

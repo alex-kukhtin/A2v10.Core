@@ -857,8 +857,11 @@ this.a2v10 = this.a2v10 || {};
     // a2-document-title (Net48 components/doctitleplain.js, std:doctitle), unchanged in behaviour: Page.cs renders it for a
     // page's Title; it renders nothing and tells the shell the title (setdoctitle), at creation and on each change.
     // Net48's base.js gave it to every page as a local component; here it is the shell's word in the vocabulary.
+    // The title goes with its page (the controller, injected as $page; $root is the shell here) for the shell to find the
+    // page's tab: a page reloaded in a background tab named the active one.
     const eventBus = require$1('std:eventBus');
     platform.vocabulary.component('a2-document-title', vue.defineComponent({
+        inject: ['$page'],
         render() {
             return null;
         },
@@ -870,7 +873,7 @@ this.a2v10 = this.a2v10 || {};
         },
         methods: {
             setTitle() {
-                eventBus.$emit('setdoctitle', this.pageTitle);
+                eventBus.$emit('setdoctitle', this.pageTitle, this.$page);
             }
         },
         created() {
@@ -928,7 +931,6 @@ this.a2v10 = this.a2v10 || {};
                 dataCounter: 0,
                 sidePaneUrl: '',
                 tabPopupOpen: false,
-                navigatingUrl: '',
                 homePageTitle: '',
                 homeRoot: null,
                 homeLoaded: false,
@@ -993,30 +995,34 @@ this.a2v10 = this.a2v10 || {};
                 this.storeTabs();
             },
             navigateUrl(url, query) {
-                this.navigatingUrl = url;
                 this.navigate({ url: url, title: '', query: query || '' });
             },
             navigateTo(to) {
-                this.navigatingUrl = to.url;
                 this.navigate({ url: to.url, title: '' });
             },
             dummy() { },
             reloadApplication() {
                 window.location.reload();
             },
-            setDocTitle(title) {
-                let tab = this.activeTab;
-                if (!tab && this.navigatingUrl)
-                    tab = this.tabs.find(tab => tab.url === this.navigatingUrl) || null;
+            // The title comes with its page (the controller) and names the tab that holds that page, never the active one: a
+            // page reloaded in a background tab (a parent requeried by its child's event) renamed the tab in front, for good
+            // via storeTabs. The first title is sent at the page's creation, before tabLoadComplete binds the page, so a
+            // title with no tab yet waits on the page (__docTitle__) and tabLoadComplete applies it.
+            setDocTitle(title, root) {
+                const tab = this.tabs.find(t => t.root === root);
                 if (tab) {
                     tab.title = title;
-                    document.title = title;
                     this.storeTabs();
+                    if (tab === this.activeTab)
+                        document.title = title;
                 }
-                else {
+                else if (root === this.homeRoot) {
                     this.homePageTitle = title;
-                    document.title = title;
+                    if (!this.activeTab)
+                        document.title = title;
                 }
+                else
+                    root.__docTitle__ = title;
             },
             setNewId(route) {
                 const tab = this.tabs.find(tab => tab.url === route.from);
@@ -1034,7 +1040,7 @@ this.a2v10 = this.a2v10 || {};
             async tabLoadError(url, err) {
                 if (err)
                     err = err.replace('\\n', '\n');
-                const tab = this.activeTab || this.tabs.find(t => t.url == url);
+                const tab = this.tabs.find(t => this.tabSource(t) === url);
                 if (tab) {
                     if (err.indexOf('UI:') === 0)
                         await this._alert(err.substring(3));
@@ -1049,22 +1055,30 @@ this.a2v10 = this.a2v10 || {};
                 else
                     alert(err);
             },
+            // The tab is the one whose source was loaded (page.src is the include's source, tabSource), not the active one:
+            // a background reload bound its page to the tab in front, and every lookup by root ($isDirty, close, requery,
+            // events to the parent) then hit the wrong page.
             tabLoadComplete(page) {
-                if (page) {
-                    const tab = this.activeTab || this.tabs.find(t => t.url == page.src);
-                    if (tab) {
-                        this.replaceState(tab);
-                        tab.root = page.root;
+                if (!page)
+                    return;
+                const root = page.root;
+                if (page.src === '/_home/index/0')
+                    this.homeRoot = root;
+                else {
+                    const tab = this.tabs.find(t => this.tabSource(t) === page.src);
+                    if (!tab)
+                        return;
+                    this.replaceState(tab);
+                    tab.root = root;
+                    if (tab === this.activeTab)
                         document.title = tab.title;
-                        if (page.root) {
-                            page.root.__tabUrl__ = tabUrlKey(tab);
-                            page.root.$store.commit('setroute', tab.url);
-                        }
+                    if (root) {
+                        root.__tabUrl__ = tabUrlKey(tab);
+                        root.$store.commit('setroute', tab.url);
                     }
-                    else if (page.src === '/_home/index/0')
-                        this.homeRoot = page.root;
                 }
-                this.navigatingUrl = '';
+                if (root && root.__docTitle__ !== undefined)
+                    this.setDocTitle(root.__docTitle__, root);
             },
             isTabActive(tab) {
                 return tab === this.activeTab;
@@ -1234,8 +1248,6 @@ this.a2v10 = this.a2v10 || {};
                     for (let i = 0; i < len; i++) {
                         const t = elems.tabs[i];
                         const loaded = ix === i;
-                        if (loaded)
-                            this.navigatingUrl = t.url;
                         this.tabs.push({
                             title: t.title, url: t.url, query: t.query,
                             cnt: t.cnt || len - i - 1, o: i + 1, loaded, key: tabKey++, root: null, parentUrl: t.parentUrl, reload: 0, debug: false

@@ -331,12 +331,6 @@
         }
         return false;
     }
-    // Removes <script> and <iframe> elements.
-    function sanitize(text) {
-        const t = '' + text || '';
-        return t.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-            .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '');
-    }
     // 'A.B.C' → { obj: 'A.B', prop: 'C' }.
     function splitPath(path) {
         const propIx = path.lastIndexOf('.');
@@ -2951,7 +2945,8 @@
 
     // std:utils as the components and the applications know it, assembled from base/ and the locale.
     // Not here, on purpose: text.applyFilters, mapTagColor (and toLatin under applyFilters) serve the
-    // controls only, and applyFilters calls eval. The platform adds them when it registers std:utils.
+    // controls only, and applyFilters calls eval; text.sanitize parses HTML (DOMParser), which the server
+    // host has not. The platform adds them when it registers std:utils.
     // file: the runtime's File, a scalar property type like String and Date.
     function createUtils(fmt, file) {
         return {
@@ -3007,7 +3002,6 @@
             text: {
                 contains,
                 containsText,
-                sanitize,
                 splitPath,
                 capitalize: capitalize$2,
                 maxChars,
@@ -16625,9 +16619,9 @@ Make sure to use the production build (*.prod.js) when deploying for production.
     }
     const bus = { $on, $off, $emit, __counts__ };
 
-    // What std:utils gives the controls, and the model core leaves out (packages/model/NET48.md): text.applyFilters
-    // (with toLatin) and mapTagColor (Net48 services/utils.js), unchanged in behaviour. The platform adds them to the
-    // model's utils when it registers std:utils.
+    // What std:utils gives the controls and the page, and the model core leaves out (packages/model/NET48.md):
+    // text.applyFilters (with toLatin), mapTagColor and text.sanitize (Net48 services/utils.js), unchanged in behaviour.
+    // The platform adds them to the model's utils when it registers std:utils.
     // A Cyrillic layout read as Latin: what a barcode scanner types into a Ukrainian or Russian keyboard.
     function toLatin(v) {
         v = v.toUpperCase();
@@ -16711,10 +16705,49 @@ Make sure to use the production build (*.prod.js) when deploying for production.
         };
         return tagColors[style || 'null'] || '#8f94b0';
     }
+    // What may stay in v-html: a tag of the list, with class, and a link's href.
+    const sanitizeAllowedTags = new Set(['b', 'i', 'u', 'strong', 'em', 'br', 'p', 'span', 'div', 'ul', 'ol', 'li', 'a']);
+    // Removed with their content: their text is code or markup, not words for the reader.
+    const sanitizeDroppedTags = new Set(['script', 'style', 'iframe', 'object', 'embed', 'template', 'noscript']);
+    // Relative or http(s): javascript:, data:, vbscript: never.
+    function sanitizeSafeHref(v) {
+        return /^(https?:|\/|\.|#|[^:]*$)/i.test(v.trim());
+    }
+    function sanitizeNode(node) {
+        for (const ch of Array.from(node.childNodes)) {
+            if (ch.nodeType === Node.TEXT_NODE)
+                continue;
+            if (ch.nodeType !== Node.ELEMENT_NODE || sanitizeDroppedTags.has(ch.localName)) {
+                ch.remove();
+                continue;
+            }
+            const el = ch;
+            sanitizeNode(el);
+            if (!sanitizeAllowedTags.has(el.localName)) {
+                el.replaceWith(...Array.from(el.childNodes));
+                continue;
+            }
+            for (const a of Array.from(el.attributes)) {
+                if (a.name === 'class')
+                    continue;
+                if (a.name === 'href' && el.localName === 'a' && sanitizeSafeHref(a.value))
+                    continue;
+                el.removeAttribute(a.name);
+            }
+        }
+    }
+    // DOMParser builds an inert document: no script runs, no onerror fires, no image loads.
+    function sanitize(text) {
+        if (text === null || text === undefined)
+            return '';
+        const doc = new DOMParser().parseFromString('' + text, 'text/html');
+        sanitizeNode(doc.body);
+        return doc.body.innerHTML;
+    }
     // The model's utils, with the controls' part added in place: one std:utils object.
     function withControls(utils) {
         return Object.assign(utils, {
-            text: Object.assign(utils.text, { applyFilters: createApplyFilters(utils) }),
+            text: Object.assign(utils.text, { applyFilters: createApplyFilters(utils), sanitize }),
             mapTagColor
         });
     }

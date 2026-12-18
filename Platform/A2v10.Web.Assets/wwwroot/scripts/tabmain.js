@@ -12266,9 +12266,9 @@ Vue.component('a2-panel', {
 	});
 })();
 
-// Copyright © 2015-2023 Oleksandr Kukhtin. All rights reserved.
+// Copyright © 2015-2026 Oleksandr Kukhtin. All rights reserved.
 
-// 20230511-7933
+// 20261218-7960
 // components/doctitleplain.js*/
 
 (function () {
@@ -12287,7 +12287,7 @@ Vue.component('a2-panel', {
 		},
 		methods: {
 			setTitle() {
-				eventBus.$emit('setdoctitle', this.pageTitle);
+				eventBus.$emit('setdoctitle', this.pageTitle, this.$root);
 			}
 		},
 		created() {
