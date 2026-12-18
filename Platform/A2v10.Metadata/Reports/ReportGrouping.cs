@@ -177,9 +177,12 @@ internal class ReportGrouping
             where a.[Id] = {SqlExtensions.ColumnParam(f.Column)};
             """));
 
-    // a level before its children; the buckets of one level in the order of time
+    /* A level before its children; the children of one node by their bucket or their name, as the screen shows
+     * it - by the key alone two months listed one level in two orders.
+     */
     internal String ReferenceOrderByGrp()
-        => String.Join(", ", Grouping.Select(c => $"T.[{c.Field}Grp] desc").Concat(Grouping.Where(c => c.Time != null).Select(c => $"T.[{c.Field}]")));
+        => String.Join(", ", Grouping.Select(c => $"T.[{c.Field}Grp] desc")
+            .Concat(Grouping.Select((c, ix) => c.Time != null ? $"T.[{c.Field}]" : c.NameSql("T", $"r{ix + 1}"))));
 
     internal String FullDataFields()
         => String.Join(", ", Data.Select(c => $"[Start{c.Column}], [In{c.Column}], [Out{c.Column}], End{c.Column} = [Start{c.Column}] + [In{c.Column}] - [Out{c.Column}]"));
