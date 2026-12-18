@@ -41,7 +41,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
         var dt = item.DataType.ToSqlDataType();
         if (dt == "platformid")
             dt = platformId.SqlTypeName;
-        return $"[{prefix}{item.Column}] {dt}";
+        return $"[{prefix}{item.Field}] {dt}";
     }
 
     // a filter is a reference: typed as its key, empty is 'not picked' - the WHERE reads null as no filter
@@ -177,7 +177,9 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     internal virtual IEnumerable<String> RowDetails => [];
     // what a row is per, after the load: the depth of the tree, each level one name
     internal virtual IReadOnlyList<String> RowGroups => [.. _grouping.Grouping.Select(c => c.Column)];
-    internal virtual ExpandoObject? RowGroup(ExpandoObject node, String group) => node.Get<ExpandoObject>(group);
+    // a group's node under its field: a time key's has no dot (ReportItemMetadata.Field)
+    internal virtual ExpandoObject? RowGroup(ExpandoObject node, String group) =>
+        node.Get<ExpandoObject>(_grouping.Grouping.FirstOrDefault(c => c.Column == group)?.Field ?? group);
     // the levels of the tree down to a row: a level per group, unless a flat row names several (a list of entries)
     internal virtual Int32 RowDepth => RowGroups.Count;
 

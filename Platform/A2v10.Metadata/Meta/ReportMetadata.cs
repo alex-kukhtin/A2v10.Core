@@ -93,21 +93,22 @@ public sealed record ReportMetadata
      * the balance after each: the account required, nothing to pick. A balance check finds where an account's
      * balance went to the wrong side: any account or one, nothing to pick. RowAccount - the column of the leg a row is per, and the
      * filter it opens a breakdown with; Entries - whose turnovers lead to one; Breakdown - what they lead to;
-     * Drilldown - whose row is an account's own turnover, so it breaks down by the account's analytics.
+     * Drilldown - whose row is an account's own turnover, so it breaks down by the account's analytics;
+     * Time - whose groups take a key of time (Date.<grain>, ReportTimeKey): its window is the type's query.
      */
     private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Groups, Boolean Data, String[] Filters, String[] Required,
-        String? RowAccount, Boolean Entries, Boolean Breakdown, Boolean Drilldown)> _types = new()
+        String? RowAccount, Boolean Entries, Boolean Breakdown, Boolean Drilldown, Boolean Time)> _types = new()
     {
-        [ReportType.Turnover] = (TableKind.Journal, true, true, [], [], null, false, false, false),
-        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, true, false, true),
-        [ReportType.Chessboard] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, false, false, false),
-        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, false, false),
+        [ReportType.Turnover] = (TableKind.Journal, true, true, [], [], null, false, false, false, true),
+        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, true, false, true, false),
+        [ReportType.Chessboard] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, false, false, false, false),
+        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, false, false, false),
         [ReportType.AccountSchema] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc],
-            Constants.FieldNames.CorrAcc, true, true, false),
+            Constants.FieldNames.CorrAcc, true, true, false, false),
         [ReportType.AccountEntries] = (TableKind.Ledger, false, false,
-            [Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc], [Constants.FieldNames.Acc], null, false, true, false),
-        [ReportType.AccountCard] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, true, false),
-        [ReportType.BalanceCheck] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [], null, false, false, false),
+            [Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc], [Constants.FieldNames.Acc], null, false, true, false, false),
+        [ReportType.AccountCard] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, true, false, false),
+        [ReportType.BalanceCheck] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [], null, false, false, false, false),
     };
 
     internal Boolean ChoosesGroups => _types[Type].Groups;
@@ -135,7 +136,7 @@ public sealed record ReportMetadata
         if (DeclaredType == null)
             throw new InvalidOperationException(
                 $"{file}: 'type' is not written. A report is one of {String.Join(", ", _types.Keys.Select(t => $"'{Camel(t)}'"))}");
-        var (kind, groups, data, typeFilters, _, _, entries, _, drilldown) = _types[Type];
+        var (kind, groups, data, typeFilters, _, _, entries, _, drilldown, time) = _types[Type];
         if (surface.Kind != kind)
             throw new InvalidOperationException(
                 $"{file}: a '{TypeName}' report reads a {Lower(kind)}, and surface {surface.Path} is a {Lower(surface.Kind)}");
@@ -149,6 +150,9 @@ public sealed record ReportMetadata
             if (!offered && list.Count > 0)
                 throw new InvalidOperationException(
                     $"{file}: '{key}' on a '{TypeName}' report. Its {what} are fixed - the user chooses nothing there");
+        if (!time && Groups.FirstOrDefault(g => ReportTimeKey.Grain(g) != null) is { } timeKey)
+            throw new InvalidOperationException(
+                $"{file}: groups: '{timeKey}' on a '{TypeName}' report. A key of time breaks down {Names(_types.Where(t => t.Value.Time).Select(t => t.Key))}");
         if (Entries.Count > 0 && !entries)
             throw new InvalidOperationException(
                 $"{file}: 'entries' on a '{TypeName}' report. Its numbers lead nowhere; a turnover is broken down from {Names(_types.Where(t => t.Value.Entries).Select(t => t.Key))}");

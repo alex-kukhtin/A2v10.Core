@@ -81,7 +81,7 @@
             "description": "The shape this report reads: a journal for 'turnover' ('/journal/stock'), a ledger for 'trialBalance', 'chessboard', 'accountTurnover', 'accountSchema', 'accountEntries', 'accountCard' and 'balanceCheck' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
         },
         "groups": {
-            "description": "Dimensions offered for grouping, resolved into the surface at build. Order here is order in the taskpad - there is no 'order' key.",
+            "description": "Dimensions offered for grouping, resolved into the surface at build. Order here is order in the taskpad - there is no 'order' key. A key of time on a turnover: Date.Day, Date.Month, Date.Quarter, Date.Year - the surface's Date cut into buckets.",
             "type": "array",
             "items": { "type": "string" }
         },

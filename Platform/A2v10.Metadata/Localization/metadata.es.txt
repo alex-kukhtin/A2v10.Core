@@ -148,6 +148,16 @@
 @TurnOver.Out=Salidas
 @TurnOver.End=Saldo final
 ;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=Día
+@Date.Month=Mes
+@Date.Quarter=Trimestre
+@Date.Year=Año
+@Quarter.1=T1
+@Quarter.2=T2
+@Quarter.3=T3
+@Quarter.4=T4
+;
 ; Trial balance, chessboard
 @TrialBalance=Balance de comprobación
 @TrialBalance.Start=Saldo inicial

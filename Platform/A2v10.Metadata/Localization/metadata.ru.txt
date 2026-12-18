@@ -148,6 +148,16 @@
 @TurnOver.Out=Расход
 @TurnOver.End=Конечный остаток
 ;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=День
+@Date.Month=Месяц
+@Date.Quarter=Квартал
+@Date.Year=Год
+@Quarter.1=I кв.
+@Quarter.2=II кв.
+@Quarter.3=III кв.
+@Quarter.4=IV кв.
+;
 ; Trial balance, chessboard
 @TrialBalance=Оборотно-сальдовая ведомость
 @TrialBalance.Start=Сальдо на начало

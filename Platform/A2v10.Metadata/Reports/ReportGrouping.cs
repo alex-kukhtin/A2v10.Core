@@ -18,10 +18,64 @@ public enum ReportItemKind
     Filter = F,
     Data = D
 }
+public enum TimeGrain
+{
+    Day,
+    Month,
+    Quarter,
+    Year
+}
+
+/* A key of time: the surface's Date cut into buckets of one grain, written 'Date.<grain>' - the form of a
+ * reference's channel (Item.Article). The value is the bucket's first day, so its edges are at hand: the
+ * window of a node is computed from them. In SQL and in the data model a dot nests, so the field is
+ * 'Date<grain>'; the name stays what the file, the url and the model write.
+ */
+internal static class ReportTimeKey
+{
+    const String Prefix = $"{Constants.FieldNames.Date}.";
+
+    internal static TimeGrain? Grain(String name) =>
+        Enum.GetValues<TimeGrain>().Cast<TimeGrain?>().FirstOrDefault(g => name == $"{Prefix}{g}");
+
+    // the column a key reads: a time key's is the surface's Date
+    internal static String ColumnOf(String name) => Grain(name) == null ? name : Constants.FieldNames.Date;
+
+    internal static String Bucket(TimeGrain grain, String date) => grain switch
+    {
+        TimeGrain.Day => $"cast({date} as date)",
+        TimeGrain.Month => $"datefromparts(year({date}), month({date}), 1)",
+        TimeGrain.Quarter => $"datefromparts(year({date}), (datepart(quarter, {date}) - 1) * 3 + 1, 1)",
+        TimeGrain.Year => $"datefromparts(year({date}), 1, 1)",
+        _ => throw new InvalidOperationException($"Unknown grain {grain}")
+    };
+
+    // the grain's name is a datepart of SQL
+    internal static String End(TimeGrain grain, String start) => $"dateadd({grain.ToString().ToLowerInvariant()}, 1, {start})";
+
+    /* Numbers, not words, where the reader's culture changes nothing; a day is the localizer's date macro, a
+     * quarter its key (QuarterKeys) - the localizer replaces every key of a text.
+     */
+    internal static String Label(TimeGrain grain, String start) => grain switch
+    {
+        TimeGrain.Day => $"N'@[Date:' + convert(nchar(10), {start}, 23) + N']'",
+        TimeGrain.Month => $"right(convert(nchar(10), {start}, 104), 7)",
+        TimeGrain.Quarter => $"N'@[Quarter.' + cast(datepart(quarter, {start}) as nchar(1)) + N'] ' + cast(year({start}) as nchar(4))",
+        TimeGrain.Year => $"cast(year({start}) as nchar(4))",
+        _ => throw new InvalidOperationException($"Unknown grain {grain}")
+    };
+
+    internal static IEnumerable<String> QuarterKeys => Enumerable.Range(1, 4).Select(q => $"@[Quarter.{q}]");
+}
+
 public record ReportItemMetadata
 {
     public ReportItemKind Kind { get; init; }
     public String Column { get; init; } = default!;
+    // a group of time (ReportTimeKey); null - a reference
+    public TimeGrain? Time { get; init; }
+    // the name in SQL and in the data model: a column's own, a time key's without the dot
+    internal String Field => Time is { } grain ? $"{Constants.FieldNames.Date}{grain}" : Column;
     public ColumnType DataType { get; init; } = default!;
     // the referenced table: a report shows its Presentation, read from RefSourceName, as everywhere else
     public TableMetadata? Target { get; init; }
@@ -35,6 +89,11 @@ public record ReportItemMetadata
 
     // the name of a group whose reference is empty: written by the query, so no page shows it before a run
     internal String NoDataKey => $"@[{Column}.NoData]";
+
+    // the label of the group's node: a reference's presentation or the bucket's (alias - the joined target)
+    internal String NameSql(String row, String alias) => Time is { } grain
+        ? ReportTimeKey.Label(grain, $"{row}.[{Field}]")
+        : $"isnull({alias}.[{Target!.Presentation}], N'{NoDataKey}')";
 }
 
 internal class ReportGrouping
@@ -80,27 +139,33 @@ internal class ReportGrouping
     internal String GroupColumns()
         => String.Join("!", Grouping.Select(c => c.Column));
 
-    internal String SelectFields(String alias)
-        => String.Join(", ", Grouping.Select(c => $"{alias}.[{c.Column}]"));
+    // the value a row of the surface gives a group: its column, or the bucket of its date
+    internal static String KeyOf(ReportItemMetadata c, String alias)
+        => c.Time is { } grain ? ReportTimeKey.Bucket(grain, $"{alias}.[{Constants.FieldNames.Date}]") : $"{alias}.[{c.Column}]";
 
     internal String SimpleFields()
-        => String.Join(", ", Grouping.Select(c => $"[{c.Column}]"));
+        => String.Join(", ", Grouping.Select(c => $"[{c.Field}]"));
 
     internal String FieldsWithGrouping()
-        => String.Join(", ", Grouping.Select(c => $"[{c.Column}], {c.Column}Grp = grouping([{c.Column}])"));
+        => String.Join(", ", Grouping.Select(c => $"[{c.Field}], [{c.Field}Grp] = grouping([{c.Field}])"));
 
     /* A group and a filter show a reference the way the platform shows one: the target's Presentation, read
      * from RefSourceName - a document's reference view. Read as [Name] of the table, a document (no Name)
      * failed the report and a catalog with another presentation showed what the index does not.
+     * A time key is the same object: the bucket's first day as Id, its label as Name.
      */
     internal String ReferenceWithGrouping()
-        => String.Join(", ", Grouping.Select((c, ix) => $"[{c.Column}.Id!T{c.Column}!Id] = T.{c.Column}, [{c.Column}.Name!T{c.Column}!Name] = isnull(r{ix + 1}.[{c.Target!.Presentation}], N'{c.NoDataKey}'), [{c.Column}!!GroupMarker] = {c.Column}Grp"));
+        => String.Join(", ", Grouping.Select((c, ix) => $"[{c.Field}.Id!T{c.Field}!Id] = T.[{c.Field}], [{c.Field}.Name!T{c.Field}!Name] = {c.NameSql("T", $"r{ix + 1}")}, [{c.Field}!!GroupMarker] = T.[{c.Field}Grp]"));
 
-    // every group the report declares, picked or not: a run may pick any of them
-    internal IEnumerable<String> NoDataKeys() => TypedReportItems(ReportItemKind.Grouping).Select(c => c.NoDataKey);
+    // every group the report declares, picked or not: a run may pick any of them. A bucket is never empty
+    internal IEnumerable<String> NoDataKeys() => TypedReportItems(ReportItemKind.Grouping).Where(c => c.Time == null).Select(c => c.NoDataKey);
+
+    // the keys a time key writes into its label
+    internal IEnumerable<String> TimeKeys() => TypedReportItems(ReportItemKind.Grouping).Any(c => c.Time == TimeGrain.Quarter)
+        ? ReportTimeKey.QuarterKeys : [];
 
     internal String ReferenceJoins()
-        => String.Join(" ", Grouping.Select((c, ix) => $"left join {c.Target!.RefSourceName} r{ix + 1} on T.[{c.Column}] = r{ix + 1}.[Id]"));
+        => String.Join(" ", Grouping.Select((c, ix) => c.Time == null ? $"left join {c.Target!.RefSourceName} r{ix + 1} on T.[{c.Field}] = r{ix + 1}.[Id]" : null).OfType<String>());
 
     /* The object each filter's RefId points at. One for every report type - it was written twice, in the
      * turnover and the ledger builder. The type stays T{Column}, one per filter, as the page binds it.
@@ -112,26 +177,12 @@ internal class ReportGrouping
             where a.[Id] = {SqlExtensions.ColumnParam(f.Column)};
             """));
 
+    // a level before its children; the buckets of one level in the order of time
     internal String ReferenceOrderByGrp()
-        => String.Join(", ", Grouping.Select(c => $"{c.Column}Grp desc"));
+        => String.Join(", ", Grouping.Select(c => $"T.[{c.Field}Grp] desc").Concat(Grouping.Where(c => c.Time != null).Select(c => $"T.[{c.Field}]")));
 
-    internal String SimpleDataFields()
-        => String.Join(", ", Data.Select(c => $"[Start{c.Column}], [In{c.Column}], [Out{c.Column}]"));
     internal String FullDataFields()
         => String.Join(", ", Data.Select(c => $"[Start{c.Column}], [In{c.Column}], [Out{c.Column}], End{c.Column} = [Start{c.Column}] + [In{c.Column}] - [Out{c.Column}]"));
-
-    // the sign is the surface's Direction column, found by type: the name is the author's (ReportTypes - a turnover has one)
-    internal String InsertIntoDataFields(String alias)
-    {
-        var dir = _surface.AllColumns().Single(c => c.Type == ColumnType.Direction).Name;
-        return String.Join(", ", Data.Select(c =>
-            $"""
-            [Start{c.Column}] = sum(case when {alias}.[Date] < @From then {alias}.[{c.Column}] * {alias}.[{dir}] else 0 end),
-            [In{c.Column}] = sum(case when {alias}.[Date] >= @From and {alias}.[{dir}] = 1 then {alias}.[{c.Column}] else 0 end),
-            [Out{c.Column}] = sum(case when {alias}.[Date] >= @From and {alias}.[{dir}] = -1 then {alias}.[{c.Column}] else 0 end)
-            """)
-        );
-    }
 
     internal String SqlWhereClause(String alias)
     {
@@ -142,21 +193,16 @@ internal class ReportGrouping
         return $" and {where}";
     }
 
-    internal String AggregateDataFields()
-        => String.Join(", ", Data.Select(c =>
-            $"""                        
-            [Start{c.Column}] = sum([Start{c.Column}]), [In{c.Column}] = sum([In{c.Column}]), [Out{c.Column}] = sum([Out{c.Column}])           
-            """)
-        );
-
-
     internal IEnumerable<ReportItemMetadata> TypedReportItems(ReportItemKind kind)
     {
         ReportItemMetadata CreateReportItemMetadata(String name)
         {
+            // a time key groups and nothing else: it reads the surface's Date
+            var time = kind == ReportItemKind.Grouping ? ReportTimeKey.Grain(name) : null;
+            var columnName = time == null ? name : Constants.FieldNames.Date;
             // the baseline counts: a ledger's Sum, Acc, CorrAcc are columns of the surface too
-            var column = _surface.AllColumns().FirstOrDefault(c => c.Name == name)
-                ?? throw new InvalidOperationException($"Column '{name}' not found in surface '{_surface.Path}'");
+            var column = _surface.AllColumns().FirstOrDefault(c => c.Name == columnName)
+                ?? throw new InvalidOperationException($"Column '{columnName}' not found in surface '{_surface.Path}'");
             Boolean isChecked = false;
             if (kind == ReportItemKind.Grouping)
                 isChecked = _report.Defaults.Groups.Contains(name);
@@ -166,8 +212,9 @@ internal class ReportGrouping
             {
                 Kind = kind,
                 Column = name,
+                Time = time,
                 DataType = column.Type,
-                Target = column.IsRef ? column.RefTableCheck.Storage : null,
+                Target = time == null && column.IsRef ? column.RefTableCheck.Storage : null,
                 // what a filter's picker browses; a group only shows its reference, and a moniker has no address to ask
                 Endpoint = kind == ReportItemKind.Filter && column.IsRef ? column.RefTableCheck.Path : null,
                 Checked = isChecked
