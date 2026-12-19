@@ -545,7 +545,7 @@ public class BindCmd : BindBase
 		}
 		if (FileName == null)
 			return "''";
-		return $"'{context.Localize(FileName)}'";
+		return $"'{context.LocalizeJsString(FileName)}'";
 	}
 
 	String CommandUrlOptional(RenderContext context)

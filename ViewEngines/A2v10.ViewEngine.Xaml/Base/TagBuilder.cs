@@ -238,6 +238,11 @@ namespace A2v10.Xaml
 			return this;
 		}
 
+		/* '"' in a value would close the attribute: a translation lands here as is (BaseLocalizer escapes
+		 * nothing), so 'Договір "Оптовий"' in a label broke the whole template. Only '"': '&' stays, '&&' of
+		 * an expression is no entity. The browser and the Vue compiler both decode &quot; before the
+		 * expression is read, so a JS string escaped as \" (EncodeJs) arrives as \" again.
+		 */
 		String GetAttributes()
 		{
 			if (_attributes == null)
@@ -248,7 +253,7 @@ namespace A2v10.Xaml
 					{
 						return String.IsNullOrEmpty(item.Value)
 							? item.Key :
-							$"{item.Key}=\"{item.Value}\"";
+							$"{item.Key}=\"{item.Value.Replace("\"", "&quot;")}\"";
 					}));
 		}
 

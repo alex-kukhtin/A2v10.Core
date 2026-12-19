@@ -144,7 +144,7 @@ public class XamlElement : ISupportBinding, IInitComplete, IBindWriter
 		if (bindString != null)
 			resVal = bindString.GetPathFormat(context);
 		else if (propValue != null)
-			resVal = $"'{context.Localize(propValue)}'";
+			resVal = $"'{context.LocalizeJsString(propValue)}'";
 		return resVal;
 	}
 

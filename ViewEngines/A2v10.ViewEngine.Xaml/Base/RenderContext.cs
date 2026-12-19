@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 
 using A2v10.Data.Interfaces;
 using A2v10.Infrastructure;
@@ -289,6 +290,20 @@ public class RenderContext(IXamlElement _root, IRenderInfo _ri, ILocalizer _loca
 			return text;
 		return _localizer.Localize(_currentLocale, text, replaceNewLine);
 	}
+
+	/* A translation put between single quotes in JS: an apostrophe ('Обов'язкове') would close the string.
+	 * One already escaped is a classic dictionary's '\'', written for exactly such a place - kept, or it
+	 * would turn into '\\'' and close the string all the same.
+	 */
+	public String? LocalizeJsString(String? text)
+	{
+		var txt = Localize(text);
+		if (txt == null)
+			return null;
+		return _unescapedApostrophe.Replace(txt, "\\'");
+	}
+
+	static readonly Regex _unescapedApostrophe = new(@"(?<!\\)'", RegexOptions.Compiled);
 
 	public String? LocalizeCheckApostrophe(String? text)
 	{
