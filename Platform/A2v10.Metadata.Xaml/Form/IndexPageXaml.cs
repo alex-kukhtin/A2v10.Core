@@ -419,13 +419,29 @@ internal partial class XamlBuilder
         return RowDefinitions.FromString(String.Join(",", pager ? rows.Append("Auto") : rows));
     }
 
-    Grid IndexGrid(FormMetadata meta) =>
-        new(_xamlServiceProvider)
+    /* The double click of a screen's grid or tree - the template's, as the bar is: found by type, not by
+     * position, since the body may carry a bar of its own before the grid. The command is asked with the
+     * scope of what it lands on, so a row is taken where that control holds it (CommandSource).
+     */
+    static void BindDoubleClick(Grid grid, Func<CommandScope, BindCmd> command)
+    {
+        if (grid.Children.OfType<DataGrid>().FirstOrDefault() is { } dataGrid)
+            dataGrid.BindImpl.SetBinding(nameof(DataGrid.DoubleClick), command(CommandScope.Grid));
+        if (grid.Children.OfType<TreeGrid>().FirstOrDefault() is { } treeGrid)
+            treeGrid.BindImpl.SetBinding(nameof(TreeGrid.DoubleClick), command(CommandScope.Tree));
+    }
+
+    Grid IndexGrid(FormMetadata meta)
+    {
+        var grid = new Grid(_xamlServiceProvider)
         {
             Rows = GridRows(meta.Body),
             Height = Length.FromString("100%"),
-            Children = [IndexToolbar(meta.Toolbar), ..meta.Body.Select(ElementToControl)]
+            Children = [IndexToolbar(meta.Toolbar), .. meta.Body.Select(ElementToControl)]
         };
+        BindDoubleClick(grid, RowOpenCommand);
+        return grid;
+    }
 
     internal Page CreateIndexPageXaml(FormMetadata meta)
     {
@@ -501,11 +517,9 @@ internal partial class XamlBuilder
             Taskpad = taskpad.Children.Count > 0 ? taskpad : null
         };
 
-        // by type, not by position: the body may carry a bar of its own before the grid
-        if (dlg.Children[0] is Grid chGrid && chGrid.Children.OfType<DataGrid>().FirstOrDefault() is { } dataGrid)
-            dataGrid.BindImpl.SetBinding(nameof(DataGrid.DoubleClick), selectCommand);
-        if (dlg.Children[0] is Grid trGrid && trGrid.Children.OfType<TreeGrid>().FirstOrDefault() is { } treeGrid)
-            treeGrid.BindImpl.SetBinding(nameof(TreeGrid.DoubleClick), selectCommand);
+        // the Select button's own command: its argument already follows grid or tree (isGrid)
+        if (dlg.Children[0] is Grid grid)
+            BindDoubleClick(grid, _ => selectCommand);
         return dlg;
     }
 }

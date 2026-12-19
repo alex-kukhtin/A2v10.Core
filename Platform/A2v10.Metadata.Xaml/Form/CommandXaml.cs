@@ -460,7 +460,7 @@ internal partial class XamlBuilder
         };
     }
 
-    Button ButtonEditSelected(CommandScope scope)
+    BindCmd EditSelectedCommand(CommandScope scope)
     {
         var bindCmd = new BindCmd()
         {
@@ -476,6 +476,12 @@ internal partial class XamlBuilder
             bindCmd.Command = CommandType.Dialog;
             bindCmd.Action = DialogAction.EditSelected;
         }
+        return bindCmd;
+    }
+
+    Button ButtonEditSelected(CommandScope scope)
+    {
+        var bindCmd = EditSelectedCommand(scope);
         return new Button()
         {
             Icon = Icon.Edit,
@@ -483,4 +489,11 @@ internal partial class XamlBuilder
             Bindings = b => b.SetBinding(nameof(Button.Command), bindCmd)
         };
     }
+
+    /* What a double click on a row of the index opens: the bar's Edit, the same command and not a copy -
+     * page or dialog, and where the row is taken from, are the button's answers. Every index bar has
+     * Edit (IndexToolbar, TreeToolbar). Show takes the row here once 'show' is built, and only for an
+     * endpoint that declares it: without the key there is no Show to open (Constants.Actions.Show).
+     */
+    BindCmd RowOpenCommand(CommandScope scope) => EditSelectedCommand(scope);
 }
