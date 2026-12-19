@@ -73,7 +73,9 @@ internal partial class XamlBuilder
 
     Toolbar IndexToolbar(FormElement slot) => Table.Kind switch
     {
-        // no Show: the owner's page it opens is not built yet (Constants.Actions.Show)
+        /* no Show: the owner's page it opens is not built yet (Constants.Actions.Show). When it returns,
+         * add it to RowOpenCommand too: the double click opens Show where the endpoint declares 'show'.
+         */
         TableKind.Catalog => StandardToolbar(
             [EntityCommandType.Create, EntityCommandType.Edit, EntityCommandType.Delete],
             slot, GridChrome(), CommandScope.Grid),
