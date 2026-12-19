@@ -178,6 +178,9 @@ internal static class DefaultFormBuilder
     /* 'switchesOperation': the document lists its operations, so the operation is a mode of the
      * whole page, picked in the taskpad - not the title it is for a document that is one operation
      * (DocumentPageXaml titles the page then).
+     *
+     * The numbers of the header - the sum, the rate, whatever else is counted - get a row of their
+     * own under the references: what the document is about first, then how much.
      */
     public static FormMetadata CreateEditPage(TableMetadata table, Boolean switchesOperation = false)
     {
@@ -185,7 +188,8 @@ internal static class DefaultFormBuilder
             ColumnType.Operation => switchesOperation ? 0 : 1,
             ColumnType.Autonum => 1,
             ColumnType.Date => 1,
-            ColumnType.Memo => 3,
+            ColumnType.Memo => 4,
+            _ when c.Type.IsNumber() => 3,
             _ => 2
         };
         var cols = table.AllColumns(TableColumnPredicates.IsEditColumn).ToList();
@@ -193,7 +197,8 @@ internal static class DefaultFormBuilder
         var taskpadCols = cols.Where(c => GroupNumber(c) == 0).ToList();
         var topCols = cols.Where(c => GroupNumber(c) == 1).OrderBy(c => !c.IsOperation);
         var middleCols = cols.Where(c => GroupNumber(c) == 2);
-        var bottomCols = cols.Where(c => GroupNumber(c) == 3);
+        var numberCols = cols.Where(c => GroupNumber(c) == 3).ToList();
+        var bottomCols = cols.Where(c => GroupNumber(c) == 4);
 
         var fd = new FormMetadata()
         {
@@ -225,6 +230,14 @@ internal static class DefaultFormBuilder
                 }
             ]
         };
+
+        if (numberCols.Count > 0)
+            fd.Body.Add(new FormElement()
+            {
+                Is = FormElementKind.Group,
+                Axis = FlowAxis.Rows,
+                Fields = [.. EditNames(numberCols)]
+            });
 
         if (DetailsTabs(table) is FormElement tabs)
             fd.Body.Add(tabs);

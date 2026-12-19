@@ -8885,6 +8885,12 @@ table.tree-grid a.toggle.expanded:after {
 .flow-panel .dom-autonum .input-group {
   width: 15rem;
 }
+.flow-panel .dom-amount {
+  max-width: fit-content;
+}
+.flow-panel .dom-amount .input-group {
+  width: 12rem;
+}
 .flow-panel.axis-rows .dom-ref {
   width: 22rem;
   min-width: 22rem;

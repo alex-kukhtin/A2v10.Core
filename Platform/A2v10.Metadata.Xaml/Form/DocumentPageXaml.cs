@@ -20,8 +20,8 @@ internal partial class XamlBuilder
         UIElementBase[] title = Endpoint.Declaration.OperationDeclarations.Count > 0
             ? [new Header() { Content = MetadataExtensions.OperationLabel(Endpoint.Name) }]
             : [];
-        var columnWidths = title.Select(_ => "auto")
-            .Concat(form.Body.Select(x => x.Is == FormElementKind.Tabs ? "1*" : "auto"));
+        var rows = title.Select(_ => "auto")
+            .Concat(form.Body.Select(x => x.Is == FormElementKind.Tabs ? "1*" : "auto")).ToList();
         var taskpad = (Taskpad)ElementToControl(form.Taskpad);
         return new Page()
         {
@@ -30,8 +30,9 @@ internal partial class XamlBuilder
             Children = [
                 new Grid(_xamlServiceProvider)
                 {
-                    Rows = RowDefinitions.FromString(String.Join(',', columnWidths)),
-                    Height = Length.FromString("100%"),
+                    Rows = RowDefinitions.FromString(String.Join(',', rows)),
+                    // no row takes the slack: a full-height grid would share it out among the auto rows
+                    Height = rows.Contains("1*") ? Length.FromString("100%") : null,
                     Padding = Thickness.FromString("20px"),
                     Children = [.. title, ..form.Body.Select(ElementToControl)]
                 }
