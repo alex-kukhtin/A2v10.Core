@@ -137,6 +137,7 @@
 @Report.Error.AtLeastGroup=Select at least one grouping
 @Report.Error.AtLeastData=Select at least one measure
 @Report.Error.FilterRequired=Select a value for the required filter
+@Report.Error.TooWide=Too many columns for the report
 @Period=Period
 @Grouping=Grouping
 @Data=Measures
@@ -147,6 +148,10 @@
 @TurnOver.In=Receipts
 @TurnOver.Out=Issues
 @TurnOver.End=Closing balance
+;
+; Pivot: what a cell holds (start, in, out, end are the turnover's)
+@Pivot.Net=Net change
+@Pivot.Cell=In a cell
 ;
 ; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
 @Date.Day=Day

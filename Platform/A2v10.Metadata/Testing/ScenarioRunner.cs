@@ -162,7 +162,9 @@ internal sealed class ScenarioRunner(IServiceScopeFactory scopeFactory)
         var args = new Dictionary<String, Object?>
         {
             ["filter"] = Resolve(filter ?? new ExpandoObject()),
-            ["groupBy"] = Get(step, "groupBy")
+            ["groupBy"] = Get(step, "groupBy"),
+            // what else the screen picks (a pivot's measure and cell), as report_query takes it
+            ["choose"] = Get(step, "choose")
         };
         var (endpoint, report) = await _door.ReportAsync(at, System.Text.Json.JsonSerializer.SerializeToElement(args));
 

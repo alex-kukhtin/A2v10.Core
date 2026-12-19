@@ -56,6 +56,29 @@
             }
         },
         {
+            "if": { "not": { "properties": { "type": { "const": "pivot" } } } },
+            "then": {
+                "description": "Only a pivot lays its numbers across a key.",
+                "properties": {
+                    "cols": false,
+                    "defaults": { "properties": { "cell": false } }
+                }
+            }
+        },
+        {
+            "if": { "properties": { "type": { "const": "pivot" } } },
+            "then": {
+                "description": "The key across is the author's; the report opens on one measure and one number of a cell, the user picks others.",
+                "required": [ "cols", "data", "defaults" ],
+                "properties": {
+                    "defaults": {
+                        "required": [ "cell", "data" ],
+                        "properties": { "data": { "minItems": 1, "maxItems": 1 } }
+                    }
+                }
+            }
+        },
+        {
             "if": { "properties": { "type": { "const": "accountTurnover" } } },
             "then": {
                 "description": "The groups are chosen, the measure is the ledger's sum: no 'data'. The account is the type's own filter, first and required: 'Acc' is not written in 'filters' or 'required'.",
@@ -72,18 +95,22 @@
         "synonyms": { "$ref": "metadata-endpoint-json-schema.json#/definitions/synonyms" },
         "triggers": { "$ref": "metadata-endpoint-json-schema.json#/definitions/triggers" },
         "type": {
-            "description": "Form of the answer. 'turnover' - opening balance, movements of the period, closing balance, in the groupings picked. 'trialBalance' - the trial balance of a ledger: per account, opening balance, debit and credit turnover, closing balance, each balance a debit/credit pair laid out by the account's NormalBalance; nothing to pick but the period and the filters. 'chessboard' - the turnover of a ledger in account correspondence: debit accounts down, credit accounts across, read from the debit legs; nothing to pick but the period and the filters. 'accountTurnover' - one account of a ledger, picked at run: a tree of the analytics in 'groups', per node the opening pair, the debit and credit turnover by corresponding account and in total, the closing pair. 'accountSchema' - one account of a ledger, picked at run, as a T-account: its opening balance, turnover and closing balance, each a debit/credit pair, and a row per corresponding account with the debit and credit turnover; nothing to pick but the period and the filters. 'accountEntries' - the legs of one account of a ledger within the period, picked at run (and, optionally, of its corresponding account): date, document, operation, corresponding account, debit or credit sum; what a turnover of 'trialBalance' or 'accountSchema' is made of ('entries'). 'accountCard' - the movement of one account of a ledger within the period, picked at run: a row per document and side - date, document, operation, debit or credit sum, the account's balance after it as one number on the side the account keeps it; within a day the side of the balance first; the total is the opening balance, the turnover and the closing balance, as in 'accountSchema'. With 'Currency' in 'filters' the same numbers in the currency picked; empty with none. 'balanceCheck' - where the balance of a ledger's account stood on the wrong side at the end of some day of the period: below zero on a Debit account, above zero on a Credit one (Both, Split are not read); a row per account and object (every reference of the leg) with the first such day, the worst balance and its day, the balance at the end; no rows - nothing is wrong.",
+            "description": "Form of the answer. 'turnover' - opening balance, movements of the period, closing balance, in the groupings picked. 'trialBalance' - the trial balance of a ledger: per account, opening balance, debit and credit turnover, closing balance, each balance a debit/credit pair laid out by the account's NormalBalance; nothing to pick but the period and the filters. 'chessboard' - the turnover of a ledger in account correspondence: debit accounts down, credit accounts across, read from the debit legs; nothing to pick but the period and the filters. 'accountTurnover' - one account of a ledger, picked at run: a tree of the analytics in 'groups', per node the opening pair, the debit and credit turnover by corresponding account and in total, the closing pair. 'accountSchema' - one account of a ledger, picked at run, as a T-account: its opening balance, turnover and closing balance, each a debit/credit pair, and a row per corresponding account with the debit and credit turnover; nothing to pick but the period and the filters. 'accountEntries' - the legs of one account of a ledger within the period, picked at run (and, optionally, of its corresponding account): date, document, operation, corresponding account, debit or credit sum; what a turnover of 'trialBalance' or 'accountSchema' is made of ('entries'). 'accountCard' - the movement of one account of a ledger within the period, picked at run: a row per document and side - date, document, operation, debit or credit sum, the account's balance after it as one number on the side the account keeps it; within a day the side of the balance first; the total is the opening balance, the turnover and the closing balance, as in 'accountSchema'. With 'Currency' in 'filters' the same numbers in the currency picked; empty with none. 'balanceCheck' - where the balance of a ledger's account stood on the wrong side at the end of some day of the period: below zero on a Debit account, above zero on a Credit one (Both, Split are not read); a row per account and object (every reference of the leg) with the first such day, the worst balance and its day, the balance at the end; no rows - nothing is wrong. 'pivot' - a turnover laid across the key 'cols': rows - the groups picked, a column per value of the key (a bucket of the period for a key of time, every one, moved or not), a cell - one number of one measure, both picked by the user: start, end - the balance at the edges of the cell's window, in, out - what came in and went out within it, net = in - out; the edge column - the total, or across time for start and end the balance at the other end of the period. At most 31 columns of the key - else 'UI:@[Report.Error.TooWide]'.",
             "type": "string",
-            "enum": [ "turnover", "trialBalance", "chessboard", "accountTurnover", "accountSchema", "accountEntries", "accountCard", "balanceCheck" ]
+            "enum": [ "turnover", "trialBalance", "chessboard", "accountTurnover", "accountSchema", "accountEntries", "accountCard", "balanceCheck", "pivot" ]
         },
         "surface": {
             "type": "string",
-            "description": "The shape this report reads: a journal for 'turnover' ('/journal/stock'), a ledger for 'trialBalance', 'chessboard', 'accountTurnover', 'accountSchema', 'accountEntries', 'accountCard' and 'balanceCheck' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
+            "description": "The shape this report reads: a journal for 'turnover' and 'pivot' ('/journal/stock'), a ledger for 'trialBalance', 'chessboard', 'accountTurnover', 'accountSchema', 'accountEntries', 'accountCard' and 'balanceCheck' ('/ledger/national'). Not 'table' or 'storage': a report owns no rows and inherits no declaration."
         },
         "groups": {
-            "description": "Dimensions offered for grouping, resolved into the surface at build. Order here is order in the taskpad - there is no 'order' key. A key of time on a turnover: Date.Day, Date.Month, Date.Quarter, Date.Year - the surface's Date cut into buckets.",
+            "description": "Dimensions offered for grouping, resolved into the surface at build. Order here is order in the taskpad - there is no 'order' key. A key of time on a turnover and a pivot: Date.Day, Date.Month, Date.Quarter, Date.Year - the surface's Date cut into buckets.",
             "type": "array",
             "items": { "type": "string" }
+        },
+        "cols": {
+            "description": "A pivot's key across the columns, fixed by the author: a reference of the surface ('Store') or a key of time ('Date.Month'). Not in 'groups' as well.",
+            "type": "string"
         },
         "filters": {
             "description": "Dimensions offered for filtering. Resolved and ordered as 'groups'.",
@@ -107,6 +134,11 @@
                 "data": {
                     "type": "array",
                     "items": { "type": "string" }
+                },
+                "cell": {
+                    "description": "What a pivot's cell holds on open: 'start', 'end' - a balance at an edge of its window; 'in', 'out' - what came in, went out within it; 'net' - in - out. The user picks another.",
+                    "type": "string",
+                    "enum": [ "start", "in", "out", "net", "end" ]
                 }
             }
         },

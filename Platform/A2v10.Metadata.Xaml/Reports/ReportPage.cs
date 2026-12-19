@@ -39,6 +39,7 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
             ReportType.AccountEntries => new AccountEntriesReportPage(endpoint.Report, label, grouping, endpoint.Surface),
             ReportType.AccountCard => new AccountCardReportPage(endpoint.Report, label, grouping, endpoint.Surface),
             ReportType.BalanceCheck => new BalanceCheckReportPage(endpoint.Report, label, grouping, endpoint.Surface),
+            ReportType.Pivot => new PivotReportPage(endpoint.Report, label, grouping),
             _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
         };
     }
@@ -275,7 +276,8 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
         };
     }
 
-    private Grid CreateDataPane()
+    // the measures the type lets the user choose, a tick each
+    protected virtual Grid CreateDataPane()
     {
         var cmdUp = new BindCmd()
         {

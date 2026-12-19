@@ -137,6 +137,7 @@
 @Report.Error.AtLeastGroup=Seleccione al menos una agrupación
 @Report.Error.AtLeastData=Seleccione al menos un indicador
 @Report.Error.FilterRequired=Seleccione un valor para el filtro obligatorio
+@Report.Error.TooWide=Demasiadas columnas para el informe
 @Period=Periodo
 @Grouping=Agrupación
 @Data=Indicadores
@@ -147,6 +148,10 @@
 @TurnOver.In=Entradas
 @TurnOver.Out=Salidas
 @TurnOver.End=Saldo final
+;
+; Pivot: what a cell holds (start, in, out, end are the turnover's)
+@Pivot.Net=Variación
+@Pivot.Cell=En la celda
 ;
 ; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
 @Date.Day=Día

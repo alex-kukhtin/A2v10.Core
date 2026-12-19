@@ -43,34 +43,45 @@ internal class TurnoverReportBuilder(IServiceProvider serviceProvider, ReportMet
 
     internal override IEnumerable<String> RowNumbers => _grouping.Data.SelectMany(d => _forms.Select(f => $"{f}{d.Column}"));
 
-    protected override String CreateBodySql()
+    // the sign of a row of the surface: what came in, what went out
+    protected String Dir => _source.AllColumns().Single(c => c.Type == ColumnType.Direction).Name;
+
+    protected static String List(IEnumerable<String> items) => String.Join(", ", items);
+
+    // an insert by position: the columns and the values from one list, so the two cannot part
+    protected static String Insert(IEnumerable<(String Column, String Value)> columns, String rest) => $"""
+        insert into #tmpturn({List(columns.Select(c => $"[{c.Column}]"))})
+        select {List(columns.Select(c => c.Value))}
+        {rest};
+        """;
+
+    protected static IEnumerable<(String, String)> Groups(IEnumerable<ReportItemMetadata> items, Func<ReportItemMetadata, String> value) =>
+        items.Select(g => (g.Field, value(g)));
+
+    /* A number #tmpturn sums three ways - before @From, in and out within the period - and its type: a measure of
+     * the surface, or what a type adds to it (a count of rows, PivotReportBuilder).
+     */
+    protected sealed record TurnNumber(String Field, String SqlType, String Start, String In, String Out);
+
+    protected IEnumerable<TurnNumber> MeasureNumbers() => _grouping.Data.Select(d => new TurnNumber(d.Field, SqlType(d),
+        $"sum(j.[{d.Column}] * j.[{Dir}])",
+        $"sum(case when j.[{Dir}] = 1 then j.[{d.Column}] else 0 end)",
+        $"sum(case when j.[{Dir}] = -1 then j.[{d.Column}] else 0 end)"));
+
+    protected static IEnumerable<(String, String)> Zeros(IEnumerable<TurnNumber> numbers) =>
+        numbers.SelectMany(n => new[] { ($"Start{n.Field}", "0"), ($"In{n.Field}", "0"), ($"Out{n.Field}", "0") });
+
+    /* #tmpturn over the items picked: a row per key with the balance before @From and no bucket, a row per key and
+     * bucket with the movement of the period.
+     */
+    protected String TurnRowsSql(IReadOnlyList<ReportItemMetadata> items, IReadOnlyList<TurnNumber> numbers)
     {
-        var groups = _grouping.Grouping;
-        var keys = groups.Where(g => g.Time == null).ToList();
-        var times = groups.Where(g => g.Time != null).ToList();
-        var data = _grouping.Data;
-        var dir = _source.AllColumns().Single(c => c.Type == ColumnType.Direction).Name;
+        var keys = items.Where(g => g.Time == null).ToList();
         var where = _grouping.SqlWhereClause("j");
-
-        String List(IEnumerable<String> items) => String.Join(", ", items);
-        String Keys(IEnumerable<ReportItemMetadata> items) => List(items.Select(g => $"[{g.Field}] = {ReportGrouping.KeyOf(g, "j")}"));
-        String GroupBy(IEnumerable<ReportItemMetadata> items) => items.Any() ? $"group by {List(items.Select(g => ReportGrouping.KeyOf(g, "j")))}" : String.Empty;
-        // an empty key is a key too: 'not specified' is a node
-        String Equal(String left, String right) => $"({left} = {right} or {left} is null and {right} is null)";
-
-        // an insert by position: the columns and the values from one list, so the two cannot part
-        String Insert(IEnumerable<(String Column, String Value)> columns, String rest) => $"""
-            insert into #tmpturn({List(columns.Select(c => $"[{c.Column}]"))})
-            select {List(columns.Select(c => c.Value))}
-            {rest};
-            """;
-        IEnumerable<(String, String)> Numbers(Func<ReportItemMetadata, String> start, Func<ReportItemMetadata, String> @in, Func<ReportItemMetadata, String> @out) =>
-            data.SelectMany(d => new[] { ($"Start{d.Field}", start(d)), ($"In{d.Field}", @in(d)), ($"Out{d.Field}", @out(d)) });
-        IEnumerable<(String, String)> Groups(IEnumerable<ReportItemMetadata> items, Func<ReportItemMetadata, String> value) =>
-            items.Select(g => (g.Field, value(g)));
+        String GroupBy(IEnumerable<ReportItemMetadata> list) => list.Any() ? $"group by {List(list.Select(g => ReportGrouping.KeyOf(g, "j")))}" : String.Empty;
 
         var startRows = Insert(
-            Groups(keys, g => ReportGrouping.KeyOf(g, "j")).Concat(Numbers(d => $"sum(j.[{d.Column}] * j.[{dir}])", _ => "0", _ => "0")),
+            Groups(keys, g => ReportGrouping.KeyOf(g, "j")).Concat(numbers.SelectMany(n => new[] { ($"Start{n.Field}", n.Start), ($"In{n.Field}", "0"), ($"Out{n.Field}", "0") })),
             $"""
             from {_source.SqlTableName} j
             where @Run = 1 and j.[Date] < @From{where}
@@ -79,14 +90,51 @@ internal class TurnoverReportBuilder(IServiceProvider serviceProvider, ReportMet
             """);
 
         var movementRows = Insert(
-            Groups(groups, g => ReportGrouping.KeyOf(g, "j")).Concat(Numbers(_ => "0",
-                d => $"sum(case when j.[{dir}] = 1 then j.[{d.Column}] else 0 end)",
-                d => $"sum(case when j.[{dir}] = -1 then j.[{d.Column}] else 0 end)")),
+            Groups(items, g => ReportGrouping.KeyOf(g, "j")).Concat(numbers.SelectMany(n => new[] { ($"Start{n.Field}", "0"), ($"In{n.Field}", n.In), ($"Out{n.Field}", n.Out) })),
             $"""
             from {_source.SqlTableName} j
             where @Run = 1 and j.[Date] >= @From and j.[Date] < @end{where}
-            {GroupBy(groups)}
+            {GroupBy(items)}
             """);
+
+        return $"""
+            drop table if exists #tmpturn;
+            create table #tmpturn({List(items.Select(g => CreateField(g)).Concat(numbers.SelectMany(n => new[] { $"[Start{n.Field}] {n.SqlType}", $"[In{n.Field}] {n.SqlType}", $"[Out{n.Field}] {n.SqlType}" })))});
+
+            {startRows}
+
+            {movementRows}
+            """;
+    }
+
+    /* The start of a node of the rollup R: a node with a bucket takes the start of its partition (the same keys,
+     * the same groups rolled up) plus the movement of the buckets before its own; 'moved' is that movement of a row.
+     * 'fixedWhen' - when a node has a bucket; null - it always has one.
+     */
+    protected static String Opening(String field, String moved, IEnumerable<String> partition, IReadOnlyList<String> order, String? fixedWhen)
+    {
+        if (order.Count == 0)
+            return $"R.[Start{field}]";
+        var window = $"isnull(sum(R.[Start{field}] + {moved}) over (partition by {List(partition)} order by {List(order)} rows between unbounded preceding and 1 preceding), 0)";
+        return fixedWhen == null ? window : $"""
+            case when {fixedWhen}
+                then {window}
+                else R.[Start{field}] end
+            """;
+    }
+
+    protected override String CreateBodySql()
+    {
+        var groups = _grouping.Grouping;
+        var keys = groups.Where(g => g.Time == null).ToList();
+        var times = groups.Where(g => g.Time != null).ToList();
+        var data = _grouping.Data;
+        var where = _grouping.SqlWhereClause("j");
+        List<TurnNumber> numbers = [.. MeasureNumbers()];
+
+        String Keys(IEnumerable<ReportItemMetadata> items) => List(items.Select(g => $"[{g.Field}] = {ReportGrouping.KeyOf(g, "j")}"));
+        // an empty key is a key too: 'not specified' is a node
+        String Equal(String left, String right) => $"({left} = {right} or {left} is null and {right} is null)";
 
         /* A key below a time key: every key with rows before the window of its node ends, under every bucket that
          * moved within the node above it. Checked level by level, as the tree is read from the top.
@@ -121,7 +169,7 @@ internal class TurnoverReportBuilder(IServiceProvider serviceProvider, ReportMet
                 }
             }
             return Insert(
-                Groups(keys, g => $"k.[{g.Field}]").Concat(Groups(times, g => $"b.[{g.Field}]")).Concat(Numbers(_ => "0", _ => "0", _ => "0")),
+                Groups(keys, g => $"k.[{g.Field}]").Concat(Groups(times, g => $"b.[{g.Field}]")).Concat(Zeros(numbers)),
                 $"""
                 from (select distinct {Keys(keys)} from {_source.SqlTableName} j where @Run = 1 and j.[Date] < @end{where}) k
                     cross join (select distinct {Keys(times)} from {_source.SqlTableName} j where @Run = 1 and j.[Date] >= @From and j.[Date] < @end{where}) b
@@ -129,26 +177,15 @@ internal class TurnoverReportBuilder(IServiceProvider serviceProvider, ReportMet
                 """);
         }
 
-        var markers = List(groups.Select(g => $"R.[{g.Field}Grp]"));
+        var markers = groups.Select(g => $"R.[{g.Field}Grp]");
         var timeFixed = String.Join(" or ", times.Select(t => $"R.[{t.Field}Grp] = 0"));
-        var partition = List(keys.Select(g => $"R.[{g.Field}]").Append(markers));
-        String Start(ReportItemMetadata d) => times.Count == 0
-            ? $"R.[Start{d.Field}]"
-            : $"""
-                case when {timeFixed}
-                    then isnull(sum(R.[Start{d.Field}] + R.[In{d.Field}] - R.[Out{d.Field}]) over (partition by {partition} order by {List(times.Select(t => $"R.[{t.Field}]"))} rows between unbounded preceding and 1 preceding), 0)
-                    else R.[Start{d.Field}] end
-                """;
+        var partition = keys.Select(g => $"R.[{g.Field}]").Concat(markers);
+        List<String> order = [.. times.Select(t => $"R.[{t.Field}]")];
         // a time key fixed and empty is the balance at @From, not a bucket
         var shown = String.Concat(times.Select(t => $" and (T.[{t.Field}Grp] = 1 or T.[{t.Field}] is not null)"));
 
         return $"""
-        drop table if exists #tmpturn;
-        create table #tmpturn({List(groups.Select(g => CreateField(g)).Concat(data.SelectMany(d => new[] { CreateField(d, "Start"), CreateField(d, "In"), CreateField(d, "Out") })))});
-
-        {startRows}
-
-        {movementRows}
+        {TurnRowsSql(groups, numbers)}
 
         {DenseRows()}
 
@@ -163,7 +200,7 @@ internal class TurnoverReportBuilder(IServiceProvider serviceProvider, ReportMet
         ),
         T as (
             select {List(groups.Select(g => $"R.[{g.Field}], R.[{g.Field}Grp]"))},
-                {List(data.Select(d => $"[Start{d.Field}] = {Start(d)}, [In{d.Field}] = R.[In{d.Field}], [Out{d.Field}] = R.[Out{d.Field}]"))}
+                {List(data.Select(d => $"[Start{d.Field}] = {Opening(d.Field, $"R.[In{d.Field}] - R.[Out{d.Field}]", partition, order, timeFixed)}, [In{d.Field}] = R.[In{d.Field}], [Out{d.Field}] = R.[Out{d.Field}]"))}
             from R
         )
         select [RepData!TRepData!Group] = null,

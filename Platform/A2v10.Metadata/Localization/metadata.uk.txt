@@ -137,6 +137,7 @@
 @Report.Error.AtLeastGroup=Оберіть хоча б одне групування
 @Report.Error.AtLeastData=Оберіть хоча б один показник
 @Report.Error.FilterRequired=Оберіть значення обов'язкового фільтра
+@Report.Error.TooWide=Забагато колонок для звіту
 @Period=Період
 @Grouping=Групування
 @Data=Показники
@@ -147,6 +148,10 @@
 @TurnOver.In=Надходження
 @TurnOver.Out=Витрата
 @TurnOver.End=Кінцевий залишок
+;
+; Pivot: what a cell holds (start, in, out, end are the turnover's)
+@Pivot.Net=Зміна
+@Pivot.Cell=У клітинці
 ;
 ; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
 @Date.Day=День

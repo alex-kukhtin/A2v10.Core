@@ -129,11 +129,25 @@ internal class ReportGrouping
             var ditems = TypedReportItems(ReportItemKind.Data);
             Data = [.. dparam.Split('!').Join(ditems, x => x, y => y.Column, (x, y) => y)];
         }
+        if (report.Cols is { } cols)
+        {
+            Cols = CreateItem(cols, ReportItemKind.Grouping);
+            Cell = CellParam is { } asked
+                ? Enum.GetValues<PivotCell>().Cast<PivotCell?>().FirstOrDefault(c => ReportMetadata.CellName(c!.Value) == asked)
+                    ?? throw new InvalidOperationException($"Cell: '{asked}' is not a number of a cell. Known: {String.Join(", ", Enum.GetValues<PivotCell>().Select(ReportMetadata.CellName))}")
+                : report.Defaults.Cell;
+        }
     }
+
+    // the key a pivot lays across and the number its cells hold; null on every other type
+    internal ReportItemMetadata? Cols { get; }
+    internal PivotCell? Cell { get; }
 
     // the browser's text: read here, resolved against the declared items, and nowhere else
     private String? GroupParams => _prms.Get<String>("Group");
     private String? DataParams => _prms.Get<String>("Data");
+    private String? CellParam => _prms.Get<String>(CellChoice) is { Length: > 0 } cell ? cell : null;
+    internal const String CellChoice = "Cell";
 
     // the picked groups as resolved - declared names only, so the echo of '?Group=' can be SQL text
     internal String GroupColumns()
@@ -196,42 +210,49 @@ internal class ReportGrouping
         return $" and {where}";
     }
 
-    internal IEnumerable<ReportItemMetadata> TypedReportItems(ReportItemKind kind)
+    // a group and the key across the columns are one kind of item: a reference shown by its target, or a bucket
+    private ReportItemMetadata CreateItem(String name, ReportItemKind kind)
     {
-        ReportItemMetadata CreateReportItemMetadata(String name)
+        // a time key groups and nothing else: it reads the surface's Date
+        var time = kind == ReportItemKind.Grouping ? ReportTimeKey.Grain(name) : null;
+        var columnName = time == null ? name : Constants.FieldNames.Date;
+        // the baseline counts: a ledger's Sum, Acc, CorrAcc are columns of the surface too
+        var column = _surface.AllColumns().FirstOrDefault(c => c.Name == columnName)
+            ?? throw new InvalidOperationException($"Column '{columnName}' not found in surface '{_surface.Path}'");
+        Boolean isChecked = false;
+        if (kind == ReportItemKind.Grouping)
+            isChecked = _report.Defaults.Groups.Contains(name);
+        else if (kind == ReportItemKind.Data)
+            isChecked = _report.Defaults.Data.Contains(name);
+        return new ReportItemMetadata()
         {
-            // a time key groups and nothing else: it reads the surface's Date
-            var time = kind == ReportItemKind.Grouping ? ReportTimeKey.Grain(name) : null;
-            var columnName = time == null ? name : Constants.FieldNames.Date;
-            // the baseline counts: a ledger's Sum, Acc, CorrAcc are columns of the surface too
-            var column = _surface.AllColumns().FirstOrDefault(c => c.Name == columnName)
-                ?? throw new InvalidOperationException($"Column '{columnName}' not found in surface '{_surface.Path}'");
-            Boolean isChecked = false;
-            if (kind == ReportItemKind.Grouping)
-                isChecked = _report.Defaults.Groups.Contains(name);
-            else if (kind == ReportItemKind.Data)
-                isChecked = _report.Defaults.Data.Contains(name);
-            return new ReportItemMetadata()
-            {
-                Kind = kind,
-                Column = name,
-                Time = time,
-                DataType = column.Type,
-                Target = time == null && column.IsRef ? column.RefTableCheck.Storage : null,
-                // what a filter's picker browses; a group only shows its reference, and a moniker has no address to ask
-                Endpoint = kind == ReportItemKind.Filter && column.IsRef ? column.RefTableCheck.Path : null,
-                Checked = isChecked
-            };
-        }
-
-        return kind switch
-        {
-            ReportItemKind.Grouping => _report.Groups.Select(CreateReportItemMetadata),
-            ReportItemKind.Data => _report.Data.Select(CreateReportItemMetadata),
-            ReportItemKind.Filter => _report.Filters.Select(CreateReportItemMetadata),
-            _ => throw new InvalidOperationException($"Unknown kind {kind}")
+            Kind = kind,
+            Column = name,
+            Time = time,
+            DataType = column.Type,
+            Target = time == null && column.IsRef ? column.RefTableCheck.Storage : null,
+            // what a filter's picker browses; a group only shows its reference, and a moniker has no address to ask
+            Endpoint = kind == ReportItemKind.Filter && column.IsRef ? column.RefTableCheck.Path : null,
+            Checked = isChecked
         };
     }
+
+    internal IEnumerable<ReportItemMetadata> TypedReportItems(ReportItemKind kind)
+        => kind switch
+        {
+            ReportItemKind.Grouping => _report.Groups.Select(n => CreateItem(n, kind)),
+            ReportItemKind.Data => _report.Data.Select(n => CreateItem(n, kind)),
+            ReportItemKind.Filter => _report.Filters.Select(n => CreateItem(n, kind)),
+            _ => throw new InvalidOperationException($"Unknown kind {kind}")
+        };
+
+    /* The key of a node of the tree, one expression in the main set and in the cross that finds its parent by it:
+     * never null (a cross row without a parent is dropped without a word - so concat, not +), unique between levels
+     * (a duplicate keeps the first one), with grouping() in it (a 'not specified' leaf and the total over it carry
+     * the same values). 'value' and 'grouping' spell a group's value and its marker in the set at hand.
+     */
+    internal String NodeKey(Func<ReportItemMetadata, String> value, Func<ReportItemMetadata, String> grouping) =>
+        $"concat(N'[', {String.Join(", N'|', ", Grouping.Select(g => $"{value(g)}, N':', {grouping(g)}"))}, N']')";
 
     /* The picks the taskpad offers, one list per axis the type lets the user choose on: the picked ones
      * first in the order picked, then the rest. An axis the type fixes sends no list - its page shows none.

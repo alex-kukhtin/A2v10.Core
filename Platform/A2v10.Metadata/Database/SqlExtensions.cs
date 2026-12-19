@@ -127,6 +127,14 @@ internal static class SqlExtensions
      */
     internal static String UserError(String key) => $"throw 60000, N'UI:@[{key}]', 0;";
 
+    // the same refusal with what was found beside the key: THROW takes a variable, not an expression
+    internal static String UserError(String key, String detailSql) => $"""
+        begin
+            declare @userError nvarchar(2048) = N'UI:@[{key}] ' + {detailSql};
+            throw 60000, @userError, 0;
+        end
+        """;
+
     /* A parameter named after an author's column - a filter, a role, an owner - carries '$', the sigil
      * of the generated side. The platform's own parameters (@Order, @From, @Offset, @Fragment, ...) and
      * the author's names are two namespaces in one batch: a reference column called 'Order' declared

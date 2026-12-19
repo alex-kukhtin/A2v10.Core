@@ -1,0 +1,17 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"surface": "journal/stock",
+	"type": "pivot",
+	"groups": [ "Agent", "Item" ],
+	"cols": "Store",
+	"filters": [ "Agent", "Item" ],
+	"data": [ "Qty", "Sum" ],
+	"defaults": {
+		"groups": [ "Item" ],
+		"data": [ "Qty" ],
+		"cell": "end"
+	},
+	"grants": {
+		"Accountant": [ "view" ]
+	}
+}

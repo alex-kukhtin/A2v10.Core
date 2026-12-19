@@ -25,13 +25,28 @@ public enum ReportType
     AccountSchema,
     AccountEntries,
     AccountCard,
-    BalanceCheck
+    BalanceCheck,
+    Pivot
+}
+
+/* What a cell of a pivot holds: one of the numbers of a turnover's node, or their difference. start and end are
+ * a stock, a balance at an edge of the window; in, out and net a flow within it (net = in - out = end - start).
+ */
+public enum PivotCell
+{
+    Start,
+    In,
+    Out,
+    Net,
+    End
 }
 
 public sealed record ReportDefaultMetadata
 {
     public List<String> Groups { get; init; } = [];
     public List<String> Data { get; init; } = [];
+    // what a pivot opens on; the user picks another
+    public PivotCell? Cell { get; init; }
 }
 
 public sealed record ReportMetadata
@@ -47,6 +62,8 @@ public sealed record ReportMetadata
     public ReportType Type { get => DeclaredType ?? throw new InvalidOperationException("The report has no 'type'"); init => DeclaredType = value; }
     public List<String> Groups { get; init; } = [];
     public List<String> Data { get; init; } = [];
+    // the key a pivot lays across: a reference of the surface or a key of time. The author's, since it fixes the form
+    public String? Cols { get; init; }
     public ReportDefaultMetadata Defaults { get; init; } = new();
 
     /* The filters the type adds come first, ahead of the file's: everything that reads a filter - the
@@ -95,23 +112,27 @@ public sealed record ReportMetadata
      * filter it opens a breakdown with; Entries - whose turnovers lead to one; Breakdown - what they lead to;
      * Drilldown - whose row is an account's own turnover, so it breaks down by the account's analytics;
      * Time - whose groups take a key of time (Date.<grain>, ReportTimeKey): its window is the type's query.
+     * Cols - whose numbers are laid across one key the author fixes (a pivot): a turnover's node per cell, one
+     * measure, one number of it - the user picks both.
      */
     private static readonly Dictionary<ReportType, (TableKind Surface, Boolean Groups, Boolean Data, String[] Filters, String[] Required,
-        String? RowAccount, Boolean Entries, Boolean Breakdown, Boolean Drilldown, Boolean Time)> _types = new()
+        String? RowAccount, Boolean Entries, Boolean Breakdown, Boolean Drilldown, Boolean Time, Boolean Cols)> _types = new()
     {
-        [ReportType.Turnover] = (TableKind.Journal, true, true, [], [], null, false, false, false, true),
-        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, true, false, true, false),
-        [ReportType.Chessboard] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, false, false, false, false),
-        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, false, false, false),
+        [ReportType.Turnover] = (TableKind.Journal, true, true, [], [], null, false, false, false, true, false),
+        [ReportType.TrialBalance] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, true, false, true, false, false),
+        [ReportType.Chessboard] = (TableKind.Ledger, false, false, [], [], Constants.FieldNames.Acc, false, false, false, false, false),
+        [ReportType.AccountTurnover] = (TableKind.Ledger, true, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, false, false, false, false),
         [ReportType.AccountSchema] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc],
-            Constants.FieldNames.CorrAcc, true, true, false, false),
+            Constants.FieldNames.CorrAcc, true, true, false, false, false),
         [ReportType.AccountEntries] = (TableKind.Ledger, false, false,
-            [Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc], [Constants.FieldNames.Acc], null, false, true, false, false),
-        [ReportType.AccountCard] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, true, false, false),
-        [ReportType.BalanceCheck] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [], null, false, false, false, false),
+            [Constants.FieldNames.Acc, Constants.FieldNames.CorrAcc], [Constants.FieldNames.Acc], null, false, true, false, false, false),
+        [ReportType.AccountCard] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [Constants.FieldNames.Acc], null, false, true, false, false, false),
+        [ReportType.BalanceCheck] = (TableKind.Ledger, false, false, [Constants.FieldNames.Acc], [], null, false, false, false, false, false),
+        [ReportType.Pivot] = (TableKind.Journal, true, true, [], [], null, false, false, false, true, true),
     };
 
     internal Boolean ChoosesGroups => _types[Type].Groups;
+    internal Boolean LaysAcross => _types[Type].Cols;
     internal Boolean ChoosesData => _types[Type].Data;
     internal String RowAccount => _types[Type].RowAccount ?? throw new InvalidOperationException($"A '{TypeName}' report has no row per account");
     internal static ReportType[] Breakdowns => [.. _types.Where(t => t.Value.Breakdown).Select(t => t.Key)];
@@ -136,7 +157,7 @@ public sealed record ReportMetadata
         if (DeclaredType == null)
             throw new InvalidOperationException(
                 $"{file}: 'type' is not written. A report is one of {String.Join(", ", _types.Keys.Select(t => $"'{Camel(t)}'"))}");
-        var (kind, groups, data, typeFilters, _, _, entries, _, drilldown, time) = _types[Type];
+        var (kind, groups, data, typeFilters, _, _, entries, _, drilldown, time, cols) = _types[Type];
         if (surface.Kind != kind)
             throw new InvalidOperationException(
                 $"{file}: a '{TypeName}' report reads a {Lower(kind)}, and surface {surface.Path} is a {Lower(surface.Kind)}");
@@ -153,6 +174,33 @@ public sealed record ReportMetadata
         if (!time && Groups.FirstOrDefault(g => ReportTimeKey.Grain(g) != null) is { } timeKey)
             throw new InvalidOperationException(
                 $"{file}: groups: '{timeKey}' on a '{TypeName}' report. A key of time breaks down {Names(_types.Where(t => t.Value.Time).Select(t => t.Key))}");
+        var across = Names(_types.Where(t => t.Value.Cols).Select(t => t.Key));
+        if (!cols && (Cols != null || Defaults.Cell != null))
+            throw new InvalidOperationException(
+                $"{file}: '{(Cols != null ? "cols" : "defaults.cell")}' on a '{TypeName}' report. Numbers are laid across a key by {across}");
+        if (cols)
+        {
+            if (Cols == null)
+                throw new InvalidOperationException(
+                    $"{file}: a '{TypeName}' report has no 'cols'. It lays its numbers across one key: a reference of the surface or Date.Day, Date.Month, Date.Quarter, Date.Year");
+            if (ReportTimeKey.Grain(Cols) == null)
+            {
+                var column = surface.AllColumns().FirstOrDefault(c => c.Name == Cols)
+                    ?? throw new InvalidOperationException($"{file}: cols: '{Cols}' not found in surface '{surface.Path}'");
+                if (!column.IsRef)
+                    throw new InvalidOperationException(
+                        $"{file}: cols: '{Cols}' is not a reference. A column is a value of a dimension or a bucket of time");
+            }
+            if (Groups.Contains(Cols))
+                throw new InvalidOperationException(
+                    $"{file}: cols: '{Cols}' is in 'groups' too. A key is laid along the rows or across them, not both");
+            if (Defaults.Cell == null)
+                throw new InvalidOperationException(
+                    $"{file}: a '{TypeName}' report has no 'defaults.cell'. The user picks what a cell holds; the report opens on one of {String.Join(", ", Enum.GetValues<PivotCell>().Select(c => $"'{CellName(c)}'"))}");
+            if (Defaults.Data.Count != 1)
+                throw new InvalidOperationException(
+                    $"{file}: defaults.data: a '{TypeName}' report opens on one measure, the user picks another");
+        }
         if (Entries.Count > 0 && !entries)
             throw new InvalidOperationException(
                 $"{file}: 'entries' on a '{TypeName}' report. Its numbers lead nowhere; a turnover is broken down from {Names(_types.Where(t => t.Value.Entries).Select(t => t.Key))}");
@@ -187,6 +235,8 @@ public sealed record ReportMetadata
     // as the file spells it: camelCase, the way every word of the format is written
     internal String TypeName => Camel(Type);
     private static String Camel(ReportType type) => $"{Char.ToLowerInvariant(type.ToString()[0])}{type.ToString()[1..]}";
+    // the file, the url and the model write a cell's number lowercase, as the file writes every word
+    internal static String CellName(PivotCell cell) => cell.ToString().ToLowerInvariant();
 
     private static String Lower(TableKind kind) => kind.ToString().ToLowerInvariant();
 }

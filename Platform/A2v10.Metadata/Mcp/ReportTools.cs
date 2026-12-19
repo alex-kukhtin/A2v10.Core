@@ -32,12 +32,16 @@ internal sealed record McpDimension(String Name, String Type,
     public Boolean? Required { get; init; }
 }
 
+// one of a few the screen picks (ReportChoice): report_query takes it in 'choose', the default when not given
+internal sealed record McpChoice(String Name, IReadOnlyList<String> Values, String Default);
+
 internal sealed record McpReportInfo(IReadOnlyList<McpDimension> GroupBy, IReadOnlyList<McpDimension> Filter,
-    IReadOnlyList<McpMeasure> Measures, String Reading);
+    IReadOnlyList<McpMeasure> Measures,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<McpChoice>? Choices, String Reading);
 
 // a row: its groups as the builder names them ({ Id, Name }, not localized), its numbers, its details
 internal sealed record ReportRows(ExpandoObject Query, IReadOnlyList<String> Groups, IReadOnlyList<String> Numbers,
-    List<ExpandoObject> Rows, ExpandoObject? Summary, ExpandoObject? Filter);
+    IReadOnlyList<String> Details, IReadOnlyList<String> Choices, List<ExpandoObject> Rows, ExpandoObject? Summary, ExpandoObject? Filter);
 
 /* A report as the screen runs it: what its type means lives with its builder, so these tools never ask the type
  * or what the report reads. The storage under a report is no business of the model's.
@@ -65,9 +69,12 @@ internal static class McpReport
         var query = RecordQueryTool.Conditions(args, endpoint.Surface, filters);
         query.Set("Group", String.Join('!', Groups(args, endpoint.Report.Groups, report)));
         query.Set("Data", String.Join('!', endpoint.Report.Data));
+        var builder = await BuilderAsync(endpoint, services, metadata);
+        // a choice overrides: a measure picked one of is not the list
+        foreach (var (name, value) in Choose(args, builder.Choices, report))
+            query.Set(name, value);
         query.Set("Run", "true");
 
-        var builder = await BuilderAsync(endpoint, services, metadata);
         var root = (await builder.LoadReportModelAsync(null, query)).Root;
 
         // read after the load: what a row is per is what the query was built for
@@ -76,8 +83,29 @@ internal static class McpReport
 
         var total = root.Get<ExpandoObject>(Total);
         List<ExpandoObject> rows = total == null ? [] : [.. Leaves(total, builder.RowDepth).Select(node => Row(node, builder, groups, numbers))];
-        return new ReportRows(query, groups, numbers, rows, total == null ? null : Numbers(total, new ExpandoObject(), [.. builder.SummaryNumbers]),
-            root.Get<ExpandoObject>(Filter));
+        return new ReportRows(query, groups, numbers, [.. builder.RowDetails], [.. builder.Choices.Select(c => c.Name)], rows,
+            total == null ? null : Numbers(total, new ExpandoObject(), [.. builder.SummaryNumbers]), root.Get<ExpandoObject>(Filter));
+    }
+
+    /* Every choice of the screen gets a value: the one asked, or the one the report opens on. A name or a value
+     * outside report_info's is a typo, refused with the list - the builder would refuse a value without it.
+     */
+    static IEnumerable<(String Name, String Value)> Choose(JsonElement args, IReadOnlyList<ReportChoice> choices, String report)
+    {
+        var asked = args.TryGetProperty("choose", out var choose) && choose.ValueKind == JsonValueKind.Object
+            ? choose.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : p.Value.ToString())
+            : [];
+        if (asked.Keys.FirstOrDefault(n => choices.All(c => c.Name != n)) is { } unknown)
+            throw new InvalidOperationException(choices.Count == 0
+                ? $"'choose': '{report}' has nothing to choose"
+                : $"'choose': '{report}' has no '{unknown}'. Known: {String.Join(", ", choices.Select(c => c.Name))}");
+        foreach (var choice in choices)
+        {
+            var value = asked.GetValueOrDefault(choice.Name) ?? choice.Default;
+            if (!choice.Values.Contains(value))
+                throw new InvalidOperationException($"'choose': '{choice.Name}' is one of {String.Join(", ", choice.Values)}, not '{value}'");
+            yield return (choice.Name, value);
+        }
     }
 
     /* The builder drops a name it does not know, so a typo here grouped by the rest without a word; with
@@ -130,6 +158,7 @@ internal sealed class ReportInfoTool(IReadOnlyList<McpEntity> reports, IReadOnly
         What can be asked of a report, and nothing else can: groupBy - what its rows can be broken down by (empty - the rows are fixed); filter - what they can be restricted by; measures - the numbers; reading - what a row of this report holds and how to read it.
         A dimension has a type; 'catalog' names the catalog whose records it takes: catalog_query finds the ids report_query filters by; 'codeset' - codeset_query finds the codes; 'values' - the codes themselves. A filter with 'required' must be given: report_query is refused without it.
         A measure has a type; description when the name is not enough.
+        choices - what else the screen picks, one value each: report_query takes it in 'choose'; without it, the default.
         """;
     public JsonElement InputSchema => RecordTool.Schema(Constants.SchemaNames.Report, reports);
     public String[]? Roles => null;
@@ -157,8 +186,9 @@ internal sealed class ReportInfoTool(IReadOnlyList<McpEntity> reports, IReadOnly
         McpDimension Filter(String name) =>
             Dimension(name) with { Required = endpoint.Report.Required.Contains(name) ? true : null };
 
+        IReadOnlyList<McpChoice> choices = [.. builder.Choices.Select(c => new McpChoice(c.Name, c.Values, c.Default))];
         return new McpReportInfo([.. endpoint.Report.Groups.Select(Dimension)], [.. endpoint.Report.Filters.Select(Filter)],
-            [.. builder.Measures.Select(Measure)], builder.Reading);
+            [.. builder.Measures.Select(Measure)], choices.Count == 0 ? null : choices, builder.Reading);
     }
 }
 
@@ -178,6 +208,7 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
         How much there is: the report, computed by the server. The only source of such a number: never add up documents or rows of a page.
         report_info says what this report can do and how to read its rows.
         groupBy - from report_info, at least one when it lists any, in order.
+        choose - { name: value } of report_info's choices; one not given is its default.
         filter: Period - { From, To } as yyyy-MM-dd; a dimension from report_info - an id. No condition - no restriction: no Period is all the data.
         The answer: rows - one page; total - how many rows there are; summary - the numbers over all rows, not only the page; filter, groupBy, sort, desc, take, skip - what was applied.
         url - an absolute link that opens this report in the application, with these conditions: give it to the user when they want to see it.
@@ -191,6 +222,7 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
     public JsonElement InputSchema => RecordTool.Schema(Constants.SchemaNames.Report, reports, new
     {
         groupBy = new { type = "array", items = new { type = "string" }, description = "From report_info, in order" },
+        choose = new { type = "object", description = "One value per choice of report_info, by its name" },
         filter = new { type = "object", description = "The conditions, in the form the answer's 'filter' has" },
         sort = new { type = "string", description = "A number as the rows name it, or a name of groupBy" },
         desc = new { type = "boolean", description = "Descending" },
@@ -203,10 +235,18 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
     {
         var entity = McpArgs.Entity(reports, McpArgs.Text(args, Constants.SchemaNames.Report), Constants.SchemaNames.Report);
         var endpoint = await metadata.GetReportEndpointAsync(null, entity.Schema, entity.Table);
-        var (query, groups, numbers, rows, summary, filter) = await McpReport.RowsAsync(endpoint, entity.Name, args, services, metadata);
+        var (query, groups, numbers, details, choices, rows, summary, filter) = await McpReport.RowsAsync(endpoint, entity.Name, args, services, metadata);
         foreach (var row in rows)
+        {
             foreach (var group in groups)
                 row.Set(group, Reference(row.Get<ExpandoObject>(group), McpReport.Column(endpoint, group)));
+            // an element of a cross names its column as a group names its value: a key may stand for the name
+            foreach (var detail in details)
+                if (row.Get<Object>(detail) is IEnumerable<Object> elements)
+                    foreach (var element in elements.OfType<ExpandoObject>())
+                        if (element.Get<String>(Constants.FieldNames.Name) is { } name)
+                            element.Set(Constants.FieldNames.Name, localizer.Localize(name) ?? name);
+        }
 
         var sort = args.TryGetProperty("sort", out var sortBy) ? sortBy.GetString() : null;
         if (sort != null && !groups.Concat(numbers).Contains(sort))
@@ -221,7 +261,7 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
             Total = rows.Count,
             Summary = summary,
             Filter = Echo(filter, query, endpoint.Report.Filters),
-            Url = Url(endpoint, query),
+            Url = Url(endpoint, query, choices),
             GroupBy = groups,
             Sort = sort,
             Desc = desc,
@@ -234,9 +274,9 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
      * the report reads get on the address - a condition is the model's text. Absolute: relative to the client it is a dead link.
      * The application's own address, not the MCP server's: the two may stand on different hosts.
      */
-    String Url(ReportEndpointMetadata endpoint, ExpandoObject query)
+    String Url(ReportEndpointMetadata endpoint, ExpandoObject query, IReadOnlyList<String> choices)
     {
-        var pairs = endpoint.Report.Filters.Concat([Constants.QueryNames.From, Constants.QueryNames.To, "Group", "Data", "Run"])
+        var pairs = endpoint.Report.Filters.Concat([Constants.QueryNames.From, Constants.QueryNames.To, "Group", "Data", .. choices.Except(["Data"]), "Run"])
             .Select(name => (name, value: query.Get<Object>(name)?.ToString()))
             .Where(p => !String.IsNullOrEmpty(p.value))
             .Select(p => $"{p.name}={Uri.EscapeDataString(p.value!)}");

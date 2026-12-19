@@ -15,6 +15,9 @@ using A2v10.Infrastructure;
 
 namespace A2v10.Metadata;
 
+// one of a few the screen picks: its name in the url and the echo, what it may be, what the report opens on
+internal sealed record ReportChoice(String Name, IReadOnlyList<String> Values, String Default);
+
 internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, ReportMetadata report, TableMetadata source, AppPlatformId platformId)
 {
     protected IServiceProvider _serviceProvider = serviceProvider;
@@ -34,14 +37,13 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     // a report only reads
     protected String GateSql() => UseGrants ? Gate.View.Sql(Path) : String.Empty;
 
-    internal String CreateField(ReportItemMetadata item, String? prefix = null)
-    {
-        // TODO : PlatformId DataType
+    internal String CreateField(ReportItemMetadata item, String? prefix = null) => $"[{prefix}{item.Field}] {SqlType(item)}";
 
+    // a temporary table cannot use the alias type: platformid is its base
+    protected String SqlType(ReportItemMetadata item)
+    {
         var dt = item.DataType.ToSqlDataType();
-        if (dt == "platformid")
-            dt = platformId.SqlTypeName;
-        return $"[{prefix}{item.Field}] {dt}";
+        return dt == "platformid" ? platformId.SqlTypeName : dt;
     }
 
     // a filter is a reference: typed as its key, empty is 'not picked' - the WHERE reads null as no filter
@@ -101,6 +103,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
         ReportType.AccountEntries => new AccountEntriesReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.AccountCard => new AccountCardReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         ReportType.BalanceCheck => new BalanceCheckReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
+        ReportType.Pivot => new PivotReportBuilder(serviceProvider, endpoint.Report, endpoint.Surface, platformId) { Path = endpoint.Path, UseGrants = useGrants },
         _ => throw new NotImplementedException($"Invalid Report type '{endpoint.Report.Type}' for {endpoint.Path}")
     };
 
@@ -155,14 +158,23 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
 
         {CreateBodySql()}
 
-        select [Filter!TFilter!Object] = null, {filterSql}{groupSql}
+        select [Filter!TFilter!Object] = null, {filterSql}{groupSql}{String.Concat(Choices.Select(c => $"[{c.Name}] = N'{Picked(c)}', "))}
             [Period.From!TPeriod!] = @From, [Period.To!TPeriod!] = @To, Run = @Run, Tab = @Tab;
 
         {_grouping.FilterMapsSql()}
 
-        {_grouping.RepInfoSql(_report.ChoosesGroups, _report.ChoosesData)}
+        {_grouping.RepInfoSql(_report.ChoosesGroups, _report.ChoosesData && Choices.All(c => c.Name != DataChoice))}
         """;
     }
+
+    /* What the screen picks one of, beside the groups and the filters: the name the url and the echo carry it by,
+     * the values, the one the run was built for. The page binds the echo, report_info lists them, report_query takes
+     * them by name - so none of the three asks the type. A measure picked one of is a choice too, and then no list
+     * of measures is offered. A value is a declared name, so the echo can be SQL text.
+     */
+    internal virtual IReadOnlyList<ReportChoice> Choices => [];
+    protected virtual String Picked(ReportChoice choice) => choice.Default;
+    internal const String DataChoice = "Data";
 
     /* What a type means to the model, the third half beside the query and the page. Here and not in the tools
      * so that they never ask the type; abstract, so a fourth type does not build without it.
@@ -213,7 +225,9 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
             }
             filter.Group = group;
             """ : String.Empty;
-        var data = _report.ChoosesData ? """
+        // a choice is sent as it stands in the echo: one value, no list to collect
+        var picks = String.Concat(Choices.Select(c => $"filter.{c.Name} = repFilter.{c.Name};\n"));
+        var data = _report.ChoosesData && Choices.All(c => c.Name != DataChoice) ? """
             let datinfo = this.DataInfo.filter(f => f.Checked).map(f => f.Id).join('!');
             if (!datinfo) {
                 ctrl.$alert(`@[Report.Error.AtLeastData]`);
@@ -236,6 +250,7 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
             };
             {{groups}}
             {{data}}
+            {{picks}}
             """;
 
         return $$"""

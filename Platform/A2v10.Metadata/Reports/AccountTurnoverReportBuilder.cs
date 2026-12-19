@@ -53,14 +53,6 @@ internal class AccountTurnoverReportBuilder(IServiceProvider serviceProvider, Re
         }
         """;
 
-    /* The key of a node, one expression in the main set and in the cross that finds its parent by it:
-     * never null (a cross row without a parent is dropped without a word - so concat, not +), unique
-     * between levels (a duplicate keeps the first one), with grouping() in it (a 'not specified' leaf
-     * and the total over it carry the same values).
-     */
-    private String NodeKey(Func<String, String> value, Func<String, String> grouping) =>
-        $"concat(N'[', {String.Join(", N'|', ", _grouping.Grouping.Select(g => $"{value(g.Column)}, N':', {grouping(g.Column)}"))}, N']')";
-
     protected override String CreateBodySql()
     {
         var sum = Constants.FieldNames.Sum;
@@ -74,7 +66,7 @@ internal class AccountTurnoverReportBuilder(IServiceProvider serviceProvider, Re
 
         String Cross(String name, Int32 side) => $"""
             select [!T{name}!CrossArray] = null, [Key!!Key] = j.[{corrAcc}], [Sum] = sum(j.[{sum}]),
-                [!TRepData.{name}!ParentId] = {NodeKey(g => $"j.[{g}]", g => $"grouping(j.[{g}])")}
+                [!TRepData.{name}!ParentId] = {_grouping.NodeKey(g => $"j.[{g.Column}]", g => $"grouping(j.[{g.Column}])")}
             from {_source.SqlTableName} j
             where {where} and j.[Date] >= @From and j.[{inOut}] = {side} and j.[{corrAcc}] is not null
             group by j.[{corrAcc}], {rollup}
@@ -102,7 +94,7 @@ internal class AccountTurnoverReportBuilder(IServiceProvider serviceProvider, Re
             from R inner join {ChartTableName} a on a.[Id] = {SqlExtensions.ColumnParam(Constants.FieldNames.Acc)}
             group by {nodeColumns}
         )
-        select [RepData!TRepData!Group] = null, [Id!!Id] = {NodeKey(g => $"T.[{g}]", g => $"T.[{g}Grp]")},
+        select [RepData!TRepData!Group] = null, [Id!!Id] = {_grouping.NodeKey(g => $"T.[{g.Column}]", g => $"T.[{g.Column}Grp]")},
             {_grouping.ReferenceWithGrouping()},
             T.[DtStart], T.[CtStart], T.[DtSum], T.[CtSum], T.[DtEnd], T.[CtEnd],
             [{DtCross}!T{DtCross}!CrossArray] = null, [{CtCross}!T{CtCross}!CrossArray] = null,
