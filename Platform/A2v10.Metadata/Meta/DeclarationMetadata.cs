@@ -241,8 +241,10 @@ public sealed record DeclarationMetadata
 
     public RuleMetadata Rules { get; init; } = new();
 
-    /* Not storage, so a document over a storage declares its own: each document is its own
-     * template and its own types.
+    /* Layered from 'storage' by key, the document's own winning (DatabaseMetadataProvider.MergeDeclaration):
+     * a getter on the owner reaches every document over its table, so a getter true of some of them only
+     * (a sum of rows, where a payment has none) is written on those. Each document bakes its own template
+     * and types from the merged set.
      */
     public Dictionary<String, PropertyMetadata> Properties { get; init; } = [];
 
