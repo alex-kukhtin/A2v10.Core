@@ -1,0 +1,13 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-report-json-schema.json#",
+	"surface": "journal/stock",
+	"type": "pivot",
+	"groups": [ "Item" ],
+	"cols": "Store",
+	"data": [ "Sum" ],
+	"defaults": {
+		"groups": [ "Item" ],
+		"data": [ "Sum" ],
+		"cell": "net"
+	}
+}

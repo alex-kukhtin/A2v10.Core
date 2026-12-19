@@ -149,8 +149,11 @@
 @TurnOver.Out=Расход
 @TurnOver.End=Конечный остаток
 ;
-; Pivot: what a cell holds (start, in, out, end are the turnover's)
-@Pivot.Net=Изменение
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Остаток на начало
+@Pivot.End=Остаток на конец
+@Pivot.Net=Чистое движение
+@Pivot.Data=Показатель
 @Pivot.Cell=В ячейке
 ;
 ; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket

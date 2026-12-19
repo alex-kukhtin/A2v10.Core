@@ -18,6 +18,7 @@
 @Profile.Personal=Personalización
 @Profile.Defaults=Valores predeterminados
 @Profile.Language=Idioma
+@Profile.Language.AppConfig=Como en la aplicación
 @Profile.Theme=Tema
 @Profile.Theme.Light=Claro
 @Profile.Theme.Dark=Oscuro
@@ -43,6 +44,7 @@
 @UnPost=Anular contabilización
 @Transactions=Asientos
 @BasedOn=Crear a partir de
+@Fill=Rellenar
 @Filters=Filtros
 @Autonum.Auto=Automático
 ;
@@ -53,6 +55,7 @@
 @Confirm.Delete.Folder=¿Eliminar la carpeta?
 @Confirm.Document.Post=¿Contabilizar el documento?
 @Confirm.Document.UnPost=¿Anular la contabilización del documento?
+@Confirm.Document.Fill=Las filas se rellenarán de nuevo. ¿Continuar?
 ;
 ; Validation and errors
 @Error.Required=Campo obligatorio
@@ -68,6 +71,7 @@
 @Error.Document.Deleted=El documento está eliminado y no se puede contabilizar
 @Error.Document.NotPosted=El documento no está contabilizado
 @Error.Document.AlreadyApplied=El documento está contabilizado y no se puede modificar
+@Error.Document.Void=El documento está eliminado y no se puede modificar
 @Error.Document.BasedOnNotFound=No se encontró el documento de origen
 ;
 ; Folders and tags
@@ -133,6 +137,7 @@
 @Report.Error.AtLeastGroup=Seleccione al menos una agrupación
 @Report.Error.AtLeastData=Seleccione al menos un indicador
 @Report.Error.FilterRequired=Seleccione un valor para el filtro obligatorio
+@Report.Error.TooWide=Demasiadas columnas para el informe
 @Period=Periodo
 @Grouping=Agrupación
 @Data=Indicadores
@@ -143,6 +148,23 @@
 @TurnOver.In=Entradas
 @TurnOver.Out=Salidas
 @TurnOver.End=Saldo final
+;
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Saldo inicial
+@Pivot.End=Saldo final
+@Pivot.Net=Movimiento neto
+@Pivot.Data=Medida
+@Pivot.Cell=En la celda
+;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=Día
+@Date.Month=Mes
+@Date.Quarter=Trimestre
+@Date.Year=Año
+@Quarter.1=T1
+@Quarter.2=T2
+@Quarter.3=T3
+@Quarter.4=T4
 ;
 ; Trial balance, chessboard
 @TrialBalance=Balance de comprobación
@@ -161,6 +183,11 @@
 @BalanceCheck.FirstDate=Primera infracción
 @BalanceCheck.MinDate=Peor día
 @BalanceCheck.MinBalance=Peor saldo
+;
+; Moniker - the name of a writer of journal rows: '<OpShort> № 12 від 01.12.2026' (PostStatements.MonikerName)
+@NSign=n.º
+@BySign=del
+@NoNo=s/n
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Solicitud de acceso

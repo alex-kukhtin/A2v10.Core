@@ -18,6 +18,7 @@
 @Profile.Personal=Personalization
 @Profile.Defaults=Defaults
 @Profile.Language=Language
+@Profile.Language.AppConfig=As in the application
 @Profile.Theme=Theme
 @Profile.Theme.Light=Light
 @Profile.Theme.Dark=Dark
@@ -43,6 +44,7 @@
 @UnPost=Unpost
 @Transactions=Transactions
 @BasedOn=Create based on
+@Fill=Fill
 @Filters=Filters
 @Autonum.Auto=Automatic
 ;
@@ -53,6 +55,7 @@
 @Confirm.Delete.Folder=Delete the folder?
 @Confirm.Document.Post=Post the document?
 @Confirm.Document.UnPost=Unpost the document?
+@Confirm.Document.Fill=The rows will be filled anew. Continue?
 ;
 ; Validation and errors
 @Error.Required=Required field
@@ -68,6 +71,7 @@
 @Error.Document.Deleted=The document is deleted and cannot be posted
 @Error.Document.NotPosted=The document is not posted
 @Error.Document.AlreadyApplied=The document is posted and cannot be changed
+@Error.Document.Void=The document is deleted and cannot be changed
 @Error.Document.BasedOnNotFound=The document to base on is not found
 ;
 ; Folders and tags
@@ -133,6 +137,7 @@
 @Report.Error.AtLeastGroup=Select at least one grouping
 @Report.Error.AtLeastData=Select at least one measure
 @Report.Error.FilterRequired=Select a value for the required filter
+@Report.Error.TooWide=Too many columns for the report
 @Period=Period
 @Grouping=Grouping
 @Data=Measures
@@ -143,6 +148,23 @@
 @TurnOver.In=Receipts
 @TurnOver.Out=Issues
 @TurnOver.End=Closing balance
+;
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Opening balance
+@Pivot.End=Closing balance
+@Pivot.Net=Net movement
+@Pivot.Data=Measure
+@Pivot.Cell=In a cell
+;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=Day
+@Date.Month=Month
+@Date.Quarter=Quarter
+@Date.Year=Year
+@Quarter.1=Q1
+@Quarter.2=Q2
+@Quarter.3=Q3
+@Quarter.4=Q4
 ;
 ; Trial balance, chessboard
 @TrialBalance=Trial balance
@@ -161,6 +183,11 @@
 @BalanceCheck.FirstDate=First breach
 @BalanceCheck.MinDate=Worst day
 @BalanceCheck.MinBalance=Worst balance
+;
+; Moniker - the name of a writer of journal rows: '<OpShort> № 12 від 01.12.2026' (PostStatements.MonikerName)
+@NSign=#
+@BySign=for
+@NoNo=w/n
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Access request

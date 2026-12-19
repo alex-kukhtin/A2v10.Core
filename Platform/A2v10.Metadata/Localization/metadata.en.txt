@@ -149,8 +149,11 @@
 @TurnOver.Out=Issues
 @TurnOver.End=Closing balance
 ;
-; Pivot: what a cell holds (start, in, out, end are the turnover's)
-@Pivot.Net=Net change
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Opening balance
+@Pivot.End=Closing balance
+@Pivot.Net=Net movement
+@Pivot.Data=Measure
 @Pivot.Cell=In a cell
 ;
 ; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket

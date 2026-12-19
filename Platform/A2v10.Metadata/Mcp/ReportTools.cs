@@ -84,7 +84,7 @@ internal static class McpReport
         var total = root.Get<ExpandoObject>(Total);
         List<ExpandoObject> rows = total == null ? [] : [.. Leaves(total, builder.RowDepth).Select(node => Row(node, builder, groups, numbers))];
         return new ReportRows(query, groups, numbers, [.. builder.RowDetails], [.. builder.Choices.Select(c => c.Name)], rows,
-            total == null ? null : Numbers(total, new ExpandoObject(), [.. builder.SummaryNumbers]), root.Get<ExpandoObject>(Filter));
+            total == null ? null : Numbers(total, new ExpandoObject(), [.. builder.SummaryNumbers, .. builder.SummaryDetails]), root.Get<ExpandoObject>(Filter));
     }
 
     /* Every choice of the screen gets a value: the one asked, or the one the report opens on. A name or a value
@@ -210,7 +210,8 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
         groupBy - from report_info, at least one when it lists any, in order.
         choose - { name: value } of report_info's choices; one not given is its default.
         filter: Period - { From, To } as yyyy-MM-dd; a dimension from report_info - an id. No condition - no restriction: no Period is all the data.
-        The answer: rows - one page; total - how many rows there are; summary - the numbers over all rows, not only the page; filter, groupBy, sort, desc, take, skip - what was applied.
+        The answer: rows - one page; total - how many rows there are; summary - the numbers over all rows, not only the page; filter, choose, groupBy, sort, desc, take, skip - what was applied.
+        rows - the leaves of groupBy, one per combination; a subtotal by its first groups is the same call with groupBy cut to them; summary - the total.
         url - an absolute link that opens this report in the application, with these conditions: give it to the user when they want to see it.
         What a number is made of: when report_info offers a dimension of type operation, document or moniker, group by it. An Operation names its 'document' when you can open it; without it the movement is real and the document is not open to you.
         Top N: sort by a number, desc, with take.
@@ -237,16 +238,15 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
         var endpoint = await metadata.GetReportEndpointAsync(null, entity.Schema, entity.Table);
         var (query, groups, numbers, details, choices, rows, summary, filter) = await McpReport.RowsAsync(endpoint, entity.Name, args, services, metadata);
         foreach (var row in rows)
-        {
             foreach (var group in groups)
                 row.Set(group, Reference(row.Get<ExpandoObject>(group), McpReport.Column(endpoint, group)));
-            // an element of a cross names its column as a group names its value: a key may stand for the name
+        // an element of a cross names its column as a group names its value: a key may stand for the name
+        foreach (var holder in summary == null ? rows : rows.Append(summary))
             foreach (var detail in details)
-                if (row.Get<Object>(detail) is IEnumerable<Object> elements)
+                if (holder.Get<Object>(detail) is IEnumerable<Object> elements)
                     foreach (var element in elements.OfType<ExpandoObject>())
                         if (element.Get<String>(Constants.FieldNames.Name) is { } name)
                             element.Set(Constants.FieldNames.Name, localizer.Localize(name) ?? name);
-        }
 
         var sort = args.TryGetProperty("sort", out var sortBy) ? sortBy.GetString() : null;
         if (sort != null && !groups.Concat(numbers).Contains(sort))
@@ -260,7 +260,9 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
             Rows = Ordered(rows, sort, desc, groups).Skip(skip).Take(take).ToList(),
             Total = rows.Count,
             Summary = summary,
-            Filter = Echo(filter, query, endpoint.Report.Filters),
+            Filter = Echo(filter, query, endpoint.Report.Filters, choices),
+            // a pick is not a condition: in 'filter' it read as one the model could restrict by
+            Choose = choices.Count == 0 ? null : choices.ToDictionary(c => c, c => query.Get<Object>(c)),
             Url = Url(endpoint, query, choices),
             GroupBy = groups,
             Sort = sort,
@@ -318,10 +320,10 @@ internal sealed class ReportQueryTool(IReadOnlyList<McpEntity> reports, IReadOnl
         : group?.Get<String>(Constants.FieldNames.Name);
 
     // the screen's own fields of the same object and the filters nobody set: they say nothing about what was asked
-    static ExpandoObject? Echo(ExpandoObject? filter, ExpandoObject query, List<String> declared)
+    static ExpandoObject? Echo(ExpandoObject? filter, ExpandoObject query, List<String> declared, IReadOnlyList<String> choices)
     {
         if (filter is IDictionary<String, Object?> fields)
-            foreach (var name in declared.Where(n => query.Get<Object>(n) == null).Concat(["Run", "Tab", "Group"]))
+            foreach (var name in declared.Where(n => query.Get<Object>(n) == null).Concat(["Run", "Tab", "Group", .. choices]))
                 fields.Remove(name);
         return filter;
     }

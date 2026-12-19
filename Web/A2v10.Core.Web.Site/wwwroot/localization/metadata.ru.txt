@@ -18,6 +18,7 @@
 @Profile.Personal=Персонализация
 @Profile.Defaults=Умолчания
 @Profile.Language=Язык
+@Profile.Language.AppConfig=Как в приложении
 @Profile.Theme=Тема
 @Profile.Theme.Light=Светлая
 @Profile.Theme.Dark=Тёмная
@@ -43,6 +44,7 @@
 @UnPost=Отменить проведение
 @Transactions=Проводки
 @BasedOn=Создать на основании
+@Fill=Заполнить
 @Filters=Фильтры
 @Autonum.Auto=Автоматически
 ;
@@ -53,6 +55,7 @@
 @Confirm.Delete.Folder=Удалить папку?
 @Confirm.Document.Post=Провести документ?
 @Confirm.Document.UnPost=Отменить проведение документа?
+@Confirm.Document.Fill=Строки будут заполнены заново. Продолжить?
 ;
 ; Validation and errors
 @Error.Required=Обязательное поле
@@ -68,6 +71,7 @@
 @Error.Document.Deleted=Документ удалён, провести его невозможно
 @Error.Document.NotPosted=Документ не проведён
 @Error.Document.AlreadyApplied=Документ проведён, изменить его невозможно
+@Error.Document.Void=Документ удалён, изменить его невозможно
 @Error.Document.BasedOnNotFound=Документ-основание не найден
 ;
 ; Folders and tags
@@ -133,6 +137,7 @@
 @Report.Error.AtLeastGroup=Выберите хотя бы одну группировку
 @Report.Error.AtLeastData=Выберите хотя бы один показатель
 @Report.Error.FilterRequired=Выберите значение обязательного фильтра
+@Report.Error.TooWide=Слишком много колонок для отчёта
 @Period=Период
 @Grouping=Группировка
 @Data=Показатели
@@ -143,6 +148,23 @@
 @TurnOver.In=Приход
 @TurnOver.Out=Расход
 @TurnOver.End=Конечный остаток
+;
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Остаток на начало
+@Pivot.End=Остаток на конец
+@Pivot.Net=Чистое движение
+@Pivot.Data=Показатель
+@Pivot.Cell=В ячейке
+;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=День
+@Date.Month=Месяц
+@Date.Quarter=Квартал
+@Date.Year=Год
+@Quarter.1=I кв.
+@Quarter.2=II кв.
+@Quarter.3=III кв.
+@Quarter.4=IV кв.
 ;
 ; Trial balance, chessboard
 @TrialBalance=Оборотно-сальдовая ведомость
@@ -161,6 +183,11 @@
 @BalanceCheck.FirstDate=Первое нарушение
 @BalanceCheck.MinDate=Худший день
 @BalanceCheck.MinBalance=Худший остаток
+;
+; Moniker - the name of a writer of journal rows: '<OpShort> № 12 від 01.12.2026' (PostStatements.MonikerName)
+@NSign=№
+@BySign=от
+@NoNo=б/н
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Запрос доступа

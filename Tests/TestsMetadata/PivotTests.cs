@@ -88,7 +88,18 @@ public class PivotTests
         Assert.Contains("group by rollup([Agent], [Item])", sql);
         Assert.Contains("group by [Store], rollup([Agent], [Item])", sql);
         Assert.Contains("inner join #pivot p on p.[Id] = concat(N'[', T.[Agent], N':', T.[AgentGrp], N'|', T.[Item], N':', T.[ItemGrp], N']') and p.[Shown] = 1", sql);
-        Assert.Contains("[!TRepData.Cells!ParentId] = c.[ParentId]", sql);
+        Assert.Contains("[!TRepData.Cells!ParentId] = p.[Id]", sql);
+    }
+
+    // every column on every shown row, null where no number lies: the reader fills nothing, so a key and a name are the same everywhere
+    [Fact]
+    public async Task Every_row_has_every_column()
+    {
+        var sql = await SqlAsync("stockmonths");
+
+        Assert.Contains("cross join (select distinct [DateMonth] from #cells) k", sql);
+        Assert.Contains("left join #cells c on c.[ParentId] = p.[Id] and (c.[DateMonth] = k.[DateMonth] or c.[DateMonth] is null and k.[DateMonth] is null)", sql);
+        Assert.Contains("[Key!!Key] = k.[DateMonth]", sql);
     }
 
     // an empty value of a dimension is a column: a key that is not null, the label of its NoData
@@ -97,7 +108,7 @@ public class PivotTests
     {
         var sql = await SqlAsync("stockpivot");
 
-        Assert.Contains("[Key!!Key] = isnull(cast(c.[Store] as nvarchar(255)), N'')", sql);
+        Assert.Contains("[Key!!Key] = isnull(cast(k.[Store] as nvarchar(255)), N'')", sql);
         Assert.Contains("N'@[Store.NoData]'", sql);
         Assert.Contains("@[Store.NoData]", (await BuilderAsync("stockpivot")).DataKeys());
     }
@@ -185,6 +196,21 @@ public class PivotTests
         Assert.DoesNotContain("DataInfo", months);
         Assert.Contains("'TRepData.$EdgeFirst': edgeFirst", months);
         Assert.DoesNotContain("$EdgeFirst", stores);
+    }
+
+    // the header of the cells is what they hold; the measure joins it only when the report offers a choice of one
+    [Fact]
+    public async Task The_header_names_the_measure_only_when_there_is_a_choice()
+    {
+        static async Task<String> TemplateAsync(String report) => Assert.IsType<PivotReportBuilder>(BaseReportBuilder.Create(TestHost.Services,
+            await EndpointAsync(report), new AppPlatformId(typeof(Int64)), useGrants: false)).CreateTemplate();
+        var two = await TemplateAsync("stockpivot");
+        var one = await TemplateAsync("stocksums");
+
+        Assert.Contains("const cell = { start: `@[Pivot.Start]`, in: `@[TurnOver.In]`, out: `@[TurnOver.Out]`, net: `@[Pivot.Net]`, end: `@[Pivot.End]` };", two);
+        Assert.Contains("(data[this.Filter.Data] || '').toLowerCase()", two);
+        Assert.Contains("return cell[this.Filter.Cell] || '';", one);
+        Assert.DoesNotContain("const data", one);
     }
 
     static async Task<String> RefusedAsync(ReportMetadata report)

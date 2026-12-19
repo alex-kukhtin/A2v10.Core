@@ -187,6 +187,8 @@ internal abstract class BaseReportBuilder(IServiceProvider serviceProvider, Repo
     internal virtual IEnumerable<String> SummaryNumbers => RowNumbers;
     // what a row carries besides its numbers: nothing to sort or sum by
     internal virtual IEnumerable<String> RowDetails => [];
+    // the details the total holds too (a pivot's cells: the total row of the screen); a date or a cross per row - not
+    internal virtual IEnumerable<String> SummaryDetails => [];
     // what a row is per, after the load: the depth of the tree, each level one name
     internal virtual IReadOnlyList<String> RowGroups => [.. _grouping.Grouping.Select(c => c.Column)];
     // a group's node under its field: a time key's has no dot (ReportItemMetadata.Field)

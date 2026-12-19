@@ -161,7 +161,7 @@ internal class PivotReportPage(ReportMetadata report, String label, ReportGroupi
     /* The tab of the measures: one measure, then one number of a cell, each a radio bound to the echo
      * (Filter.Data, Filter.Cell) - the template sends them as they stand.
      */
-    protected override Grid CreateDataPane()
+    protected override UIElement CreateDataPane()
     {
         static Radio Pick(String label, String value, String path) => new()
         {
@@ -169,11 +169,17 @@ internal class PivotReportPage(ReportMetadata report, String label, ReportGroupi
             CheckedValue = value,
             Bindings = b => b.SetBinding(nameof(Radio.Value), new Bind(path))
         };
-        return new Grid(_xamlServiceProvider)
+        // one measure is no choice: it stands in the header of the cells, and a lone radio asks nothing
+        var measures = _grouping.TypedReportItems(ReportItemKind.Data).ToList();
+        // the spacing of an item of the grouping tab's List (.a2-list-item: 8px 8px 8px 6px and a 4px border), so the tabs line up
+        return new StackPanel()
         {
+            Gap = GapSize.FromString("16px"),
+            Padding = Thickness.FromString("8px,8px,8px,10px"),
             Children = [
-                .. _grouping.TypedReportItems(ReportItemKind.Data).Select(d => Pick(d.LocalizeLabel(), d.Column, $"Filter.{BaseReportBuilder.DataChoice}")),
-                new Label() { Content = "@[Pivot.Cell]" },
+                .. measures.Count < 2 ? [] : measures.Select(d => (UIElementBase) Pick(d.LocalizeLabel(), d.Column, $"Filter.{BaseReportBuilder.DataChoice}"))
+                    .Prepend(new Header() { Content = "@[Pivot.Data]", Size = ControlSize.Small }),
+                new Header() { Content = "@[Pivot.Cell]", Size = ControlSize.Small },
                 .. Enum.GetValues<PivotCell>().Select(c => Pick(PivotReportBuilder.CellLabel(c), ReportMetadata.CellName(c), $"Filter.{ReportGrouping.CellChoice}"))
             ]
         };

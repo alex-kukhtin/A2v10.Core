@@ -31,6 +31,7 @@ public enum ReportType
 
 /* What a cell of a pivot holds: one of the numbers of a turnover's node, or their difference. start and end are
  * a stock, a balance at an edge of the window; in, out and net a flow within it (net = in - out = end - start).
+ * The order is the window's: the start, what moved within it, the end - the page's radios and every list of the values read it.
  */
 public enum PivotCell
 {

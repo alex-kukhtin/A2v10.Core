@@ -144,13 +144,16 @@
 @Total=Разом
 ;
 ; Turnover report
-@TurnOver.Start=Початковий залишок
+@TurnOver.Start=На початок
 @TurnOver.In=Надходження
 @TurnOver.Out=Витрата
-@TurnOver.End=Кінцевий залишок
+@TurnOver.End=На кінець
 ;
-; Pivot: what a cell holds (start, in, out, end are the turnover's)
-@Pivot.Net=Зміна
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Залишок на початок
+@Pivot.End=Залишок на кінець
+@Pivot.Net=Чистий рух
+@Pivot.Data=Показник
 @Pivot.Cell=У клітинці
 ;
 ; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket

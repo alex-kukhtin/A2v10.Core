@@ -37,6 +37,15 @@
 		<BundlerMinifier.BundlerBuildTask FileName="$(MSBuildProjectDirectory)\bundleconfig.json" />
 	</Target>
 
+	<!-- the dictionaries of A2v10.Metadata: a ProjectReference imports no A2v10.Metadata.targets, the package's
+	     copy step, so without this the committed copy fell behind (8679-8681 keys missing) -->
+	<ItemGroup>
+		<MetadataLoc Include="..\..\Platform\A2v10.Metadata\Localization\*.txt" />
+	</ItemGroup>
+	<Target Name="CopyMetadataLocalization" BeforeTargets="ResolveProjectStaticWebAssets">
+		<Copy SourceFiles="@(MetadataLoc)" DestinationFolder="$(MSBuildProjectDirectory)\wwwroot\localization" SkipUnchangedFiles="true" />
+	</Target>
+
 	<ItemGroup>
 		<ProjectReference Include="..\..\BlobStorages\AzureBlobStorage\AzureBlobStorage.csproj" />
 		<ProjectReference Include="..\..\BlobStorages\FileSystemBlobStorage\FileSystemBlobStorage.csproj" />

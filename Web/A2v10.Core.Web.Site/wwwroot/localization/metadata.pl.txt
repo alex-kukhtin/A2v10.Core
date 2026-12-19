@@ -18,6 +18,7 @@
 @Profile.Personal=Personalizacja
 @Profile.Defaults=Wartości domyślne
 @Profile.Language=Język
+@Profile.Language.AppConfig=Jak w aplikacji
 @Profile.Theme=Motyw
 @Profile.Theme.Light=Jasny
 @Profile.Theme.Dark=Ciemny
@@ -43,6 +44,7 @@
 @UnPost=Anuluj księgowanie
 @Transactions=Księgowania
 @BasedOn=Utwórz na podstawie
+@Fill=Wypełnij
 @Filters=Filtry
 @Autonum.Auto=Automatycznie
 ;
@@ -53,6 +55,7 @@
 @Confirm.Delete.Folder=Usunąć folder?
 @Confirm.Document.Post=Zaksięgować dokument?
 @Confirm.Document.UnPost=Anulować księgowanie dokumentu?
+@Confirm.Document.Fill=Wiersze zostaną wypełnione od nowa. Kontynuować?
 ;
 ; Validation and errors
 @Error.Required=Pole wymagane
@@ -68,6 +71,7 @@
 @Error.Document.Deleted=Dokument został usunięty i nie może zostać zaksięgowany
 @Error.Document.NotPosted=Dokument nie jest zaksięgowany
 @Error.Document.AlreadyApplied=Dokument jest zaksięgowany, nie można go zmienić
+@Error.Document.Void=Dokument jest usunięty, nie można go zmienić
 @Error.Document.BasedOnNotFound=Nie znaleziono dokumentu źródłowego
 ;
 ; Folders and tags
@@ -133,6 +137,7 @@
 @Report.Error.AtLeastGroup=Wybierz co najmniej jedno grupowanie
 @Report.Error.AtLeastData=Wybierz co najmniej jeden wskaźnik
 @Report.Error.FilterRequired=Wybierz wartość wymaganego filtra
+@Report.Error.TooWide=Za dużo kolumn dla raportu
 @Period=Okres
 @Grouping=Grupowanie
 @Data=Wskaźniki
@@ -143,6 +148,23 @@
 @TurnOver.In=Przychód
 @TurnOver.Out=Rozchód
 @TurnOver.End=Stan końcowy
+;
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Stan na początek
+@Pivot.End=Stan na koniec
+@Pivot.Net=Ruch netto
+@Pivot.Data=Miara
+@Pivot.Cell=W komórce
+;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=Dzień
+@Date.Month=Miesiąc
+@Date.Quarter=Kwartał
+@Date.Year=Rok
+@Quarter.1=I kw.
+@Quarter.2=II kw.
+@Quarter.3=III kw.
+@Quarter.4=IV kw.
 ;
 ; Trial balance, chessboard
 @TrialBalance=Zestawienie obrotów i sald
@@ -161,6 +183,11 @@
 @BalanceCheck.FirstDate=Pierwsze naruszenie
 @BalanceCheck.MinDate=Najgorszy dzień
 @BalanceCheck.MinBalance=Najgorsze saldo
+;
+; Moniker - the name of a writer of journal rows: '<OpShort> № 12 від 01.12.2026' (PostStatements.MonikerName)
+@NSign=nr
+@BySign=z dnia
+@NoNo=b/n
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Prośba o dostęp

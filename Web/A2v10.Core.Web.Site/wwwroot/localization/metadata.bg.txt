@@ -18,6 +18,7 @@
 @Profile.Personal=Персонализация
 @Profile.Defaults=Стойности по подразбиране
 @Profile.Language=Език
+@Profile.Language.AppConfig=Като в приложението
 @Profile.Theme=Тема
 @Profile.Theme.Light=Светла
 @Profile.Theme.Dark=Тъмна
@@ -43,6 +44,7 @@
 @UnPost=Отмени осчетоводяването
 @Transactions=Счетоводни статии
 @BasedOn=Създай на основание
+@Fill=Попълни
 @Filters=Филтри
 @Autonum.Auto=Автоматично
 ;
@@ -53,6 +55,7 @@
 @Confirm.Delete.Folder=Изтриване на папката?
 @Confirm.Document.Post=Осчетоводяване на документа?
 @Confirm.Document.UnPost=Отмяна на осчетоводяването на документа?
+@Confirm.Document.Fill=Редовете ще бъдат попълнени наново. Продължаване?
 ;
 ; Validation and errors
 @Error.Required=Задължително поле
@@ -68,6 +71,7 @@
 @Error.Document.Deleted=Документът е изтрит и не може да бъде осчетоводен
 @Error.Document.NotPosted=Документът не е осчетоводен
 @Error.Document.AlreadyApplied=Документът е осчетоводен и не може да бъде променен
+@Error.Document.Void=Документът е изтрит и не може да бъде променен
 @Error.Document.BasedOnNotFound=Документът-основание не е намерен
 ;
 ; Folders and tags
@@ -133,6 +137,7 @@
 @Report.Error.AtLeastGroup=Изберете поне едно групиране
 @Report.Error.AtLeastData=Изберете поне един показател
 @Report.Error.FilterRequired=Изберете стойност на задължителния филтър
+@Report.Error.TooWide=Твърде много колони за справката
 @Period=Период
 @Grouping=Групиране
 @Data=Показатели
@@ -143,6 +148,23 @@
 @TurnOver.In=Постъпления
 @TurnOver.Out=Разход
 @TurnOver.End=Крайна наличност
+;
+; Pivot: what a cell holds - a balance named in full (no measure above it), net; in and out are the turnover's
+@Pivot.Start=Наличност в началото
+@Pivot.End=Наличност в края
+@Pivot.Net=Нетно движение
+@Pivot.Data=Показател
+@Pivot.Cell=В клетката
+;
+; Keys of time in a turnover (Date.<grain>, ReportTimeKey) and the label of a quarter bucket
+@Date.Day=Ден
+@Date.Month=Месец
+@Date.Quarter=Тримесечие
+@Date.Year=Година
+@Quarter.1=I трим.
+@Quarter.2=II трим.
+@Quarter.3=III трим.
+@Quarter.4=IV трим.
 ;
 ; Trial balance, chessboard
 @TrialBalance=Оборотна ведомост
@@ -161,6 +183,11 @@
 @BalanceCheck.FirstDate=Първо нарушение
 @BalanceCheck.MinDate=Най-лош ден
 @BalanceCheck.MinBalance=Най-лошо салдо
+;
+; Moniker - the name of a writer of journal rows: '<OpShort> № 12 від 01.12.2026' (PostStatements.MonikerName)
+@NSign=№
+@BySign=от
+@NoNo=б/н
 ;
 ; MCP - the consent screen of a client connecting to /mcp (A2v10.Mcp)
 @OAuthConsentPrompt=Заявка за достъп

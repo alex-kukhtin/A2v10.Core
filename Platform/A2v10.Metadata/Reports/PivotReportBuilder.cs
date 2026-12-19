@@ -55,15 +55,17 @@ internal sealed class PivotReportBuilder(IServiceProvider serviceProvider, Repor
     }
 
     internal override String Reading => $"""
-        One row per combination of groupBy; its numbers lie across {_report.Cols}. Cells - an element per column: Key - the column (a bucket's first day, or the id of a value; empty - not specified), Name - its label, Value - the number.
+        One row per combination of groupBy; its numbers lie across {_report.Cols}. Cells - an element per column, the same columns in every row and in summary: Key - the column (a bucket's first day, or the id of a value; empty - not specified), Name - its label, Value - the number; null - no row of the journal lies behind it (a day of another month), not 0.
         Cell picks the number of a cell: start - the balance at the start of its window, end - at its end, in and out - what came in and went out within it, net = in - out; Data picks the measure.
         Edge - the column beyond the cells: across a key of time with start, the balance at the end of the period, with end at its start; otherwise the sum of the cells.
-        A key of time has every bucket of the period, moved or not: a balance carries over, a flow is 0. A row is there when a row of the journal lies behind one of its numbers.
+        A key of time has every bucket of the period, moved or not, in the columns and in the rows under a row shown: a balance carries over, a flow is 0. A row of any other key is there when a row of the journal lies behind one of its numbers, in it or under it.
         """;
 
     internal override IEnumerable<String> RowNumbers => ["Edge"];
 
     internal override IEnumerable<String> RowDetails => [Cells];
+
+    internal override IEnumerable<String> SummaryDetails => [Cells];
 
     /* What heads the cells and which side the edge is on: across time a stock's edge is the balance at the other end
      * of the period - on the left at end, on the right at start - and a flow's, as a dimension's, the total.
@@ -76,8 +78,12 @@ internal sealed class PivotReportBuilder(IServiceProvider serviceProvider, Repor
     {
         get
         {
-            var items = new ReportGrouping(_report, _source, []).TypedReportItems(ReportItemKind.Data);
+            var items = new ReportGrouping(_report, _source, []).TypedReportItems(ReportItemKind.Data).ToList();
             var cells = Enum.GetValues<PivotCell>().Select(c => $"{ReportMetadata.CellName(c)}: `{CellLabel(c)}`");
+            // the measure only when there is a choice of one: a lone measure is the report's own word
+            var measure = items.Count < 2
+                ? "return cell[this.Filter.Cell] || '';"
+                : $"const data = {{ {String.Join(", ", items.Select(d => $"{d.Column}: `{d.LocalizeLabel()}`"))} }};\n    return `${{cell[this.Filter.Cell] || ''}}, ${{(data[this.Filter.Data] || '').toLowerCase()}}`;";
             var edges = TimeAcross ? """
                 function edgeFirst() {
                     return this.$root.Filter.Cell === 'end';
@@ -93,22 +99,24 @@ internal sealed class PivotReportBuilder(IServiceProvider serviceProvider, Repor
                 }
                 {{edges}}
                 function cellLabel() {
-                    const data = { {{String.Join(", ", items.Select(d => $"{d.Column}: `{d.LocalizeLabel()}`"))}} };
                     const cell = { {{String.Join(", ", cells)}} };
-                    return `${data[this.Filter.Data] || ''} - ${cell[this.Filter.Cell] || ''}`;
+                    {{measure}}
                 }
                 """;
         }
     }
 
-    // the page and the template name a number of a cell by one key
+    /* The page and the template name a number of a cell by one key: what the cell holds, a noun alone - the
+     * header of the cells and a radio of the tab, where no measure stands above it; the short TurnOver.Start/End
+     * head a column under a measure.
+     */
     internal static String CellLabel(PivotCell cell) => cell switch
     {
-        PivotCell.Start => "@[TurnOver.Start]",
+        PivotCell.Start => "@[Pivot.Start]",
         PivotCell.In => "@[TurnOver.In]",
         PivotCell.Out => "@[TurnOver.Out]",
+        PivotCell.End => "@[Pivot.End]",
         PivotCell.Net => "@[Pivot.Net]",
-        PivotCell.End => "@[TurnOver.End]",
         _ => throw new InvalidOperationException($"Unknown cell {cell}")
     };
 
@@ -225,9 +233,9 @@ internal sealed class PivotReportBuilder(IServiceProvider serviceProvider, Repor
         var crossFixed = timeAcross ? null : groupFixed;
         var emit = timeAcross ? $"T.[{cols.Field}] is not null" : $"{LinesOf(cell, "T")} > 0";
 
-        var colsJoin = cols.Time == null ? $" left join {cols.Target!.RefSourceName} r on c.[{cols.Field}] = r.[Id]" : String.Empty;
-        var colKey = cols.Time == null ? $"isnull(cast(c.[{cols.Field}] as nvarchar(255)), N'')" : $"c.[{cols.Field}]";
-        var colOrder = cols.Time == null ? cols.NameSql("c", "r") : $"c.[{cols.Field}]";
+        var colsJoin = cols.Time == null ? $" left join {cols.Target!.RefSourceName} r on k.[{cols.Field}] = r.[Id]" : String.Empty;
+        var colKey = cols.Time == null ? $"isnull(cast(k.[{cols.Field}] as nvarchar(255)), N'')" : $"k.[{cols.Field}]";
+        var colOrder = cols.Time == null ? cols.NameSql("k", "r") : $"k.[{cols.Field}]";
         var dimensionWidth = cols.Time != null ? String.Empty : $"""
             declare @columns int = (select count(distinct c.[{cols.Field}]) + max(case when c.[{cols.Field}] is null then 1 else 0 end) from #cells c);
             if @Run = 1 and @columns > {MaxColumns}
@@ -290,10 +298,14 @@ internal sealed class PivotReportBuilder(IServiceProvider serviceProvider, Repor
         where @Run = 1 and T.[Shown] = 1
         order by {_grouping.ReferenceOrderByGrp()};
 
-        select [!T{Cells}!CrossArray] = null, [Key!!Key] = {colKey}, [Name] = {cols.NameSql("c", "r")}, [Value] = c.[Value],
-            [!TRepData.{Cells}!ParentId] = c.[ParentId]
-        from #cells c{colsJoin}
-        order by {colOrder}, c.[ParentId];
+        -- every column on every row, Value null where no number lies: the reader's own filler would key a date by the culture and name nothing
+        select [!T{Cells}!CrossArray] = null, [Key!!Key] = {colKey}, [Name] = {cols.NameSql("k", "r")}, [Value] = c.[Value],
+            [!TRepData.{Cells}!ParentId] = p.[Id]
+        from #pivot p
+            cross join (select distinct [{cols.Field}] from #cells) k
+            left join #cells c on c.[ParentId] = p.[Id] and (c.[{cols.Field}] = k.[{cols.Field}] or c.[{cols.Field}] is null and k.[{cols.Field}] is null){colsJoin}
+        where @Run = 1 and p.[Shown] = 1
+        order by {colOrder}, p.[Id];
         """;
     }
 }

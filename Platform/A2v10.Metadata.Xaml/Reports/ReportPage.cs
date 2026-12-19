@@ -277,7 +277,7 @@ internal abstract class ReportPage(ReportMetadata report, String label, ReportGr
     }
 
     // the measures the type lets the user choose, a tick each
-    protected virtual Grid CreateDataPane()
+    protected virtual UIElement CreateDataPane()
     {
         var cmdUp = new BindCmd()
         {
