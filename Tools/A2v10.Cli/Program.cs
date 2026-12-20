@@ -1,7 +1,10 @@
 ﻿// Copyright © 2026 Oleksandr Kukhtin. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Xml;
 using System.Threading.Tasks;
 using System.IO;
 using System.Text;
@@ -45,45 +48,82 @@ internal sealed partial class Program
 
     private readonly IServiceProvider _services;
 
-    private static String? ResolveWebAppFolder(String dir)
+    // the folder names as the host is addressed: relative to the current directory
+    private static List<String> FindHostFolders(String dir) =>
+        [.. Directory.EnumerateDirectories(dir)
+            .Select(d => Path.GetFileName(d))
+            .Where(fn => (fn.Contains("WebApp", StringComparison.OrdinalIgnoreCase) || fn.Contains("WebApiHost", StringComparison.OrdinalIgnoreCase))
+                && File.Exists(Path.Combine(dir, fn, "appsettings.json")))];
+
+    /* Checked before the file is added: a source that throws on load stays in the configuration's
+     * list and throws again on the next rebuild. The options are those of the JSON configuration
+     * provider - appsettings.json may carry comments and trailing commas.
+     */
+    private static String? JsonRefusal(String file)
     {
-        foreach (var d in Directory.EnumerateDirectories(dir))
+        try
         {
-            var fn = Path.GetFileName(d);
-            if (fn.Contains("WebApp", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(d, "appsettings.json")))
-                return fn;
-            if (fn.Contains("WebApiHost", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(d, "appsettings.json")))
-                return fn;
+            using var doc = JsonDocument.Parse(File.ReadAllText(file),
+                new JsonDocumentOptions() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return null;
         }
-        return null;
+        catch (JsonException ex)
+        {
+            // the parser's own text ends with its 0-based position: cut, the position is given 1-based
+            var reason = ex.Message;
+            var at = reason.IndexOf(" LineNumber:", StringComparison.Ordinal);
+            if (at > 0)
+                reason = reason[..at];
+            return ex.LineNumber is Int64 line
+                ? $"{file} is not valid JSON at line {line + 1}, position {ex.BytePositionInLine + 1}: {reason}"
+                : $"{file} is not valid JSON: {reason}";
+        }
     }
 
-    static String? ResolveUserSecretsId(String webAppFolder)
+    private static (String? Folder, String? Refusal) ResolveHost(IConfigurationBuilder config, String cdPath)
     {
-        // one csproj per host folder by design
-        var csproj = Directory.EnumerateFiles(webAppFolder, "*.csproj").FirstOrDefault();
-        if (csproj is null)
-            return null;
-        return XDocument.Load(csproj)
-            .Descendants("UserSecretsId")
-            .FirstOrDefault()?.Value;
+        var folders = FindHostFolders(cdPath);
+        if (folders.Count == 0)
+            return (null, null);
+        if (folders.Count > 1)
+            return (null, $"More than one host folder in {cdPath}: {String.Join(", ", folders)}. Expected one WebApp or WebApiHost folder containing appsettings.json.");
+        var folder = folders[0];
+
+        // one csproj per host folder: the secrets id is read from it, and so is the platform version (HostProject)
+        var projects = Directory.EnumerateFiles(folder, "*.csproj").Select(f => Path.GetFileName(f)).ToList();
+        if (projects.Count > 1)
+            return (null, $"More than one project in the host folder {folder}: {String.Join(", ", projects)}. Expected one .csproj.");
+
+        // every refusal before the first source is added: a refused host loads no configuration, as a missing one
+        String? userSecretsId = null;
+        if (projects.Count == 1)
+        {
+            var csproj = $"{folder}/{projects[0]}";
+            try
+            {
+                userSecretsId = XDocument.Load(csproj).Descendants("UserSecretsId").FirstOrDefault()?.Value;
+            }
+            catch (XmlException ex)
+            {
+                return (null, $"{csproj} is not valid XML: {ex.Message}");
+            }
+        }
+
+        var settings = $"{folder}/appsettings.json";
+        if (JsonRefusal(settings) is String json)
+            return (null, json);
+        config.AddJsonFile(settings, optional: false);
+        if (!String.IsNullOrEmpty(userSecretsId))
+            config.AddUserSecrets(userSecretsId);
+        return (folder, null);
     }
+
     private Program()
     {
         var host = Host.CreateApplicationBuilder();
 
         var cdPath = Directory.GetCurrentDirectory();
-        var webAppFolder = ResolveWebAppFolder(cdPath);
-        if (webAppFolder != null)
-        {
-
-            host.Configuration
-                .AddJsonFile($"{webAppFolder}/appsettings.json", optional: false);
-
-            var userSecretsId = ResolveUserSecretsId(webAppFolder);
-            if (!String.IsNullOrEmpty(userSecretsId))
-                host.Configuration.AddUserSecrets(userSecretsId);
-        }
+        var (webAppFolder, hostRefusal) = ResolveHost(host.Configuration, cdPath);
 
         host.Services.UseSimpleDbContext();
 
@@ -102,7 +142,7 @@ internal sealed partial class Program
             .AddSingleton<IProfiler, NullProfiler>()
             .AddScoped<IApplicationHost, WebApplicationHost>()
             .AddScoped<IDataScripter, VueDataScripter>()
-            .AddSingleton<HostRoot>((_) => new HostRoot(webAppFolder, cdPath));
+            .AddSingleton<HostRoot>((_) => new HostRoot(webAppFolder, cdPath, hostRefusal));
 
         host.Services.AddSingleton<IAppCodeProvider, AppCodeProvider>()
            .AddSingleton<IModelJsonPartProvider, ModelJsonPartProvider>()

@@ -52,7 +52,7 @@ internal class AppConfigCommand(IServiceProvider services)
 
         var cd = _hostEnvironment.ContentRootPath;
 
-        String? getModlulePath(ModuleInfo mi)
+        String? getModlulePath(String key, ModuleInfo mi)
         {
             // nullables is significant for LLM
             if (mi.Path is null || !String.IsNullOrEmpty(mi.Assembly))
@@ -62,14 +62,18 @@ internal class AppConfigCommand(IServiceProvider services)
             if (mi.Path.Contains("A2v10."))
                 return null;
             var fullPath = Path.GetFullPath(mi.Path);
-            return Path.GetRelativePath(cd, fullPath);
+            var root = Path.GetRelativePath(cd, fullPath);
+            // a root the model would write endpoints into and the host would never read
+            if (!Directory.Exists(fullPath))
+                throw new InvalidOperationException($"Module '{key}': its Path in {_rootHost.Host}/appsettings.json resolves to {root}, and there is no such folder.");
+            return root;
         }
 
 
         return [.._appOptions.Modules.Select(x => new ExpandoObject()
                 {
                     { "prefix", x.Value.Default ? String.Empty : $"${x.Key.ToLowerInvariant()}" },
-                    { "root",  getModlulePath(x.Value) }
+                    { "root",  getModlulePath(x.Key, x.Value) }
                 }
             ).OrderBy(m => m.Get<String>("prefix"))
         ];
