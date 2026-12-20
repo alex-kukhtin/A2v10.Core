@@ -54,10 +54,15 @@ internal class XamlPageRenderer(IServiceProvider _serviceProvider, DatabaseMetad
     /* The BAKED FORMS, written as text: a shape nothing renders (a set, a numbering) has none. A
      * report's page with no picks - the first open. Written as text too, although nothing serves a
      * report page as text: the keys of the page are read from it (LocalizationValidator).
+     *
+     * And the transactions dialog of a document that posts: no form, drawn from 'post' on the
+     * same condition as its button (CommandXaml) - left out, its tabs were in no text and their
+     * keys were never read.
      */
     public IReadOnlyList<String> PageTexts(EndpointMetadata endpoint) => endpoint switch
     {
-        NormalEndpointMetadata normal => [.. normal.Forms.Keys.Select(action => ViewText(normal, action))],
+        NormalEndpointMetadata normal => [.. normal.Forms.Keys.Select(action => ViewText(normal, action)),
+            .. normal.Declaration.Posts().Any() ? [ViewText(normal, Constants.Trans.Action)] : Array.Empty<String>()],
         ReportEndpointMetadata report => [XamlTextBulder.GetXaml(ReportPage.Create(report, new ExpandoObject()).CreatePage())],
         _ => throw new NotSupportedException($"{endpoint.Path}: no pages to build for {endpoint.GetType().Name}")
     };

@@ -43,6 +43,15 @@ public class LocalizationValidateTests
         Assert.NotNull(Used(result, "@Reports.stockturnover"));
     }
 
+    // the transactions dialog is no form - drawn from 'post', a tab per journal and ledger the document writes
+    [Fact]
+    public async Task The_tab_of_the_transactions_dialog_is_listed_with_the_document()
+    {
+        var result = await ValidateAsync();
+
+        Assert.Contains("document/waybillout", Used(result, "@National") ?? []);
+    }
+
     // the platform's keys are in its dictionaries, and a check that listed them would bury the application's
     [Fact]
     public async Task A_key_of_the_platform_is_not_listed()
