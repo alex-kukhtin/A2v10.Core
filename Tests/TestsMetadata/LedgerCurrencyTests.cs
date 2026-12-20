@@ -131,7 +131,8 @@ public class LedgerCurrencyTests
         var credit = post.Split('\n').Single(l => l.StartsWith("select") && l.Contains(", -1, "));
         Assert.Contains(", null, -1, ", credit);
         Assert.Contains("[Ct$Currency], sum([Ct$CurSum])", credit);
-        Assert.DoesNotContain("[Ct$CurSum]", credit[credit.IndexOf("group by")..]);
+        // summed, not a key: the keys run from 'group by' to 'having'
+        Assert.DoesNotContain("[Ct$CurSum]", credit[credit.IndexOf("group by")..credit.IndexOf(" having ")]);
     }
 
     [Fact]

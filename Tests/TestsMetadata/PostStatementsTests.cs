@@ -33,6 +33,27 @@ public class PostStatementsTests
         Assert.Single(Regex.Matches(post, @"d\.\[Date\]"));
     }
 
+    // a row of no amount and no quantity records nothing: written only when one of its measures is not zero
+    [Fact]
+    public async Task A_journal_row_whose_measures_are_all_zero_is_not_written()
+    {
+        var post = new PostStatements(await LoadNormalAsync("document", "waybillin")).Post;
+
+        Assert.Contains("where d.[Id] = @Id and (isnull(r.[Qty], 0) <> 0 or isnull(r.[Sum], 0) <> 0);", post);
+    }
+
+    // a leg is kept by any of its measures: the sum, or the quantity the leg names - a free good still moves
+    [Fact]
+    public async Task A_ledger_leg_whose_measures_are_all_zero_is_not_written()
+    {
+        var post = new PostStatements(await LoadNormalAsync("document", "waybillout")).Post;
+        var legs = post.Split('\n').Where(l => l.StartsWith("select") && l.Contains(" from P group by ")).ToList();
+
+        Assert.Equal(2, legs.Count);
+        Assert.All(legs, l => Assert.Contains(" having (isnull(sum([Sum]), 0) <> 0 or isnull([", l));
+        Assert.Contains(legs, l => l.Contains("isnull([Dt$Qty], 0) <> 0") || l.Contains("isnull([Ct$Qty], 0) <> 0"));
+    }
+
     // waybillreturn posts its rows 'out' with storno: Qty and Sum (Qty, Amount) go in negated
     [Fact]
     public async Task Storno_negates_quantity_and_amount()

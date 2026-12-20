@@ -250,6 +250,13 @@ internal sealed class PostStatements
             $"Post {_endpoint.Path} -> {journal.Path}: the journal has a Direction column, so 'dir' is required ('in' or 'out')");
     }
 
+    /* A row whose every measure is zero records nothing: a VAT leg of a receipt from a non-payer, a row
+     * of no amount and no quantity. Not written - asked of the measures together, so a free good (sum 0,
+     * quantity 10) still moves. A table of no measures at all is written as it is.
+     */
+    private static String NonZero(IReadOnlyList<String> measures, String keyword) =>
+        measures.Count == 0 ? String.Empty : $" {keyword} ({String.Join(" or ", measures)})";
+
     // the journal's leg and the ledger's posting alike: what adds up is negated, the side is kept (CLAUDE.md, "Storno")
     private static String Signed(PostMetadata p, TableColumn col, String expr) =>
         p.Storno && col.IsAdditive ? $"-{expr}" : expr;
@@ -394,12 +401,15 @@ internal sealed class PostStatements
         if (map.Count == 0)
             throw new InvalidOperationException($"Post {_endpoint.Path} -> {journal.Path}: mapping is empty");
 
+        var columns = journal.AllColumns().ToDictionary(c => c.Name);
+        var measures = map.Where(m => columns[m.Target].IsAdditive).Select(m => $"isnull({m.Source}, 0) <> 0").ToList();
+
         return $"""
             insert into {journal.SqlTableName} ({String.Join(", ", map.Select(m => $"[{m.Target}]"))})
             select {String.Join(", ", map.Select(m => m.Source))}
             from {_table.SqlTableName} d
             {join}
-            where d.[{Constants.FieldNames.Id}] = @Id;
+            where d.[{Constants.FieldNames.Id}] = @Id{NonZero(measures, "and")};
             """;
     }
 
@@ -568,7 +578,9 @@ internal sealed class PostStatements
                 .Concat(row)
                 .Concat([inOut, $"[{self}${Constants.FieldNames.Acc}]", $"[{other}${Constants.FieldNames.Acc}]", $"sum([{Constants.FieldNames.Sum}])"])
                 .Concat(analytics.Select(c => Summed(c) ? $"sum([{self}${c.Name}])" : $"[{self}${c.Name}]"));
-            return $"select {String.Join(", ", fields)} from P group by {String.Join(", ", keys)}";
+            String[] measures = [$"isnull(sum([{Constants.FieldNames.Sum}]), 0) <> 0",
+                .. analytics.Where(c => c.IsAdditive).Select(c => Summed(c) ? $"isnull(sum([{self}${c.Name}]), 0) <> 0" : $"isnull([{self}${c.Name}], 0) <> 0")];
+            return $"select {String.Join(", ", fields)} from P group by {String.Join(", ", keys)}{NonZero(measures, "having")}";
         }
 
         var selects = new[] { (InOut: "1", Self: "Dt", Other: "Ct", Leg: p.Dt!), (InOut: "-1", Self: "Ct", Other: "Dt", Leg: p.Ct!) }
