@@ -1,6 +1,7 @@
 // Copyright © 2026 Oleksandr Kukhtin. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Dynamic;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -24,10 +25,11 @@ internal sealed class Door(IServiceScopeFactory scopeFactory)
         return await At(scope, at).LoadAsync(id);
     }
 
-    public async Task<DataResult> CreateAsync(String at)
+    // query - what the url of a new record carries on a screen (?Op=)
+    public async Task<DataResult> CreateAsync(String at, IReadOnlyDictionary<String, String>? query = null)
     {
         using var scope = scopeFactory.CreateScope();
-        return await At(scope, at).CreateAsync();
+        return await At(scope, at).CreateAsync(query);
     }
 
     public async Task<DataResult> IndexAsync(String at)

@@ -77,21 +77,33 @@ internal sealed class ScenarioRunner(IServiceScopeFactory scopeFactory)
         }
     }
 
-    // new: the instance the screen starts from, defaults and all; known: the record as loaded
+    /* new: the instance the screen starts from, defaults and all; known: the record as loaded.
+     * 'op' starts a new document in that operation, as '?Op=' in its address: the builder refuses
+     * a name the document does not list, with the list.
+     */
     async Task SaveAsync(String name, ExpandoObject step)
     {
         var at = Required<String>(step, "at");
         var data = Required<ExpandoObject>(step, "data");
+        var op = Get(step, "op") switch
+        {
+            null => null,
+            String s => s,
+            _ => throw new ScenarioException("'op' is the short name of an operation: a string")
+        };
 
         DataResult opened;
         if (_records.TryGetValue(name, out var known))
         {
             if (known.At != at)
                 throw new ScenarioException($"'{name}' is a record of {known.At}, not of {at}");
+            if (op != null)
+                throw new ScenarioException($"'op' starts a new record, and '{name}' is saved already");
             opened = await _door.OpenAsync(at, IdText(known.Id));
         }
         else
-            opened = await _door.CreateAsync(at);
+            opened = await _door.CreateAsync(at, op == null ? null
+                : new Dictionary<String, String> { [Constants.FieldNames.OperationQuery] = op });
         var saved = await _door.SaveAsync(at, opened.With(data.Select(f => KeyValuePair.Create(f.Key, Resolve(f.Value)))));
         _records[name] = new Record(at, opened.IdOf(saved));
     }
