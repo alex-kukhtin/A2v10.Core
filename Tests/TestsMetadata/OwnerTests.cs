@@ -115,6 +115,29 @@ public class OwnerTests
         Assert.Equal(5L, id);
     }
 
+    /* The browse of a catalog with folders: the owners of its url ride on the tree, which hands them
+     * to the first lazy load of every node - the elements, not the tree, are what the owner narrows.
+     */
+    [Fact]
+    public async Task The_browse_with_folders_sends_its_owners_to_the_lazy_load_of_the_elements()
+    {
+        var contracts = (await LoadNormalAsync("catalog", "contract")).Storage;
+        var query = new ExpandoObject();
+        ((IDictionary<String, Object?>)query)["Agent"] = "5";
+
+        var owners = SqlBuilder.FetchOwners(contracts, new AppPlatformId(typeof(Int64)), query);
+        var template = await Materialize("/catalog/item", "index", MaterializeWhat.Template);
+
+        Assert.Equal("select [!$System!] = null, [!Folders.Agent!Filter] = @$Agent;", SqlBuilder.OwnerFiltersSql(owners));
+        Assert.Contains("'Model.lazy.init': lazyInit", template);
+        Assert.Contains("data.modelInfo = this.Folders.$ModelInfo;", template);
+    }
+
+    // the index opened from the menu has no owner to send, and its tree carries no filter
+    [Fact]
+    public void A_browse_with_no_owners_emits_no_filter() =>
+        Assert.Equal(String.Empty, SqlBuilder.OwnerFiltersSql([]));
+
     // the header against its own fields, a row against the header's
     [Fact]
     public async Task The_save_holds_the_contract_against_its_owners()

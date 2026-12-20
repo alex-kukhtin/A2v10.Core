@@ -11,6 +11,8 @@ using A2v10.Infrastructure;
 using A2v10.Data.Core.Extensions;
 using A2v10.Data.Interfaces;
 
+using static A2v10.Metadata.SqlExtensions;
+
 namespace A2v10.Metadata;
 
 internal partial class SqlBuilder
@@ -98,12 +100,15 @@ internal partial class SqlBuilder
             refMap.WriteRefMapIndex(maps);
         }
 
+        var owners = FetchOwners(Table, PlatformId, _descr.PlatformUrl.Query);
+
         var sqlString = $"""
         set nocount on;
         set transaction isolation level read uncommitted;
         {GateSql(Gate.View)}
 
         {FolderTreeSql(withElements: true)}
+        {OwnerFiltersSql(owners)}
 
         -- the type of the lazy elements, declared once
         select [!{collectionType}!Array] = null,
@@ -121,8 +126,21 @@ internal partial class SqlBuilder
         return await _dbContext.LoadModelSqlAsync(DataSource, sqlString, dbprms =>
         {
             AddDefaultParameters(dbprms);
+            foreach (var (column, id) in owners)
+                dbprms.AddTyped(ColumnParam(column.Name), PlatformId.SqlDbType, id);
         });
     }
+
+    /* The owners a picker opens the browse with (its url, as the fetch gets them - FetchOwners), as
+     * filters of the TREE: the elements of a node are a lazy load that carries only its own
+     * $ModelInfo, and a node not yet loaded has none, so its first load went out with no owner and
+     * listed the records of every one. The index template hands Folders.$ModelInfo to that load
+     * ('Model.lazy.init'), its answer brings the node its own. Nothing picked, nothing emitted - the
+     * index opened from the menu loads as before.
+     */
+    internal static String OwnerFiltersSql(List<(TableColumn Column, Object Id)> owners) =>
+        owners.Count == 0 ? String.Empty
+            : $"select [!$System!] = null, {String.Join(", ", owners.Select(o => $"[!Folders.{o.Column.Name}!Filter] = {ColumnParam(o.Column.Name)}"))};";
 
     /* A chart of accounts, whole, as a tree. Read in one go - a chart is hundreds of rows, not a
      * register - so no lazy expand and no HasChildren.

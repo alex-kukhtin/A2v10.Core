@@ -29,6 +29,8 @@ internal partial class ScriptBuilder
             }
             if (Table.HasTags)
                 yield return "'g.tags.saved': tagsSaved";
+            if (Table.HasFolders)
+                yield return "'Model.lazy.init': lazyInit";
         }
 
         IEnumerable<String> options()
@@ -79,6 +81,11 @@ internal partial class ScriptBuilder
                 function canDeleteFolder({{Self("TRoot")}}) {
                     const f = this.{{SelectedFolderProperty}};
                     return !!f && !f.SubItems.length;
+                }
+
+                // the first load of a node's elements takes the filters the page opened with (SqlBuilder.OwnerFiltersSql)
+                function lazyInit({{Self("TRoot")}}{{(IsTs ? ", " : "")}}data{{Ann("IElement & { modelInfo: IModelInfo }")}}) {
+                    data.modelInfo = this.Folders.$ModelInfo;
                 }
 
                 async function deleteFolder({{Self("TRoot")}}) {
