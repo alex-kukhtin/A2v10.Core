@@ -33,6 +33,9 @@ public abstract record RuleSet
      * the map replaces the one beneath it (Merge).
      */
     public Dictionary<String, String>? Vat { get; init; }
+
+    // the rules of this block itself, the conditions under it aside
+    internal Boolean IsWritten => Required.Length > 0 || Visible.Count > 0 || Inherit.Count > 0 || Owner.Count > 0 || Vat != null;
 }
 
 /* A member of the model whose value is JS - a Vue computed: a getter, and a setter when what it

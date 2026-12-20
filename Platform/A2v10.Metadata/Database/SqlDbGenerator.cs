@@ -672,7 +672,7 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
     // the tables a save sends rows of: each gets a table type
     private static IEnumerable<TableMetadata> TypedTables(IEnumerable<TableMetadata> tables)
     {
-        foreach (var table in tables.Where(t => !t.IsJournal && !t.IsLedger && !t.IsTags && !t.IsTagEntries))
+        foreach (var table in tables.Where(t => !t.IsWrittenByPost && !t.IsTags && !t.IsTagEntries))
         {
             yield return table;
             foreach (var d in table.Details)

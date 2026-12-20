@@ -20,6 +20,24 @@ public class ViewXamlTests
         return res.Files[0].Text;
     }
 
+    // the post writes these rows and no save sends them: the card of one only closes
+    [Theory]
+    [InlineData("/ledger/national")]
+    [InlineData("/journal/stock")]
+    public async Task The_card_of_a_posted_row_has_no_save(String endpoint)
+    {
+        var xaml = await ViewOf(endpoint, "edit");
+
+        Assert.Contains("@[Close]", xaml);
+        Assert.DoesNotContain("SaveAndClose", xaml);
+    }
+
+    [Fact]
+    public async Task The_card_of_a_catalog_saves()
+    {
+        Assert.Contains("SaveAndClose", await ViewOf("/catalog/agent", "edit"));
+    }
+
     // drawn, not spelled: the row's own colour is a class name, so Style is a binding
     [Fact]
     public async Task A_state_is_a_badge_in_the_grid()

@@ -19,25 +19,36 @@ internal partial class XamlBuilder
         };
     }
 
+    // a row the post wrote is shown, never saved (TableMetadata.IsWrittenByPost): its card only closes
+    Button[] EditDialogButtons() => Table.IsWrittenByPost
+        ? [
+            new Button()
+            {
+                Content = "@[Close]",
+                Bindings = b => b.SetBinding(nameof(Button.Command), new BindCmd(nameof(CommandType.Close)))
+            }
+        ]
+        : [
+            new Button()
+            {
+                Content = "@[SaveAndClose]",
+                Style = ButtonStyle.Primary,
+                Bindings = b => b.SetBinding(nameof(Button.Command), new BindCmd(nameof(CommandType.SaveAndClose)))
+            },
+            new Button()
+            {
+                Content = "@[Cancel]",
+                Bindings = b => b.SetBinding(nameof(Button.Command), new BindCmd(nameof(CommandType.Close)))
+            }
+        ];
+
     internal Dialog CreateEditDialogXaml(FormMetadata meta)
     {
         return new Dialog()
         {
             Overflow = true,
             Bindings = b => b.SetBinding(nameof(Dialog.Title), RecordTitle()),
-            Buttons = [
-                new Button()
-                {
-                    Content = "@[SaveAndClose]",
-                    Style = ButtonStyle.Primary,
-                    Bindings = b => b.SetBinding(nameof(Button.Command), new BindCmd(nameof(CommandType.SaveAndClose)))
-                },
-                new Button()
-                {
-                    Content = "@[Cancel]",
-                    Bindings = b => b.SetBinding(nameof(Button.Command), new BindCmd(nameof(CommandType.Close)))
-                }
-            ],
+            Buttons = [.. EditDialogButtons()],
             Children = [
                 new Grid(_xamlServiceProvider)
                 {

@@ -170,7 +170,19 @@ public sealed record FormElement
             throw new InvalidOperationException(
                 $"'{Word(el.Is)}' inside tabs: a strip shows tabs and nothing else");
         CheckContents(el);
+        foreach (var item in el.Commands)
+            if (item.Command is { } command && _notBuilt.TryGetValue(command, out var why))
+                throw new InvalidOperationException($"'{Word(el.Is)}': command '{command}' - {why}");
     }
+
+    /* In the vocabulary, and not built: written, each drew a button that failed on the click or did
+     * nothing at all.
+     */
+    private static readonly Dictionary<EntityCommandType, String> _notBuilt = new()
+    {
+        [EntityCommandType.Show] = "the page it opens ('show') is not built yet",
+        [EntityCommandType.Copy] = "the copy of a record is not built yet",
+    };
 
     // as the file spells it: the message names the key the author wrote, never the C# member
     private static String Word(FormElementKind kind) =>

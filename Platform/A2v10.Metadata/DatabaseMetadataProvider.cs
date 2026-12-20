@@ -295,6 +295,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         CheckNames(storage, schema, table);
         CheckPlatformColumns(storage, schema, table);
         CheckOnePerTable(storage, schema, table);
+        CheckRowKindColumn(storage, schema, table);
         CheckProvenance(storage, schema, table);
         CheckCompanyColumn(storage, schema, table);
         CheckOwnerColumn(storage, schema, table);
@@ -352,7 +353,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     internal static void CheckProvenance(TableMetadata storage, String schema, String table)
     {
-        if (storage.Kind is (TableKind.Journal or TableKind.Ledger) && storage.WriterColumns.Count == 0)
+        if (storage.IsWrittenByPost && storage.WriterColumns.Count == 0)
             throw new InvalidOperationException(
                 $"{MetadataFileName(schema, table)}: has no field of type 'document' or 'moniker'. A posting is undone by the rows of its writer; add 'document' with the 'target' where the documents live, or 'moniker' for writers of tables of their own");
     }
@@ -364,6 +365,35 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                 if (t.AllColumns(c => c.Type == type).ToList() is { Count: > 1 } found)
                     throw new InvalidOperationException(
                         $"{MetadataFileName(schema, table)}: {where}{String.Join(", ", found.Select(c => $"[{c.Name}]"))} are all '{type}'. {why}");
+    }
+
+    /* A set of values, the registry of numberings, the profile: no screen of forms, no user editing a
+     * record against rules, no address in the menu to grant. The loader reads these keys for every
+     * kind, so here they were read and dropped - the schema refused them, the load did not.
+     */
+    internal static void CheckFormless(String file, DeclarationMetadata declaration, TableMetadata storage)
+    {
+        if (storage.HasForms())
+            return;
+        String[] written = [.. new (String Key, Boolean Written)[] {
+                ("forms", declaration.Forms.Count > 0),
+                ("rules", declaration.Rules.IsWritten || declaration.Rules.When.Count > 0),
+                ("grants", declaration.Grants != null)
+            }.Where(k => k.Written).Select(k => $"'{k.Key}'")];
+        if (written.Length > 0)
+            throw new InvalidOperationException(
+                $"{file}: declares {String.Join(", ", written)}, and a {storage.Kind.ToString().ToLowerInvariant()} has no forms, rules or grants - nothing reads them");
+    }
+
+    /* The kind of a row is kept in its 'rowKind' column: the load splits the rows by it, the save writes
+     * it. Without one the collection loaded, and the first read of its rows failed in SQL.
+     */
+    internal static void CheckRowKindColumn(TableMetadata storage, String schema, String table)
+    {
+        foreach (var (key, details) in storage.Details)
+            if (details.Kinds.Count > 0 && !details.AllColumns().Any(c => c.Type == ColumnType.RowKind))
+                throw new InvalidOperationException(
+                    $"{MetadataFileName(schema, table)}: details '{key}' declares kinds ({String.Join(", ", details.Kinds.Keys)}) and no field of type 'rowKind'. The kind of a row is kept there; declare one");
     }
 
     // a row belongs to its record, and the record to one company
@@ -647,8 +677,11 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         }
         if (kind == Constants.SchemaNames.Document)
             CheckOperationColumn(MetadataFileName(schema, table), declaration, storage);
+        if (kind != Constants.SchemaNames.Report)
+            CheckFormless(MetadataFileName(schema, table), declaration, storage);
 
-        var grants = EndpointGrants.From(MetadataFileName(schema, table), declaration.Grants);
+        var grants = EndpointGrants.From(MetadataFileName(schema, table), declaration.Grants,
+            declaration.Grants == null ? null : await DeclaredRolesAsync());
 
         /* The only place that decides which kind of endpoint this is. The discriminator is the
          * folder, not a key in the file: a file cannot lie about what it is. An alias names the

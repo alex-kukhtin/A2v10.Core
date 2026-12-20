@@ -302,7 +302,7 @@ internal static class DeclarationBake
         {
             IEnumerable<ConditionalRuleMetadata> conditional()
             {
-                if (rules.Required.Length > 0 || rules.Visible.Count > 0 || rules.Inherit.Count > 0 || rules.Owner.Count > 0 || rules.Vat != null)
+                if (rules.IsWritten)
                     yield return new()
                     {
                         Test = test,
@@ -485,7 +485,7 @@ internal static class DeclarationBake
      * Asked of the TABLE: an endpoint has a type and no kind, and the registry of operations is a
      * table of this kind served by an endpoint of its own.
      */
-    private static Boolean HasForms(this TableMetadata table) =>
+    internal static Boolean HasForms(this TableMetadata table) =>
         table.Kind is TableKind.Catalog or TableKind.Document
             or TableKind.Journal or TableKind.Operation or TableKind.AccPlan or TableKind.Ledger;
 

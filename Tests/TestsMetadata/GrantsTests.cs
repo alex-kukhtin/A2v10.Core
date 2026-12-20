@@ -5,7 +5,8 @@ using A2v10.Metadata;
 
 namespace A2v10.Metadata.Tests;
 
-/* 'grants' of an endpoint - the rows of a2security.Grants. Read, not checked yet; the deploy merges
+/* 'grants' of an endpoint - the rows of a2security.Grants. A role is one of the dictionary, spelled
+ * exactly; the deploy merges
  * every endpoint's rows and the table equals the files. See EndpointGrants and
  * SqlDbGenerator.CreateGrantsScript.
  */
@@ -14,10 +15,31 @@ public class GrantsTests
     static Task<EndpointMetadata> EndpointAsync(String schema, String table) =>
         TestHost.GetService<DatabaseMetadataProvider>().GetEndpointAsync(null, schema, table);
 
+    static readonly IReadOnlyList<AppRole> Roles = [new("Accountant", "Бухгалтер", null)];
+
+    // the key of Grants to Roles passed 'accountant' under a case-insensitive collation, and the MCP index compares ordinal
+    [Theory]
+    [InlineData("accountant")]
+    [InlineData("Cashier")]
+    [InlineData("everyone")]
+    public void A_role_not_in_the_dictionary_is_refused(String role)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("catalog/agent/metadata.json", new() { [role] = ["view"] }, Roles));
+        Assert.Equal($"catalog/agent/metadata.json: 'grants' names '{role}', which is not a role - app.json 'roles' declares 'Accountant', and 'Everyone' is every user. Spelled exactly", ex.Message);
+    }
+
+    [Fact]
+    public void Without_roles_only_everyone_is_granted()
+    {
+        Assert.Single(EndpointGrants.From("x", new() { ["Everyone"] = ["view"] }, null)!);
+        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("x", new() { ["Accountant"] = ["view"] }, null));
+        Assert.Contains("app.json 'roles' declares none", ex.Message);
+    }
+
     [Fact]
     public void Verbs_are_bits_and_post_is_the_apply_bit()
     {
-        var grants = EndpointGrants.From("x", new() { ["Accountant"] = ["view", "post", "unpost"] })!;
+        var grants = EndpointGrants.From("x", new() { ["Accountant"] = ["view", "post", "unpost"] }, Roles)!;
 
         Assert.Equal([new EndpointGrant("Accountant", PermissionFlag.CanView | PermissionFlag.CanApply | PermissionFlag.CanUnapply)], grants);
     }
@@ -25,14 +47,14 @@ public class GrantsTests
     [Fact]
     public void Not_written_is_not_empty()
     {
-        Assert.Null(EndpointGrants.From("x", null));
-        Assert.Empty(EndpointGrants.From("x", [])!);
+        Assert.Null(EndpointGrants.From("x", null, Roles));
+        Assert.Empty(EndpointGrants.From("x", [], Roles)!);
     }
 
     [Fact]
     public void A_verb_spelled_otherwise_has_no_bit()
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("catalog/agent/metadata.json", new() { ["Accountant"] = ["View"] }));
+        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("catalog/agent/metadata.json", new() { ["Accountant"] = ["View"] }, Roles));
         Assert.Contains("catalog/agent/metadata.json: 'grants' gives 'Accountant' the verb 'View'", ex.Message);
         Assert.Contains("lower case", ex.Message);
     }
@@ -42,7 +64,7 @@ public class GrantsTests
     [InlineData("admin")]
     public void Admin_is_never_granted(String role)
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("catalog/agent/metadata.json", new() { [role] = ["view"] }));
+        var ex = Assert.Throws<InvalidOperationException>(() => EndpointGrants.From("catalog/agent/metadata.json", new() { [role] = ["view"] }, Roles));
         Assert.Contains($"catalog/agent/metadata.json: 'grants' names '{role}'", ex.Message);
     }
 

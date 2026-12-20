@@ -3,6 +3,10 @@
 	"aliases": {
 		"document": [ "sale" ]
 	},
+	"roles": {
+		"Storekeeper": { "Name": "Комірник" },
+		"Accountant": { "Name": "Бухгалтер" }
+	},
 	"title": "Test MODULE METADATA",
 	"copyright": "Copyright © 2026 Oleksandr Kukhtin"
 }

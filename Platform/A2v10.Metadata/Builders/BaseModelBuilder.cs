@@ -113,6 +113,8 @@ internal partial class BaseModelBuilder(IServiceProvider _serviceProvider, Build
     {
         return Action switch
         {
+            // its rows are the post's: refused here, before a SQL that has no table type to send them in
+            _ when Table.IsWrittenByPost => throw IModelBuilder.NotHere($"save on '{Action}' - the rows are written by the post", Path),
             Constants.Actions.Edit => _sqlBuilder.SavePlainModelAsync(data, savePrms),
             Constants.Actions.EditFolder => _sqlBuilder.SaveFolderModelAsync(data),
             _ => throw IModelBuilder.NotHere($"save on '{Action}'", Path)

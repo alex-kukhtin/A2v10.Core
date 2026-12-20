@@ -17,4 +17,16 @@ public class FormContentsTests
             new FormElement() { Is = FormElementKind.Tab, Scope = "Rows", Fields = ["Item"], Filters = ["Agent"], Commands = [CommandBarItem.Separator] }));
         Assert.Equal("'tab' declares 'filters', 'commands', which nothing reads. It shows 'fields' and nothing else.", ex.Message);
     }
+
+    // in the vocabulary and not built: 'Show' opened a page with no template, 'Copy' drew a button with no command
+    [Theory]
+    [InlineData(EntityCommandType.Show, "the page it opens ('show') is not built yet")]
+    [InlineData(EntityCommandType.Copy, "the copy of a record is not built yet")]
+    public void A_command_that_is_not_built_is_refused(EntityCommandType command, String why)
+    {
+        var toolbar = new FormElement() { Is = FormElementKind.Toolbar, Commands = [EntityCommandType.Edit, command] };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FormElement.CheckElement(null, toolbar));
+        Assert.Equal($"'toolbar': command '{command}' - {why}", ex.Message);
+    }
 }

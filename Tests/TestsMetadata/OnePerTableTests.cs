@@ -39,6 +39,19 @@ public class OnePerTableTests
         Assert.Contains("details 'Rows': [Kind], [Sort] are all 'RowKind'", ex.Message);
     }
 
+    // without the column the collection loaded, and the first read of its rows failed in SQL
+    [Fact]
+    public void Kinds_without_a_row_kind_column_are_refused()
+    {
+        var table = Document("""
+            { "fields": { "Number": { "type": "autonum" } }, "details": { "Rows": { "model": "Row",
+                "fields": { "Qty": { "type": "qty" } }, "kinds": { "Stock": {}, "Service": {} } } } }
+            """);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => DatabaseMetadataProvider.CheckRowKindColumn(table, "document", "x"));
+        Assert.Contains("details 'Rows' declares kinds (Stock, Service) and no field of type 'rowKind'", ex.Message);
+    }
+
     static TableMetadata Journal(String fields)
     {
         var table = JsonConvert.DeserializeObject<TableMetadata>($$"""{ "fields": {{{fields}}} }""", JsonSettings.CamelCaseSerializerSettings)!;

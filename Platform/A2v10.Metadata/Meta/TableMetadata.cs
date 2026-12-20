@@ -816,6 +816,11 @@ public sealed record TableMetadata
     internal Boolean IsJournal => Kind == TableKind.Journal;
     [JsonIgnore]
     internal Boolean IsLedger => Kind == TableKind.Ledger;
+    /* Rows the post writes and the unpost deletes, and nothing else: no save sends them, so they have no
+     * table type, and their card only shows.
+     */
+    [JsonIgnore]
+    internal Boolean IsWrittenByPost => IsJournal || IsLedger;
     /* A set: rows declared in the file, deployed with the table, no screen of its own, reached only
      * through the columns pointing at it. Asked by everything that walks values, so that a kind
      * added to the family is added here and not to a comparison in five generators.
