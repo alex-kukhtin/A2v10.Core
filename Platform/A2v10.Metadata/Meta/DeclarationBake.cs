@@ -271,6 +271,18 @@ internal static class DeclarationBake
         }
     }
 
+    /* Hidden, a field the rule requires always cannot be filled. Structural, by names: an expression is
+     * not read, so a 'required' under 'when' beside a 'visible' passes - both may hold the same test.
+     * Asked of the merged rules: the storage's 'required' and the document's 'visible' are one pair.
+     */
+    private static void CheckVisibleRequired(RuleMetadata rules, String where)
+    {
+        var hidden = rules.Visible.Keys.Where(rules.Required.Contains).ToList();
+        if (hidden.Count > 0)
+            throw new InvalidOperationException(
+                $"visible: [{String.Join(", ", hidden)}]{where} are required unconditionally, and a hidden required field cannot be filled. Put the 'required' under 'when', or drop the 'visible'.");
+    }
+
     /* The rules an operation declares are 'when' under a test of the operation column: one type
      * serves every operation of the document, so the operation in force is a value the client holds.
      * The test is derived, never written - the code is the platform's - and it reads the column
@@ -366,6 +378,7 @@ internal static class DeclarationBake
         declaration = declaration.WithOperationRules(table);
         CheckNames(table, declaration.Rules.Required, "required");
         CheckWhen(table, declaration.Rules);
+        CheckVisibleRequired(declaration.Rules, "");
         if (declaration.Rules.Vat != null)
             throw new InvalidOperationException(
                 $"vat: declared on {table.SqlTableName}, which is a record. VAT is computed per row - declare it under 'details', a field of the header as '$root.{table.Model}.<field>'.");
@@ -526,7 +539,7 @@ internal static class DeclarationBake
          * shows columns plus whatever a trait contributes, plus the declared properties - the edit
          * template is the one that carries them. See CLAUDE.md, "Members".
          */
-        return new Dictionary<String, FormMetadata>()
+        var forms = new Dictionary<String, FormMetadata>()
         {
             { Constants.FormNames.Index,
                 Build(Constants.FormNames.Index, t => DefaultFormBuilder.CreateIndexForm(t, declaration, platformId),
@@ -538,6 +551,60 @@ internal static class DeclarationBake
                 Build(Constants.FormNames.Edit, t => DefaultFormBuilder.CreateEditForm(t, switchesOperation: declaration.Operations.Count > 0),
                     t => t.EditMembers().WithChannels().WithProperties(declaration.Properties), editRows) }
         };
+        CheckRequiredPlaced(declaration, forms[Constants.FormNames.Edit]);
+        return forms;
+    }
+
+    /* A required field the edit form has no place for: the record is refused for it, and the user has
+     * nowhere to type it. Asked of the baked form - the shown one, own or the storage's - against every
+     * rule in force: the record's and the storage's, each operation's (folded into 'when' by now), each
+     * row set's. A row field has its place on a tab of its row set; a tab with no fields carries the
+     * whole row. No exception for a field a mechanism fills: neither 'inherit' from an empty source nor
+     * an 'initialValues' from an empty slot guarantees a value, and a hidden field cannot be corrected.
+     */
+    private static void CheckRequiredPlaced(DeclarationMetadata declaration, FormMetadata form)
+    {
+        HashSet<String> header = [];
+        // the row set -> the fields its tabs place; null - a tab carries the whole row
+        Dictionary<String, HashSet<String>?> rows = [];
+
+        void Walk(FormElement el)
+        {
+            if (el.RowSet is { } rowSet)
+            {
+                var names = el.Members.Select(m => m.Name);
+                if (el.Fields.Count == 0)
+                    rows[rowSet] = null;
+                else if (rows.TryGetValue(rowSet, out var placed))
+                    placed?.UnionWith(names);
+                else
+                    rows[rowSet] = [.. names];
+                return;
+            }
+            header.UnionWith(el.Members.Select(m => m.Name));
+            foreach (var child in el.Elements)
+                Walk(child);
+        }
+        foreach (var el in form.Body.Append(form.Taskpad))
+            Walk(el);
+
+        static IEnumerable<String> Required(RuleMetadata rules) =>
+            rules.Required.Concat(rules.When.SelectMany(w => w.Required)).Distinct();
+
+        List<String> missing = [.. Required(declaration.Rules).Where(name => !header.Contains(name))];
+        /* Only a row set the form shows: one it does not gets no row from it, and a rule over rows that
+         * never come has nothing to require - a payment over the shared table has no goods.
+         */
+        foreach (var rowSet in declaration.Details.Values.SelectMany(d => d.RowSets))
+        {
+            if (!rows.TryGetValue(rowSet.Collection, out var placed) || placed == null)
+                continue;
+            missing.AddRange(Required(rowSet.Rules).Where(name => !placed.Contains(name)).Select(name => $"{rowSet.Collection}.{name}"));
+        }
+        if (missing.Count > 0)
+            throw new InvalidOperationException(
+                $"form '{Constants.FormNames.Edit}': required [{String.Join(", ", missing)}] - not on the form, so the record is refused for a field the user cannot fill. "
+                + "Place each on the form (a row field on a tab of its row set), or drop it from 'required'.");
     }
 
     private static DeclarationMetadata BakeNode(this DeclarationMetadata declaration, TableMetadata table, TableMetadata root)
@@ -578,6 +645,7 @@ internal static class DeclarationBake
                 var arrayProperties = declaration.ArrayPropertiesFor(rs.Kind);
                 CheckNames(table, rules.Required, "required");
                 CheckWhen(table, rules);
+                CheckVisibleRequired(rules, $" of {rs.Collection}");
                 CheckProperties(table, properties, rules);
                 CheckArrayProperties(arrayProperties);
                 var vat = BuildVat(table, root, rules);
