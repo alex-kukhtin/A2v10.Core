@@ -33,8 +33,8 @@ public class FileController(IApplicationHost host,
 		{
 			var blob = await _dataService.LoadBlobAsync(UrlKind.File, pathInfo, (prms) =>
 			{
-				SetSqlQueryParams(prms);
 				SetRequestQueryParams(prms);
+				SetSqlQueryParams(prms);
 			}) ?? throw new InvalidOperationException("Blob not found");
 
             if (blob.CheckToken)
@@ -103,8 +103,8 @@ public class FileController(IApplicationHost host,
 					blob.TenantId = _host.IsMultiTenant ? TenantId : null;
 				}, 
 				(prms) => {
-					SetSqlQueryParams(prms);
 					SetRequestQueryParams(prms);
+					SetSqlQueryParams(prms);
 					if (Request.Form.TryGetValue("Key", out var key))
 						prms.Set("Key", key.ToString());
                     if (Request.Form.TryGetValue("Param", out var param))
@@ -142,6 +142,7 @@ public class FileController(IApplicationHost host,
 		}
 	}
 
+	// what the client sent: laid before SetSqlQueryParams, the user is the last layer (ModelJsonBase.CreateParameters)
 	void SetRequestQueryParams(ExpandoObject prms)
 	{
 		foreach (var qkey in Request.Query.Keys)
