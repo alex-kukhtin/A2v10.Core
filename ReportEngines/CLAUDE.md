@@ -2,7 +2,7 @@
 
 > A durable artifact of **decisions**, not documentation. Intent lives here; `.cs` is its compile target.
 > Platform-wide goal and working method: [/CLAUDE.md](../CLAUDE.md).
-> What a blank declares and how its data is fetched is decided on the other side of the seam — [Print forms](../Platform/A2v10.Metadata/CLAUDE.md#print-forms-paper-under-one-act); this layer receives a model and never parses the layout to learn what to ask for.
+> What a blank declares and how its data is fetched is decided on the other side of the seam — [Print forms](../Platform/A2v10.Metadata/decisions/documents.md#print-forms-paper-under-one-act); this layer receives a model and never parses the layout to learn what to ask for.
 
 ## Loading a blank: the first byte says the format, the route only says where the bytes are
 
