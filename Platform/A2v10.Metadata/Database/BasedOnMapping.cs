@@ -19,9 +19,13 @@ internal sealed record BasedOnRows(TableMetadata Target, TableMetadata Source, I
  */
 internal static class BasedOnMapping
 {
-    /* Only what the author declared, on both sides: a baseline column is the record's own (its key,
-     * its date, whether it is posted), and so are the number, the operation and the kind of a row -
-     * the platform, the url and 'each' give those. A name meeting a column of another domain is passed
+    /* The target's side is what the author declared: a baseline column is the new record's own (its
+     * key, its date, whether it is posted), and so are the number, the operation and the kind of a row -
+     * the platform, the url and 'each' give those. The source's side is what the source HAS: its key,
+     * its date, its number are values of the record like any field, so 'document' may name them -
+     * the key of the source into a reference to it ('TaxInvoice': 'Id'), where no field of the source
+     * holds the source. Matched by name alone, only the author's columns meet: a name met by chance
+     * is the author's, a baseline one would be. A name meeting a column of another domain is passed
      * over, not refused: nothing in the file could exclude it, and the card shows the gap.
      */
     internal static TableColumn? SourceOf(TableColumn target, TableMetadata targetTable, TableMetadata sourceTable,
@@ -31,15 +35,26 @@ internal static class BasedOnMapping
         if (!targetTable.Columns.Any(c => ReferenceEquals(c, target)) || IsIssued(target) || target.HasSqlAs)
             return null;
         if (overrides.TryGetValue(target.Name, out var name))
-            return sourceTable.Columns.First(c => c.Name == name);
+            return sourceTable.AllColumns().First(c => c.Name == name);
         return sourceTable.Columns.FirstOrDefault(c => c.Name == target.Name && PostStatements.DomainMatch(c, target));
     }
+
+    // a column pointing at the source: the address the source is opened by, not its storage - over /document it is one kind of document
+    internal static Boolean TargetsSource(TableColumn column, String sourcePath) =>
+        column.Target != null && DatabaseMetadataProvider.ParsePath(column.Target) == DatabaseMetadataProvider.ParsePath(sourcePath);
+
+    // the key of a record is a reference to its address; every other column, by its own domain
+    private static Boolean Match(TableColumn source, TableColumn target, String sourcePath) =>
+        source.Type == ColumnType.Id
+            ? target.Type == ColumnType.Ref && TargetsSource(target, sourcePath)
+            : PostStatements.DomainMatch(source, target);
 
     private static Boolean IsIssued(TableColumn column) =>
         column.Type is ColumnType.Autonum or ColumnType.Operation or ColumnType.RowKind;
 
     // 'document' names a column on each side, of one domain; an issued one would be dropped by SourceOf without a word
-    internal static void CheckDocument(String head, BasedOnMetadata entry, TableMetadata targetTable, TableMetadata sourceTable)
+    internal static void CheckDocument(String head, BasedOnMetadata entry, TableMetadata targetTable, TableMetadata sourceTable,
+        String sourcePath)
     {
         foreach (var (to, from) in entry.Document)
         {
@@ -49,9 +64,12 @@ internal static class BasedOnMapping
                 throw new InvalidOperationException($"{head}: 'document' names [{to}], a {target.Type} - it is issued to the new document, never copied");
             if (target.HasSqlAs)
                 throw new InvalidOperationException($"{head}: 'document' names [{to}], which has 'sqlAs' - its value is the database's, never copied");
-            var source = sourceTable.Columns.FirstOrDefault(c => c.Name == from)
-                ?? throw new InvalidOperationException($"{head}: 'document' takes [{to}] from [{from}], which {sourceTable.Path} does not declare");
-            if (!PostStatements.DomainMatch(source, target))
+            var source = sourceTable.AllColumns().FirstOrDefault(c => c.Name == from)
+                ?? throw new InvalidOperationException($"{head}: 'document' takes [{to}] from [{from}], which {sourceTable.Path} does not have");
+            if (source.Type == ColumnType.Id && !Match(source, target, sourcePath))
+                throw new InvalidOperationException(
+                    $"{head}: 'document' takes [{to}] from [Id] - the key of {sourcePath}, held only by a 'ref' targeting {sourcePath}; [{to}] is {target.Type}{(target.Target != null ? $" targeting '{target.Target}'" : "")}");
+            if (!Match(source, target, sourcePath))
                 throw new InvalidOperationException(source.Type != target.Type
                     ? $"{head}: 'document' takes [{to}] ({target.Type}) from [{from}] ({source.Type})"
                     : $"{head}: 'document' takes [{to}] (targets '{target.Target}') from [{from}] (targets '{source.Target}')");

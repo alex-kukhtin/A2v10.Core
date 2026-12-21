@@ -119,7 +119,7 @@ public class SqlAsColumnTests
         var entry = JsonConvert.DeserializeObject<BasedOnMetadata>(
             """{ "target": "/catalog/unit", "document": { "Title": "Short" } }""", JsonSettings.CamelCaseSerializerSettings)!;
 
-        var ex = Assert.Throws<InvalidOperationException>(() => BasedOnMapping.CheckDocument("basedOn", entry, unit, unit));
+        var ex = Assert.Throws<InvalidOperationException>(() => BasedOnMapping.CheckDocument("basedOn", entry, unit, unit, "/catalog/unit"));
         Assert.Contains("[Title], which has 'sqlAs'", ex.Message);
     }
 

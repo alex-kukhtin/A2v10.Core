@@ -271,9 +271,60 @@ public class BasedOnTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
         {
-            BasedOnMapping.CheckDocument("basedOn", entry, documents, order);
+            BasedOnMapping.CheckDocument("basedOn", entry, documents, order, "/document/order");
             BasedOnMapping.Rows("basedOn", entry, documents, order);
         });
+        Assert.Contains(message, ex.Message);
+    }
+
+    /* The source's own values on the right of 'document': its key into a reference to it - a field no
+     * name of the source could fill (the adjustment to a tax invoice holds the invoice it corrects, with
+     * a picker, as a manual one does) - and its date. The key goes only into a 'ref' to the address
+     * the source is opened by: a reference to another document, a basis, a string would hold the key
+     * of a table it does not point at.
+     */
+    static TableMetadata Recipient()
+    {
+        var table = Newtonsoft.Json.JsonConvert.DeserializeObject<TableMetadata>("""
+            { "table": "T", "fields": { "Number": { "type": "autonum" },
+                "Corrects": { "type": "ref", "target": "/document/order" },
+                "Shipment": { "type": "ref", "target": "/document/waybillout" },
+                "Basis": { "type": "basedOn", "target": "/document/order" },
+                "Code": { "type": "string" },
+                "OrderDate": { "type": "date" } } }
+            """, JsonSettings.CamelCaseSerializerSettings)!;
+        table.SetDefaults(TableKind.Document, "document", "x");
+        return table;
+    }
+
+    [Fact]
+    public async Task The_source_gives_its_key_to_a_reference_to_it_and_its_date()
+    {
+        var order = (await LoadNormalAsync("document", "order")).Storage;
+        var recipient = Recipient();
+        var entry = Newtonsoft.Json.JsonConvert.DeserializeObject<BasedOnMetadata>(
+            """{ "target": "/document/x", "document": { "Corrects": "Id", "OrderDate": "Date" } }""", JsonSettings.CamelCaseSerializerSettings)!;
+
+        BasedOnMapping.CheckDocument("basedOn", entry, recipient, order, "/document/order");
+
+        TableColumn Field(String name) => recipient.Columns.First(c => c.Name == name);
+        Assert.Equal("Id", BasedOnMapping.SourceOf(Field("Corrects"), recipient, order, entry.Document)!.Name);
+        Assert.Equal("Date", BasedOnMapping.SourceOf(Field("OrderDate"), recipient, order, entry.Document)!.Name);
+        // by name alone a baseline column of the source never meets
+        Assert.Null(BasedOnMapping.SourceOf(Field("OrderDate"), recipient, order, new Dictionary<String, String>()));
+    }
+
+    [Theory]
+    [InlineData("Shipment", "held only by a 'ref' targeting /document/order; [Shipment] is Ref targeting '/document/waybillout'")]
+    [InlineData("Basis", "[Basis] is BasedOn targeting '/document/order'")]
+    [InlineData("Code", "[Code] is String")]
+    public async Task The_key_of_the_source_goes_only_into_a_reference_to_it(String field, String message)
+    {
+        var order = (await LoadNormalAsync("document", "order")).Storage;
+        var entry = Newtonsoft.Json.JsonConvert.DeserializeObject<BasedOnMetadata>(
+            $$"""{ "target": "/document/x", "document": { "{{field}}": "Id" } }""", JsonSettings.CamelCaseSerializerSettings)!;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => BasedOnMapping.CheckDocument("basedOn", entry, Recipient(), order, "/document/order"));
         Assert.Contains(message, ex.Message);
     }
 

@@ -541,7 +541,7 @@
                 },
                 "document": {
                     "type": "object",
-                    "description": "Deviations only: field of the target header -> field of this header. The rest is copied by name and domain.",
+                    "description": "Deviations only: field of the target header -> column of this header, its own ('Id', 'Date', ...) included: 'Id' goes only into a 'ref' targeting this document. The rest is copied by name and domain.",
                     "additionalProperties": { "type": "string" }
                 },
                 "each": {

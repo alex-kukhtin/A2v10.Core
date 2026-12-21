@@ -53,9 +53,7 @@ internal partial class SqlBuilder
      */
     TableColumn BasisField(String head, NormalEndpointMetadata source)
     {
-        var path = DatabaseMetadataProvider.ParsePath(source.Path);
-        var fields = Table.Columns.Where(c => c.Type == ColumnType.BasedOn
-            && c.Target != null && DatabaseMetadataProvider.ParsePath(c.Target) == path).ToList();
+        var fields = Table.Columns.Where(c => c.Type == ColumnType.BasedOn && BasedOnMapping.TargetsSource(c, source.Path)).ToList();
         return fields.Count switch
         {
             1 => fields[0],

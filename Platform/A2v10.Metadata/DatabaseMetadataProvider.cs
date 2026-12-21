@@ -1284,7 +1284,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
             if (target.Storage.Kind != TableKind.Document)
                 throw new InvalidOperationException($"{head}: a {target.Storage.Kind}, and only a document is created on basis");
             CheckBasedOnOperation(head, b, target);
-            BasedOnMapping.CheckDocument(head, b, target.Storage, normal.Storage);
+            BasedOnMapping.CheckDocument(head, b, target.Storage, normal.Storage, normal.Path);
             BasedOnMapping.Rows(head, b, target.Storage, normal.Storage);
             b.TargetEndpoint = target;
         }
