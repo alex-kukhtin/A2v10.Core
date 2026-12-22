@@ -28,10 +28,21 @@ public class ChipTests
     }
 
     [TestMethod]
-    public void SelectorUseAllWithoutClear()
+    public void SelectorAllItemWithoutClear()
     {
-        // reset by the "all" item of the list; the cross is not drawn even when asked for
+        // reset by the "all" item of the list; the cross is not drawn even when asked for; the reset is null
         var html = XamlRender.Vue2($$"""<Selector {{NS}} Style="Chip" ShowClear="True" Value="{Bind Filter.Category}"/>""");
+        StringAssert.Contains(html, """:all-item="true""");
+        Assert.DoesNotContain(":use-all", html);
+        Assert.DoesNotContain(":has-clear", html);
+    }
+
+    [TestMethod]
+    public void SelectorUseAllIsTheAuthors()
+    {
+        // the reset is Id = -1 only when UseAll is written
+        var html = XamlRender.Vue2($$"""<Selector {{NS}} Style="Chip" UseAll="True" Value="{Bind Filter.Category}"/>""");
+        StringAssert.Contains(html, """:all-item="true""");
         StringAssert.Contains(html, """:use-all="true""");
         Assert.DoesNotContain(":has-clear", html);
     }

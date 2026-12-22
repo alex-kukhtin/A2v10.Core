@@ -86,16 +86,14 @@ public class Selector : ValuedControl, ITableControl
         // has-value, the chip's active state, is drawn by the client only under highlight
         if (Highlight || Style == SelectorStyle.Chip)
             input.MergeAttribute(":highlight", "true");
-        // a chip is a filter, so it has "all": reset by the list's first item, not by a cross
+        // a chip is reset by the list's first item, "all", not by a cross
         if (Style == SelectorStyle.Chip)
-            input.MergeAttribute(":use-all", "true");
-        else if (UseAll)
-        {
+            input.MergeAttribute(":all-item", "true");
+        else if (UseAll || ShowClear)
             input.MergeAttribute(":has-clear", "true");
+        // the value of the reset: Id = -1, else null; the author's word in any style
+        if (UseAll)
             input.MergeAttribute(":use-all", "true");
-        }
-		else if (ShowClear)
-			input.MergeAttribute(":has-clear", "true");
 		if (MaxChars != 0)
 			input.MergeAttribute(":max-chars", MaxChars.ToString());
 		if (LineClamp != 0)
