@@ -27,6 +27,7 @@ namespace A2v10.Cli;
 internal class EndpointListCommand(IServiceProvider services, String _marker, String _description)
 {
     private readonly IAppCodeProvider _codeProvider = services.GetRequiredService<IAppCodeProvider>();
+    private readonly HostRoot _hostRoot = services.GetRequiredService<HostRoot>();
 
     internal Command Build()
     {
@@ -37,6 +38,8 @@ internal class EndpointListCommand(IServiceProvider services, String _marker, St
 
     Task<Object> EndpointList()
     {
+        // no host - no modules, and the empty list would read as "no endpoints"
+        _ = _hostRoot.Host;
         var list = _codeProvider.EnumerateAllFilesRecursive("", _marker)
             // the marker at a module root has no endpoint folder over it, so it names nothing
             .Select(f => Path.GetDirectoryName(f) ?? String.Empty)

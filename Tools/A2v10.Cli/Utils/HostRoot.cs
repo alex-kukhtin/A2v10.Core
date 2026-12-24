@@ -2,7 +2,7 @@
 
 namespace A2v10.Cli;
 
-/* Refusal - the host is there and cannot be read: two candidates, a second project, a file that
+/* Refusal - the host is there and cannot be read: two candidates and no --host, a second project, a file that
  * does not parse. Kept, not thrown at startup: a command that never asks for the host still runs,
  * and one that does reads what is wrong instead of "not found" or a guess.
  */

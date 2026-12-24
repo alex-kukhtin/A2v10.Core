@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.CommandLine;
 using System.Linq;
 using System.Text.Json;
 using System.Xml;
@@ -35,7 +36,7 @@ internal sealed partial class Program
         try
         {
             // a parse error is the parser's own code; a failed command sets ExitCode in JsonResult.Fail
-            var code = await (new Program().RunAsync(args));
+            var code = await (new Program(HostArgument(args)).RunAsync(args));
             if (code != 0)
                 return code;
         }
@@ -47,6 +48,25 @@ internal sealed partial class Program
     }
 
     private readonly IServiceProvider _services;
+
+    // every command takes it: added to the root in RunAsync
+    private static readonly Option<String> _hostOption = new("--host")
+    {
+        Description = "The host folder, relative to the application root: --host WebApp. Required when the application has more than one.",
+        HelpName = "folder",
+        Recursive = true
+    };
+
+    /* Read ahead of the real parse: the commands are built from the services, and the services from
+     * the host's configuration. The tokens, not GetValue: a '--host' without a value is reported by
+     * the real parse, as any other mistake of the call.
+     */
+    private static String? HostArgument(String[] args)
+    {
+        var root = new RootCommand() { TreatUnmatchedTokensAsErrors = false };
+        root.Options.Add(_hostOption);
+        return root.Parse(args).GetResult(_hostOption)?.Tokens.FirstOrDefault()?.Value;
+    }
 
     // the folder names as the host is addressed: relative to the current directory
     private static List<String> FindHostFolders(String dir) =>
@@ -80,14 +100,24 @@ internal sealed partial class Program
         }
     }
 
-    private static (String? Folder, String? Refusal) ResolveHost(IConfigurationBuilder config, String cdPath)
+    private static (String? Folder, String? Refusal) ResolveHost(IConfigurationBuilder config, String cdPath, String? hostArgument)
     {
         var folders = FindHostFolders(cdPath);
-        if (folders.Count == 0)
+        String folder;
+        if (hostArgument != null)
+        {
+            // named, so taken as it is: the search by name only lists what there is
+            folder = hostArgument.TrimEnd('/', '\\');
+            if (!File.Exists(Path.Combine(cdPath, folder, "appsettings.json")))
+                return (null, $"--host {hostArgument}: there is no such folder with appsettings.json in {cdPath}. Available: {(folders.Count > 0 ? String.Join(", ", folders) : "none")}.");
+        }
+        else if (folders.Count == 0)
             return (null, null);
-        if (folders.Count > 1)
-            return (null, $"More than one host folder in {cdPath}: {String.Join(", ", folders)}. Expected one WebApp or WebApiHost folder containing appsettings.json.");
-        var folder = folders[0];
+        else if (folders.Count > 1)
+            // two hosts are a legal layout, and which one is meant is not guessed from the names
+            return (null, $"More than one host folder in {cdPath}: {String.Join(", ", folders)}. Add --host <folder> to the command, e.g. --host {folders[0]}.");
+        else
+            folder = folders[0];
 
         // one csproj per host folder: the secrets id is read from it, and so is the platform version (HostProject)
         var projects = Directory.EnumerateFiles(folder, "*.csproj").Select(f => Path.GetFileName(f)).ToList();
@@ -118,12 +148,12 @@ internal sealed partial class Program
         return (folder, null);
     }
 
-    private Program()
+    private Program(String? hostArgument)
     {
         var host = Host.CreateApplicationBuilder();
 
         var cdPath = Directory.GetCurrentDirectory();
-        var (webAppFolder, hostRefusal) = ResolveHost(host.Configuration, cdPath);
+        var (webAppFolder, hostRefusal) = ResolveHost(host.Configuration, cdPath, hostArgument);
 
         host.Services.UseSimpleDbContext();
 

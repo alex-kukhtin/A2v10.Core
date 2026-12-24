@@ -34,6 +34,13 @@ Run `a2` from the **application root** — the project root, **not** `WebApp`, `
 or any module folder. The tool resolves configuration, modules, and the database
 connection relative to the current directory; from the wrong folder it will not work.
 
+An application with more than one host folder (say `WebApp` and `WebAppBox`) needs `--host` in
+every command; without it the command fails and lists the hosts. With one host it is optional.
+
+```
+a2 view validate catalog/agent/index.view --host WebApp
+```
+
 ## Configuration
 
 `a2` loads the **same configuration as the running application**, not a private one. From

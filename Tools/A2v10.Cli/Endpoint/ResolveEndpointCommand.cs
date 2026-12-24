@@ -18,6 +18,7 @@ internal class ResolveEndpointCommand(IServiceProvider services)
 {
     private readonly IDataService _dataService = services.GetRequiredService<IDataService>();
     private readonly AppOptions _appOptions = services.GetRequiredService<IOptions<AppOptions>>().Value;
+    private readonly HostRoot _hostRoot = services.GetRequiredService<HostRoot>();
 
     private const String NoRecordId = "No record id: the structure of the response is checked, not its data from the database.";
 
@@ -71,6 +72,8 @@ internal class ResolveEndpointCommand(IServiceProvider services)
 
     private async Task<Object> ResolveAction(String prefix, String route)
     {
+        // no host - no modules, and the load would answer 'neither model.json nor metadata.json'
+        _ = _hostRoot.Host;
         // the id is the path's: a route may carry a query (a dialog under 'base' does not open without one)
         var element = route.Split('?')[0];
         CheckModuleFiles(element);

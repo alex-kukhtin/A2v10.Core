@@ -13,6 +13,7 @@ internal sealed partial class Program
     private Task<int> RunAsync(string[] args)
     {
         var root = new RootCommand("LLM-aware. Structured JSON output. No interactivity.");
+        root.Options.Add(_hostOption);
 
         // standard platform commands
 
