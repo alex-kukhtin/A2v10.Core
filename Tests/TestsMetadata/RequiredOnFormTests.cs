@@ -40,7 +40,7 @@ public class RequiredOnFormTests
             """);
 
         Assert.Equal("form 'edit': required [Agent] - not on the form, so the record is refused for a field the user cannot fill. "
-            + "Place each on the form (a row field on a tab of its row set), or drop it from 'required'.", message);
+            + "Place each on the form (a row field where the form shows its row set), or drop it from 'required'.", message);
     }
 
     // anywhere on the form: a nested group, the taskpad

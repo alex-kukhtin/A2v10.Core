@@ -12,8 +12,20 @@ namespace A2v10.Metadata;
  */
 internal partial class ScriptBuilder
 {
-    private IEnumerable<RowSetDeclaration> RowSets =>
-        Endpoint.Declaration.Details.Values.SelectMany(d => d.RowSets);
+    // every row type of the record, a collection inside a row included: what lands on the TYPE is written once
+    private IEnumerable<RowSetDeclaration> RowSets => Endpoint.Declaration.AllRowSets();
+
+    /* Every place the rows of a type stand, by the path a validator and an event name it with -
+     * 'Waybill.StockRows[].Parts[]'. Not the list above: a collection inside rows of two kinds is one type
+     * at two paths, and what lands on the PATH is written for each.
+     */
+    private IEnumerable<(String Path, RowSetDeclaration Rows)> RowPaths()
+    {
+        static IEnumerable<(String, RowSetDeclaration)> walk(DeclarationMetadata owner, String prefix) =>
+            owner.Details.Values.SelectMany(d => d.RowSets.SelectMany(rs =>
+                walk(d, $"{prefix}.{rs.Collection}[]").Prepend(($"{prefix}.{rs.Collection}[]", rs))));
+        return walk(Endpoint.Declaration, Table.Model);
+    }
 
     // a kind is its own type (EditTSMap), so what is imported is the row sets' and not the collections'
     private IEnumerable<String> TemplateTypes()
@@ -52,12 +64,12 @@ internal partial class ScriptBuilder
                 add($"{Table.Model}.{refName}", "doc", Table.TypeName, $"doc.{x.Field.Name} = doc.{x.Ref.Name}.{x.Source};");
 
         // inherit lands on the PATH too - one handler per row set, not one per collection
-        foreach (var rs in RowSets)
+        foreach (var (rowPath, rs) in RowPaths())
             foreach (var (refName, inherits) in rs.Inherits)
                 foreach (var x in inherits)
-                    add($"{Table.Model}.{rs.Collection}[].{refName}", "row", rs.Type, $"row.{x.Field.Name} = row.{x.Ref.Name}.{x.Source};");
+                    add($"{rowPath}.{refName}", "row", rs.Type, $"row.{x.Field.Name} = row.{x.Ref.Name}.{x.Source};");
 
-        foreach (var rs in RowSets)
+        foreach (var (rowPath, rs) in RowPaths())
             if (rs.Vat is { } vat)
                 foreach (var (role, operand) in vat.Roles)
                 {
@@ -68,7 +80,7 @@ internal partial class ScriptBuilder
                         add($"{Table.Model}.{operand.Column.ModelName}", "doc", Table.TypeName,
                             $"doc.{rs.Collection}.forEach(r => {VatFunction(rs)}(r, '{typed}'));");
                     else
-                        add($"{Table.Model}.{rs.Collection}[].{operand.Column.ModelName}", "row", rs.Type,
+                        add($"{rowPath}.{operand.Column.ModelName}", "row", rs.Type,
                             $"{VatFunction(rs)}(row, '{typed}');");
                 }
 

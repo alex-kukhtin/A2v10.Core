@@ -1,6 +1,7 @@
 ﻿// Copyright © 2025-2026 Oleksandr Kukhtin. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -12,33 +13,44 @@ namespace A2v10.Metadata;
 
 internal partial class SqlBuilder
 {
+    /* Void is asked of the RECORD, and for a table that is part of another one the record is at the end
+     * of the chain of masters: a row of a collection has no Void of its own and never had one.
+     */
+    internal static String UsedCheck(IEnumerable<TableReferrer> referrers)
+    {
+        var tables = referrers.GroupBy(x => x.SqlTableName).ToList(); // tables holding a reference to this one
+        if (tables.Count == 0)
+            return String.Empty;
+
+        static String Exists(IGrouping<String, TableReferrer> table)
+        {
+            var columnList = String.Join(", ", table.Where(x => x.Level == 0).Select(x => $"r.[{x.Column}]"));
+            var joins = String.Empty;
+            var record = "r";
+            // the steps are the table's, the same for each of its columns
+            foreach (var step in table.DistinctBy(x => x.Level).OrderBy(x => x.Level))
+            {
+                if (step.MasterSqlTableName is not { } master)
+                    break;
+                var alias = $"m{step.Level}";
+                joins += $"{Environment.NewLine}        inner join {master} {alias} on {alias}.[{Constants.FieldNames.Id}] = {record}.[{step.MasterColumn}]";
+                record = alias;
+            }
+            return $"exists (select 1 from {table.Key} r{joins}{Environment.NewLine}"
+                + $"        where {record}.[{Constants.FieldNames.Void}] = 0"
+                + $" and @Id in ({columnList}))";
+        }
+
+        return $"""
+            if {String.Join(" or\n", tables.Select(Exists))}
+                {SqlExtensions.UserError("Error.Delete.Used")}
+            """;
+    }
+
     public async Task DbRemoveAsync(String? propName, ExpandoObject execPrms)
     {
         var refsToMe = await _metadataProvider.GetTableReferrersAsync(DataSource, Table);
-        var rf = refsToMe.GroupBy(x => x.SqlTableName).ToList(); // tables holding a reference to this one
-        var checkSql = "";
-        if (rf.Count > 0)
-        {
-            // Void is asked of the RECORD, and for a table that is part of another one the record
-            // is the master: a details row has no Void of its own and never had one
-            var existsRef = rf.Select(tr => {
-                var first = tr.First();
-                var columnList = String.Join(", ", tr.Select(x => $"r.[{x.Column}]"));
-                var master = first.MasterSqlTableName;
-                var join = master == null ? String.Empty
-                    : $"{Environment.NewLine}        inner join {master} m"
-                        + $" on m.[{Constants.FieldNames.Id}] = r.[{first.MasterColumn}]";
-                var voidFrom = master == null ? "r" : "m";
-                return $"exists (select 1 from {tr.Key} r{join}{Environment.NewLine}"
-                    + $"        where {voidFrom}.[{Constants.FieldNames.Void}] = 0"
-                    + $" and @Id in ({columnList}))";
-            });
-
-            checkSql = $"""
-            if {String.Join(" or\n", existsRef)}
-                {SqlExtensions.UserError("Error.Delete.Used")}
-            """;
-        }
+        var checkSql = UsedCheck(refsToMe);
 
         var sqlString = $"""
             set nocount on;

@@ -11,14 +11,14 @@ namespace A2v10.Metadata;
 
 internal partial class XamlBuilder
 {
-    /* What this part of the form inherits, by the reference that drives it. The root is the
-     * endpoint's own; a scoped element asks the collection it is anchored to, for its kind.
-     */
+    // the rules of the row set a node is anchored to; null - the node is about the record
+    private RowSetDeclaration? RowSetOf(FormElement elem) =>
+        elem.DetailsPath == null ? null
+            : Endpoint.Declaration.DetailsAt(elem.DetailsPath).RowSets.First(rs => rs.Kind == elem.Kind);
+
+    // what this part of the form inherits, by the reference that drives it: the row set's own, or the endpoint's
     private Dictionary<String, InheritDescriptor[]> InheritsOf(FormElement elem) =>
-        String.IsNullOrEmpty(elem.Scope)
-            ? Endpoint.Declaration.Inherits
-            : Endpoint.Declaration.Details[elem.Scope].RowSets
-                .First(rs => rs.Kind == elem.Kind).Inherits;
+        RowSetOf(elem)?.Inherits ?? Endpoint.Declaration.Inherits;
 
     /* A selector picks by typing as well as from the dialog, and the two have to hand the row
      * the same object. The dialog returns the element whole; fetch returns Id and Name, so what
@@ -55,8 +55,8 @@ internal partial class XamlBuilder
             Bindings = b =>
             {
                 b.SetBinding(nameof(SelectorSimple.Value), new Bind($"{at.Prefix}{column.ModelName}") { DataType = column.Type.ToXamlDataType() });
-                // the owner is found in the editor's own scope first, then in the header beyond it
-                if (column.OwnerLinks(at.Scope, at.Header, at.Owners).Count > 0)
+                // the owner is found in the editor's own scope first, then outwards to the header
+                if (column.OwnerLinks(at.Scopes, at.Owners).Count > 0)
                     b.SetBinding(nameof(SelectorSimple.Data), new Bind($"{at.Prefix}{column.OwnersName()}"));
             }
         };
@@ -215,17 +215,19 @@ internal partial class XamlBuilder
      * the controls read: the path a value is reached by (the record's name, or nothing - a cell is
      * bound in the row's own scope); the reach of the model root (a set's candidates are an array at
      * the root, which a row names 'Root.' - $data, RenderContext.GetNormalizedPath); the table the
-     * control's own scope is and the header beyond it (an owner is found in the row first, then in
-     * the header) with the rule 'owner' in force there - a row set's own, a kind can name another
+     * control's own scope is and what it is inside of, out to the header (an owner is found in the row
+     * first, then outwards) with the rule 'owner' in force there - a row set's own, a kind can name another
      * field; and whether it stands in a cell, where the column gives the width and the header
      * the caption, so a control takes neither.
      */
-    private sealed record Reach(String Prefix, String Root, TableMetadata Scope, TableMetadata? Header,
-        IReadOnlyDictionary<String, OwnerDescriptor> Owners, Boolean InRow);
+    private sealed record Reach(String Prefix, String Root, IReadOnlyList<TableMetadata> Scopes,
+        IReadOnlyDictionary<String, OwnerDescriptor> Owners, Boolean InRow)
+    {
+        public TableMetadata Scope => Scopes[0];
+    }
 
-    private Reach Card => new($"{Table.Model}.", String.Empty, Table, null, Endpoint.Declaration.Owners, InRow: false);
-    private Reach Row(FormElement tab) => new(String.Empty, "Root.", Table.Details[tab.Scope!], Table,
-        Endpoint.Declaration.Details[tab.Scope!].RowSets.First(rs => rs.Kind == tab.Kind).Owners, InRow: true);
+    private Reach Card => new($"{Table.Model}.", String.Empty, [Table], Endpoint.Declaration.Owners, InRow: false);
+    private Reach Row(FormElement rows) => new(String.Empty, "Root.", Table.ScopesAt(rows.DetailsPath), RowSetOf(rows)!.Owners, InRow: true);
 
     /* The one place a member becomes a control, wherever it stands - see CLAUDE.md, "Members". A
      * column goes to the editor table below; what a trait or a property contributes has a control
@@ -272,9 +274,38 @@ internal partial class XamlBuilder
         return flag.IsRoot ? $"{at.Root}{Table.Model}.{field}" : $"{at.Prefix}{field}";
     }
 
+    // the rows a node shows, from the scope it stands in: a tab - the record, a 'rows' - the row it is inside of
+    String RowsPath(FormElement rows) => rows.Is == FormElementKind.Rows ? rows.RowSet! : $"{Table.Model}.{rows.RowSet}";
+
+    /* A collection inside a row: a line of its own under the row, across every column of it. A line
+     * and not a cell, so that a condition on the row's data can take the whole of it away. The
+     * caption is here because nothing else names the block - a tab has its button.
+     */
+    TableRow InnerRowsLine(FormElement rows, Int32 columns) => new()
+    {
+        Cells = [
+            new TableCell()
+            {
+                ColSpan = columns,
+                Content = new StackPanel()
+                {
+                    Children = [
+                        new Toolbar(_xamlServiceProvider)
+                        {
+                            Children = [new Header() { Size = ControlSize.Mini, Content = $"@[{rows.Scope}]" }, AddRowButton(rows)]
+                        },
+                        CreateDetailsTable(rows)
+                    ]
+                }
+            }
+        ]
+    };
+
     XTable CreateDetailsTable(FormElement tab)
     {
         var inherits = InheritsOf(tab);
+        // inside a row the table is as high as its rows: the outer one scrolls
+        var inner = tab.Is == FormElementKind.Rows;
 
         TableCell RemoveRowCell()
         {
@@ -299,9 +330,9 @@ internal partial class XamlBuilder
         return new Table()
         {
             GridLines = GridLinesVisibility.Both,
-            StickyHeaders = true,
-            Height = Length.FromString("100%"),
-            Bindings = b => b.SetBinding(nameof(XTable.ItemsSource), new Bind($"{Table.Model}.{tab.RowSet}")),
+            StickyHeaders = !inner,
+            Height = inner ? null : Length.FromString("100%"),
+            Bindings = b => b.SetBinding(nameof(XTable.ItemsSource), new Bind(RowsPath(tab))),
             Header = [
                 new TableRow()
                 {
@@ -317,7 +348,8 @@ internal partial class XamlBuilder
                 new TableRow()
                 {
                     Cells = [..tab.Members.Select(m => MemberControl(m, Row(tab), inherits)), RemoveRowCell()]
-                }
+                },
+                ..tab.Elements.Select(rows => InnerRowsLine(rows, tab.Members.Count + 1))
             ]
         };
     }
@@ -325,7 +357,7 @@ internal partial class XamlBuilder
     Button AddRowButton(FormElement tab)
     {
         var addRowCommand = new BindCmd() { Command = CommandType.Append };
-        addRowCommand.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind($"{Table.Model}.{tab.RowSet}"));
+        addRowCommand.BindImpl.SetBinding(nameof(BindCmd.Argument), new Bind(RowsPath(tab)));
         return new Button()
         {
             Content = "@[AddRow]",

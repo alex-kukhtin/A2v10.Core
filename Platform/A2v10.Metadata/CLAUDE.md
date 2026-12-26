@@ -35,6 +35,7 @@ What holds everywhere in the layer, plus a map. **Before changing something a li
 - Shown and chosen: `presentation` and `displayAs` — what a reference carries, `RefFields`
 - Lookup: the other columns a row is chosen by — `lookup`, channels, the fetch
 - Links: part and belonging, and one naming rule — `Master` against `Owner`
+- Nested details: a row holds rows — `details` in `details`, `is: rows`, `GUID`/`ParentGUID`
 - Owner: the picker filters, the save holds — `Owner`, `Company`, rule `owner`
 - Stamps: typed by what a walk asks, written by name — who and when
 - Logins: a reference with a fixed target — `ColumnType.User`, `/user`, the current user

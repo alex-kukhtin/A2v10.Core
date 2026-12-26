@@ -8,7 +8,7 @@
 
 - **A fact enters the seed only when SQL must answer it for the whole application at once.** Referrers and the part-of edge (`master_schema`/`master_table`/`master_column`) qualify; `kind`, `traits`, `model` do not.
 - **The edge comes from the walk that builds the foreign keys** (`SqlDbGenerator.DeployTables`), so seed and DDL cannot disagree. Written only where a link column exists: the walk hands a master to the autonum counters too, and those have no link.
-- **It answers "used" for hanging tables.** A details row has no `Void`; the record is the master, so `DbRemove` joins to it: a row of a voided document stops holding what it points at.
+- **It answers "used" for hanging tables.** A details row has no `Void`; the record is at the end of the chain of masters, so `DbRemove` joins up to it (`TableReferrer.Level`, a row of `GetFkReferrers` per step): a row of a voided document stops holding what it points at.
 - **The seed-blind class** ([../CLAUDE.md](../CLAUDE.md)): `$TagEntries` is in the seed so that turning the trait on deploys. Hashing the whole script was refused: three of its generators follow the file system's order, and a moved folder would redeploy.
 - **The table types join the hash themselves** (`TableTypesFingerprint`): a type is positional and the seed holds no order — two fields swapped in the file put each value into the other's column, silently. The term is the type scripts, the list `CreateTableTypesScript` walks (`TypedTables`), ordered by table name.
 - **The referrer set is a cache of the database, dropped with the file caches** (`ClearAll`); `_metadataDirty` is set in the same block, so the first `DbRemove` after a deploy reads it fresh. A stale set permits voiding a referenced row, and a soft delete trips no foreign key.

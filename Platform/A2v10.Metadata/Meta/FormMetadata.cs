@@ -61,7 +61,8 @@ public enum FormElementKind
     Taskpad,
     Toolbar,
     Pager,
-    Filters
+    Filters,
+    Rows
 }
 
 public enum FlowAxis
@@ -89,6 +90,13 @@ public sealed record FormElement
 
     [JsonIgnore]
     internal String? RowSet { get; init; }
+
+    /* The collection by its address from the record, 'Rows.Parts' - the spelling of
+     * TableMetadata.AllDetails. 'Scope' cannot answer: it is read from where the node stands, and
+     * two collections may carry one key inside. Null - the node is about the record.
+     */
+    [JsonIgnore]
+    internal String? DetailsPath { get; init; }
 
     /* A tab with no scope is a page of the record: it lays out editors as a group does, and 'Name'
      * gives it the two things a row set gives a scoped tab - its caption (@[Name]) and the value its
@@ -143,9 +151,12 @@ public sealed record FormElement
      */
     internal static void CheckElement(FormElementKind? parent, FormElement el)
     {
-        if (!String.IsNullOrEmpty(el.Scope) && el.Is != FormElementKind.Tab)
+        if (!String.IsNullOrEmpty(el.Scope) && el.Is is not (FormElementKind.Tab or FormElementKind.Rows))
             throw new InvalidOperationException(
-                $"'{Word(el.Is)}' with scope '{el.Scope}': a collection is shown only by a tab inside tabs");
+                $"'{Word(el.Is)}' with scope '{el.Scope}': a collection is shown only by a tab inside tabs, and one inside its rows by 'rows'");
+        if (el.Is == FormElementKind.Rows && String.IsNullOrEmpty(el.Scope))
+            throw new InvalidOperationException(
+                "'rows' with no scope: it shows a collection declared inside the row set it stands in, and 'scope' names which");
         // a kind is one of a collection's: with no scope there is nothing it could be one of
         if (!String.IsNullOrEmpty(el.Kind) && String.IsNullOrEmpty(el.Scope))
             throw new InvalidOperationException(
@@ -170,10 +181,28 @@ public sealed record FormElement
             throw new InvalidOperationException(
                 $"'{Word(el.Is)}' inside tabs: a strip shows tabs and nothing else");
         CheckContents(el);
+        /* What is inside a row set is its rows' own: 'rows' and nothing else, and 'rows' nowhere
+         * else - its scope is read from the row set it stands in. Asked of the node holding them,
+         * the one that knows whether it is a row set: a tab is one or a page of the record.
+         */
+        var ofRows = el.Is == FormElementKind.Rows || el.Is == FormElementKind.Tab && !String.IsNullOrEmpty(el.Scope);
+        foreach (var inner in el.Elements)
+        {
+            if (ofRows && inner.Is != FormElementKind.Rows)
+                throw new InvalidOperationException(
+                    $"'{Word(inner.Is)}' inside the row set '{el.Scope}': a row shows its 'fields' and, by 'rows', the collections declared inside it");
+            if (!ofRows && inner.Is == FormElementKind.Rows)
+                throw NotInRowSet(inner);
+        }
+        if (parent == null && el.Is == FormElementKind.Rows)
+            throw NotInRowSet(el);
         foreach (var item in el.Commands)
             if (item.Command is { } command && _notBuilt.TryGetValue(command, out var why))
                 throw new InvalidOperationException($"'{Word(el.Is)}': command '{command}' - {why}");
     }
+
+    private static InvalidOperationException NotInRowSet(FormElement rows) =>
+        new($"'rows' with scope '{rows.Scope}' outside a row set: it stands in a tab with a scope or in another 'rows'. A collection of the record is shown by a tab");
 
     /* In the vocabulary, and not built: written, each drew a button that failed on the click or did
      * nothing at all.
@@ -202,9 +231,9 @@ public sealed record FormElement
         FormElementKind.Taskpad or FormElementKind.Tabs => ["elements"],
         FormElementKind.Toolbar => ["commands"],
         /* What a tab shows is what its scope resolves to (XamlBuilder.CreateTabsScope): rows - the
-         * grid of them; the record - its editors, laid out as a group.
+         * grid of them, with what is inside each; the record - its editors, laid out as a group.
          */
-        FormElementKind.Tab => String.IsNullOrEmpty(el.Scope) ? ["fields", "elements"] : ["fields"],
+        FormElementKind.Tab or FormElementKind.Rows => ["fields", "elements"],
         FormElementKind.DataGrid or FormElementKind.TreeGrid => ["fields"],
         // its own editors, and the groups under it
         FormElementKind.Group => ["fields", "elements"],
@@ -244,8 +273,10 @@ public sealed record FormElement
      * both are what this form may name, and neither is a question the shape alone can answer. A row
      * set has none - the index filters the records, never the rows inside one.
      *
-     * 'rows' gives the candidates of a row set by (scope, table, kind): a kind is its own type and may
+     * 'rows' gives the candidates of a row set by (address, table, kind): a kind is its own type and may
      * carry properties its neighbour does not, so the shape alone cannot answer that either.
+     *
+     * A scope is read from the row set the node stands in - 'table' here is already that row set's.
      */
     internal FormElement Bake(TableMetadata table, List<MemberDescriptor> members, IReadOnlyList<FilterDescriptor> filters,
         RowCandidates rows)
@@ -277,8 +308,9 @@ public sealed record FormElement
             var detailsTable = table.FindDetails(el.Scope);
             IReadOnlyList<String> named = el.Kind == null ? [] : [el.Kind];
             detailsTable.CheckKinds(named);
-            elements.Add(el.Bake(detailsTable, rows(el.Scope, detailsTable, el.Kind), [], rows)
-                with { RowSet = detailsTable.RowSetName(el.Kind) });
+            var path = DetailsPath == null ? el.Scope : $"{DetailsPath}.{el.Scope}";
+            elements.Add((el with { DetailsPath = path, RowSet = detailsTable.RowSetName(el.Kind) })
+                .Bake(detailsTable, rows(path, detailsTable, el.Kind), [], rows));
         }
         return this with
         {
@@ -358,6 +390,6 @@ public sealed record FormMetadata
     }
 }
 
-// what a form may name inside one row set: (the scope as written, its table, the kind or none)
-internal delegate List<MemberDescriptor> RowCandidates(String scope, TableMetadata rows, String? kind);
+// what a form may name inside one row set: (FormElement.DetailsPath, its table, the kind or none)
+internal delegate List<MemberDescriptor> RowCandidates(String path, TableMetadata rows, String? kind);
 

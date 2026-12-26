@@ -141,6 +141,15 @@ internal static class DefaultFormBuilder
         };
 
 
+    // the collections inside a row, shown with it: not a view beside the rows, as a tab is, but what a row holds
+    static List<FormElement> InnerRows(TableMetadata rows) => [.. rows.Details.Select(d => new FormElement()
+    {
+        Is = FormElementKind.Rows,
+        Scope = d.Key,
+        Fields = [.. EditNames(d.Value.AllColumns(IsDetailsColumn))],
+        Elements = InnerRows(d.Value)
+    })];
+
     /* One strip over every row set the record has - the kinds of a collection and the collections
      * themselves are the same kind of thing here: mutually exclusive views of what is inside this
      * record, which is what a strip says. A strip per collection instead gives a page of stacked
@@ -160,13 +169,15 @@ internal static class DefaultFormBuilder
                         Is = FormElementKind.Tab,
                         Scope = key,
                         Kind = k,
-                        Fields = [.. EditNames(dt.AllColumns(IsDetailsColumn).OrderBy(SemanticDetailsOrder))]
+                        Fields = [.. EditNames(dt.AllColumns(IsDetailsColumn).OrderBy(SemanticDetailsOrder))],
+                        Elements = InnerRows(dt)
                     })
                 : [new FormElement()
                     {
                         Is = FormElementKind.Tab,
                         Scope = key,
-                        Fields = [.. EditNames(dt.AllColumns(IsDetailsColumn))]
+                        Fields = [.. EditNames(dt.AllColumns(IsDetailsColumn))],
+                        Elements = InnerRows(dt)
                     }];
 
         List<FormElement> tabs = [.. table.Details.SelectMany(d => CollectionTabs(d.Key, d.Value))];

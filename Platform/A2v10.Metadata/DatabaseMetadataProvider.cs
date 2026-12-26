@@ -319,7 +319,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     internal static void CheckPlatformColumns(TableMetadata storage, String schema, String table)
     {
-        foreach (var (where, columns) in new[] { ("", storage.Columns) }.Concat(storage.Details.Select(d => ($"details '{d.Key}': ", d.Value.Columns))))
+        foreach (var (where, columns) in new[] { ("", storage.Columns) }.Concat(storage.AllDetails().Select(d => ($"details '{d.Path}': ", d.Table.Columns))))
             if (columns.FirstOrDefault(c => _platformTypes.Contains(c.Type)) is { } column)
                 throw new InvalidOperationException(
                     $"{MetadataFileName(schema, table)}: {where}[{column.Name}] is '{column.Type}', a column the platform declares itself - it is in the record already, under its own name");
@@ -360,7 +360,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
     internal static void CheckOnePerTable(TableMetadata storage, String schema, String table)
     {
-        foreach (var (where, t) in new[] { ("", storage) }.Concat(storage.Details.Select(d => ($"details '{d.Key}': ", d.Value))))
+        foreach (var (where, t) in new[] { ("", storage) }.Concat(storage.AllDetails().Select(d => ($"details '{d.Path}': ", d.Table))))
             foreach (var (type, why) in _onePerTable)
                 if (t.AllColumns(c => c.Type == type).ToList() is { Count: > 1 } found)
                     throw new InvalidOperationException(
@@ -400,7 +400,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
     internal static void CheckCompanyColumn(TableMetadata storage, String schema, String table)
     {
         var file = MetadataFileName(schema, table);
-        foreach (var (key, details) in storage.Details)
+        foreach (var (key, details, _) in storage.AllDetails())
             if (details.Columns.FirstOrDefault(c => c.Type == ColumnType.Company) is { } column)
                 throw new InvalidOperationException(
                     $"{file}: [{column.Name}] in '{key}' is 'company'. A row belongs to its record, so the company is a field of the record");
@@ -423,7 +423,7 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
     internal static void CheckImageColumns(TableMetadata storage, String schema, String table)
     {
         var file = MetadataFileName(schema, table);
-        foreach (var (key, details) in storage.Details)
+        foreach (var (key, details, _) in storage.AllDetails())
             if (details.Columns.FirstOrDefault(c => c.Type == ColumnType.Image) is { } row)
                 throw new InvalidOperationException(
                     $"{file}: [{row.Name}] in '{key}' is 'image'. An image is a field of the record, never of a row");
@@ -514,9 +514,9 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
 
         Check(storage.Schema, "schema");
         CheckShape(storage, String.Empty);
-        foreach (var (key, details) in storage.Details)
+        foreach (var (key, details, _) in storage.AllDetails())
         {
-            Check(key, "details");
+            Check(details.DetailsKey, "details");
             /* Refused and never defaulted: singularising the key is the guess SetDefaults refuses
              * to make with a folder name, and only the main table has a default at all. Unwritten,
              * it used to travel empty into the row type ('T'), into the type the rows are saved in
@@ -545,13 +545,20 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
                 throw new InvalidOperationException($"{file}: {g.Key} - duplicate name");
         }
 
-        Unique([storage.TypeName, .. storage.Details.SelectMany(d => d.Value.RowSets().Select(rs => rs.Type))]);
+        Unique([storage.TypeName, .. storage.AllDetails().SelectMany(d => d.Table.RowSets().Select(rs => rs.Type))]);
 
-        // the members of the record object: its columns, an array per row set, and the tags slot
-        List<(String Name, String Source)> members = [
-            .. storage.AllColumns().Select(c => (c.ModelName, $"field '{c.Name}'")),
-            .. storage.Details.SelectMany(d => d.Value.RowSets().Select(rs => (rs.Collection, RowSetOf(d.Key, rs.Kind))))
+        // 'RowsParts' beside 'Parts' inside 'Rows': two collections, one CREATE TABLE. The server compares without case
+        foreach (var g in storage.AllDetails().GroupBy(d => d.Table.Table, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            throw new InvalidOperationException(
+                $"{file}: details {String.Join(" and ", g.Select(d => $"'{d.Path}'"))} land in one table [{g.Key}]. Rename one of them");
+
+        // the members of an object, the record's or a row's: its columns and an array per row set
+        static List<(String Name, String Source)> MembersOf(TableMetadata t, String where) => [
+            .. t.AllColumns().Select(c => (c.ModelName, $"{where}field '{c.Name}'")),
+            .. t.Details.SelectMany(d => d.Value.RowSets().Select(rs => (rs.Collection, $"{where}{RowSetOf(d.Key, rs.Kind)}")))
         ];
+
+        var members = MembersOf(storage, String.Empty);
         if (storage.HasTags)
             members.Add((Constants.FieldNames.Tags, "the tags trait"));
         Unique(members.Select(m => m.Name));
@@ -569,8 +576,12 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
         }
 
         NotReserved(members);
-        foreach (var (key, details) in storage.Details)
-            NotReserved(details.AllColumns().Select(c => (c.ModelName, $"details '{key}', field '{c.Name}'")));
+        foreach (var (key, details, _) in storage.AllDetails())
+        {
+            var row = MembersOf(details, $"details '{key}', ");
+            Unique(row.Select(m => m.Name));
+            NotReserved(row);
+        }
     }
 
     /* Endpoints the platform serves itself - no file to read, no shape to build, told apart by their
@@ -843,9 +854,12 @@ public class DatabaseMetadataProvider(DatabaseMetadataCache _metadataCache, IDbC
     {
         if (operation.Post is not { Count: > 0 } post)
             throw new InvalidOperationException($"{fileName}: declares no 'post'. What posting does is the whole of an operation.");
-        if (operation.Properties.Count > 0
-            || operation.Details.Values.Any(d => d.Properties.Count > 0 || d.Array.Properties.Count > 0
-                || d.Kinds.Values.Any(k => k.Properties.Count > 0 || k.Array.Properties.Count > 0)))
+        static Boolean HasProperties(DeclarationMetadata d) =>
+            d.Properties.Count > 0 || d.Array.Properties.Count > 0
+            || d.Kinds.Values.Any(k => k.Properties.Count > 0 || k.Array.Properties.Count > 0)
+            || d.Details.Values.Any(HasProperties);
+
+        if (operation.Properties.Count > 0 || operation.Details.Values.Any(HasProperties))
             throw new InvalidOperationException(
                 $"{fileName}: declares 'properties'. One type serves every operation of the document, so a property of one operation is a test of the Operation column, and that is not generated yet. Put them on the document for now.");
         // the rules become 'when' under the operation's code, and are checked as such by the bake

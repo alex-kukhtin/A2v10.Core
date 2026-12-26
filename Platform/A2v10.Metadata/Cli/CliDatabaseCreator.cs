@@ -104,7 +104,8 @@ public class CliDatabaseCreator()
             return $"[{column.Name}] {column.SqlDataType(true)}";
         }
 
-        var fields = table.AllColumns(TableColumnPredicates.IsSentColumn).Select(createField);
+        var fields = table.AllColumns(TableColumnPredicates.IsSentColumn).Select(createField)
+            .Concat(table.LinkColumns.Select(name => $"[{name}] uniqueidentifier"));
 
         return $"""
         {SQL_DIVIDER}
@@ -124,14 +125,14 @@ public class CliDatabaseCreator()
          * truncation used to sit on the last branch alone, so a long name was a SQL error on
          * the other three; it belongs to the shape, not to one case.
          */
-        String Constraint(String name, TableColumn column, String targetTableName)
+        String Constraint(String name, TableColumn column, String targetTableName, Boolean cascade = false)
         {
             if (name.Length > 128)
                 name = name[0..127];
             return $"""
             if not exists(select * from INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE where TABLE_SCHEMA = N'{table.SqlSchema}' and TABLE_NAME = N'{table.Table}' and CONSTRAINT_NAME = N'{name}')
                 alter table {table.SqlTableName} add
-                    constraint {name} foreign key ([{column.Name}]) references {targetTableName}([Id]);
+                    constraint {name} foreign key ([{column.Name}]) references {targetTableName}([Id]){(cascade ? " on delete cascade" : "")};
             """;
             //alter table {table.SqlTableName} {check} constraint {name};
         }
@@ -146,7 +147,11 @@ public class CliDatabaseCreator()
                  */
                 if (master == null)
                     throw new InvalidOperationException($"The master table for {table.SqlTableName} is null");
-                return Constraint($"FK_{table.Table}_{column.Name}_{master.Table}", column, master.SqlTableName);
+                /* A row takes what is inside it: the save deletes the rows the card no longer has. A record
+                 * is never deleted, only voided, so nothing cascades from it.
+                 */
+                return Constraint($"FK_{table.Table}_{column.Name}_{master.Table}", column, master.SqlTableName,
+                    cascade: master.Kind == TableKind.Details);
             }
             else if (column.Type == ColumnType.Parent)
             {

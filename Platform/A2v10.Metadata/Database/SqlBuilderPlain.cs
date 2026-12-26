@@ -122,15 +122,9 @@ internal partial class SqlBuilder
             return Table.AllColumns(includeColumn).Select(col => col.SqlModelColumnName(alias));
         }
 
-        String mainDetailsFields(KeyValuePair<String, TableMetadata> detail)
-        {
-            var dt = detail.Value;
-            if (dt.Kinds.Count == 0)
-                return $"[{detail.Key}!{dt.TypeName}!Array] = null";
-            else
-                return String.Join(", ", dt.Kinds.Keys.Select(
-                    k => $"[{dt.KindCollectionName(k)}!{dt.KindTypeName(k)}!Array] = null"));
-        }
+        // the slots an object carries for its collections, the record's and a row's alike
+        static IEnumerable<String> collectionSlots(TableMetadata master) =>
+            master.Details.Values.SelectMany(d => d.RowSets()).Select(rs => $"[{rs.Collection}!{rs.Type}!Array] = null");
 
         /* The record's own tags, and the list it may pick from. The same pair the index emits and
          * under the same names: '{Model}.Tags' is what the editor binds to, the root 'Tags' is its
@@ -208,7 +202,7 @@ internal partial class SqlBuilder
             select [{Table.Model}!{Table.TypeName}!MainObject] = null, {String.Join(", ", plainSqlFields("a"))}
             """);
         // slots the object carries beyond its own columns: one per collection, and the tags array
-        List<String> arraySlots = [.. Table.Details.Select(mainDetailsFields)];
+        List<String> arraySlots = [.. collectionSlots(Table)];
         if (Table.HasTags)
             arraySlots.Add(
                 $"[{Constants.FieldNames.Tags}!{TableMetadataDefaults.TagsTypeName()}!Array] = null");
@@ -227,49 +221,58 @@ internal partial class SqlBuilder
         sb.AppendLine($"from {rows.From(Table)} a where a.Id = {rows.Key};");
 
 
+        /* The rows of one collection under one type of its master, and right after them what is inside
+         * them: the reader puts a row into an object it has already read. 'ofMaster' says which rows are
+         * the master's; below the first level it carries the kind of the row they lie in, so a collection
+         * inside a row with kinds arrives once per kind.
+         */
+        void writeRows(TableMetadata dt, String masterType, String ofMaster, Int32 depth)
+        {
+            // a name per level: the predicate of an inner one nests the outer
+            var a = depth == 0 ? "d" : $"d{depth}";
+
+            static Boolean includeDetailsColumn(TableColumn col)
+                => col.Type != ColumnType.RowKind && col.Type != ColumnType.Id;
+
+            List<String> fields = [.. dt.Columns.Where(includeDetailsColumn).Select(col => col.SqlModelColumnName(a)),
+                .. collectionSlots(dt)];
+
+            /* One recordset per kind, each with its own type and its own collection in the
+             * envelope. The discriminator never leaves the server: a row's kind is the
+             * collection it arrives in, which is why the filter sits here and RowKind is
+             * not among the columns sent (includeDetailsColumn).
+             *
+             * A collection without kinds is the same shape with a single pass - so the two
+             * cases differ in the list, not in the emitting code below.
+             */
+            foreach (var (kind, collection, type) in dt.RowSets())
+            {
+                var filter = kind == null ? String.Empty : $" and {a}.[{dt.RowKindField}] = N'{kind}'";
+                var own = $"from {rows.From(dt)} {a} where {a}.[{dt.MasterField}] {ofMaster}{filter}";
+                sb.AppendLine($"""
+                select [!{type}!Array] = null, [Id!!Id] = {a}.Id, [RowNo!!RowNumber] = {a}.RowNo,
+                """);
+                if (fields.Count > 0)
+                {
+                    sb.Append($"  {String.Join(", ", fields)}");
+                    sb.AppendLine(",");
+                }
+                sb.AppendLine($"""
+                  [!{masterType}.{collection}!ParentId] = {a}.[{dt.MasterField}]
+                {own}
+                order by {a}.RowNo;
+                """);
+                foreach (var inner in dt.Details.Values)
+                    writeRows(inner, type, $"in (select {a}.Id {own})", depth + 1);
+            }
+        }
+
         if (Table.Details.Count > 0)
         {
             // STEP 2: DETAILS
             sb.AppendLine();
-            foreach (var d in Table.Details)
-            {
-                var dt = d.Value;
-
-                static Boolean includeDetailsColumn(TableColumn col)
-                    => col.Type != ColumnType.RowKind && col.Type != ColumnType.Id;
-
-                var detailsFields = dt.Columns.Where(c => includeDetailsColumn(c)).Select(col => col.SqlModelColumnName("d")).ToList();
-
-                /* One recordset per kind, each with its own type and its own collection in the
-                 * envelope. The discriminator never leaves the server: a row's kind is the
-                 * collection it arrives in, which is why the filter sits here and RowKind is
-                 * not among the columns sent (includeDetailsColumn).
-                 *
-                 * A collection without kinds is the same shape with a single pass - so the two
-                 * cases differ in the list, not in the emitting code below.
-                 */
-                List<(String Type, String Parent, String Filter)> passes = dt.Kinds.Count > 0
-                    ? [.. dt.Kinds.Keys.Select(k => (dt.KindTypeName(k), dt.KindCollectionName(k),
-                        $" and d.[{dt.RowKindField}] = N'{k}'"))]
-                    : [(dt.TypeName, d.Key, String.Empty)];
-
-                foreach (var (type, parent, filter) in passes)
-                {
-                    sb.AppendLine($"""
-                    select [!{type}!Array] = null, [Id!!Id] = d.Id, [RowNo!!RowNumber] = d.RowNo,
-                    """);
-                    if (detailsFields.Count > 0)
-                    {
-                        sb.Append($"  {String.Join(", ", detailsFields)}");
-                        sb.AppendLine(",");
-                    }
-                    sb.AppendLine($"""
-                      [!{Table.TypeName}.{parent}!ParentId] = d.[{dt.MasterField}]
-                    from {rows.From(dt)} d where d.[{dt.MasterField}] = {rows.Key}{filter}
-                    order by d.RowNo;
-                    """);
-                }
-            }
+            foreach (var d in Table.Details.Values)
+                writeRows(d, Table.TypeName, $"= {rows.Key}", 0);
         }
 
 
@@ -384,21 +387,31 @@ internal partial class SqlBuilder
     {
         var sb = new StringBuilder();
 
-        void check(String source, TableMetadata scope, TableMetadata? header, IReadOnlyDictionary<String, OwnerDescriptor> declared)
+        /* 'holders' - what the rows of each level between the source and the record were sent as, the nearest
+         * first: a row inside a row knows its holder by the GUID both were sent with.
+         */
+        void check(String source, IReadOnlyList<TableMetadata> scopes, IReadOnlyList<String> holders, IReadOnlyDictionary<String, OwnerDescriptor> declared)
         {
-            foreach (var reference in scope.AllColumns())
+            var record = scopes.Count - 1;
+            String alias(Int32 level) => level == 0 ? "s" : level == record ? "h" : $"p{level}";
+
+            foreach (var reference in scopes[0].AllColumns())
             {
-                var links = reference.OwnerLinks(scope, header, declared);
+                var links = reference.OwnerLinks(scopes, declared);
                 if (links.Count == 0)
                     continue;
                 var mismatch = links.Select(l =>
                 {
-                    var value = $"{(l.Header ? "h" : "s")}.[{l.Field.Name}]";
+                    var value = $"{alias(l.Level)}.[{l.Field.Name}]";
                     return $"{value} is not null and not {SqlExtensions.OwnerMatch($"r.[{l.Owner.Name}]", value)}";
                 });
-                var joinHeader = links.Any(l => l.Header) ? $" cross join @{table.Model} h" : String.Empty;
+                var reach = links.Select(l => l.Level).Where(l => l != record).DefaultIfEmpty(0).Max();
+                var joins = String.Concat(Enumerable.Range(1, reach).Select(l =>
+                    $" inner join {holders[l - 1]} {alias(l)} on {alias(l)}.[{Constants.FieldNames.Guid}] = {alias(l - 1)}.[{Constants.FieldNames.ParentGuid}]"));
+                if (record > 0 && links.Any(l => l.Level == record))
+                    joins += $" cross join @{table.Model} h";
                 sb.AppendLine($"""
-                if exists(select 1 from {source} s{joinHeader}
+                if exists(select 1 from {source} s{joins}
                     inner join {reference.RefTableCheck.Storage.SqlTableName} r on r.[Id] = s.[{reference.Name}]
                     where {String.Join(" or ", mismatch.Select(m => $"({m})"))})
                     {SqlExtensions.UserError("Error.Owner")}
@@ -406,11 +419,22 @@ internal partial class SqlBuilder
             }
         }
 
-        check($"@{table.Model}", table, null, declaration.Owners);
-        // the parameters the save sends: one per kind, or one per collection (SavePlainModelAsync)
-        foreach (var (collection, rows) in table.Details)
-            foreach (var rowSet in declaration.Details[collection].RowSets)
-                check($"@{(rowSet.Kind is { } kind ? rows.KindCollectionName(kind) : collection)}", rows, table, rowSet.Owners);
+        // a level as it was sent: one parameter per kind of a collection of the record (SentDetails)
+        static String sentAs(DetailsNode node) =>
+            node.Table.IsNested ? node.NestedParam
+            : node.Table.Kinds.Count == 0 ? $"@{node.Path}"
+            : $"({String.Join(" union all ", node.Table.RowSets().Select(rs => $"select * from @{rs.Collection}"))})";
+
+        check($"@{table.Model}", [table], [], declaration.Owners);
+        var nodes = table.AllDetails().ToDictionary(n => n.Path);
+        foreach (var node in nodes.Values)
+        {
+            List<String> holders = [];
+            for (var at = node.Path.LastIndexOf('.'); at > 0; at = node.Path.LastIndexOf('.', at - 1))
+                holders.Add(sentAs(nodes[node.Path[..at]]));
+            foreach (var rowSet in declaration.DetailsAt(node.Path).RowSets)
+                check(node.Table.IsNested ? node.NestedParam : $"@{rowSet.Collection}", table.ScopesAt(node.Path), holders, rowSet.Owners);
+        }
         return sb.ToString();
     }
 
@@ -435,27 +459,12 @@ internal partial class SqlBuilder
      */
     internal String MergeDetailsSql()
     {
-        if (Table.Details == null || Table.Details.Count == 0)
+        if (Table.Details.Count == 0)
             return String.Empty;
         var sb = new StringBuilder("-- merge details");
         sb.AppendLine();
-
-        String mergeOneDetails(TableMetadata detailsTable, String key)
-        {
-            var updateFields = detailsTable.AllColumns(c => c.IsRowFieldUpdated());
-
-            return $"""
-				merge {detailsTable.SqlTableName} as t
-				using @{key} as s
-				on t.[Id] = s.[Id] and t.[{detailsTable.MasterField}] = @Id
-				when matched then update set
-				    {String.Join(',', updateFields.Select(f => $"t.[{f.Name}] = {f.SentValue("s")}"))}
-				when not matched then insert
-				    ([{detailsTable.MasterField}], {String.Join(',', updateFields.Select(f => $"[{f.Name}]"))}) values
-				    (@Id, {String.Join(',', updateFields.Select(f => f.SentValue("s")))})
-				when not matched by source and t.[{detailsTable.MasterField}] = @Id then delete;
-				""";
-        }
+        // the collections that hold others -> the variable their Ids are in
+        var maps = new Dictionary<TableMetadata, String>(ReferenceEqualityComparer.Instance);
 
         /* One table, N table-valued parameters - one per kind, since that is how the model
          * splits. The kind itself is never sent: it is a literal here, so a row cannot
@@ -466,40 +475,76 @@ internal partial class SqlBuilder
          * was removed from the metadata - and which therefore arrives in no parameter -
          * matches nothing in the source and is deleted on the next save of the document.
          * Bounded this way it is only orphaned, and an orphan can still be recovered.
+         *
+         * A collection inside a row hangs under Ids that exist only once its master is merged, so the
+         * merge of the master hands them over by the GUID each row was sent with (DetailsNode.IdMap). It
+         * fires for a deleted row too, with nothing in either column: so both are nullable, and what was
+         * inside that row went with it by the cascade.
          */
-        String mergeMultiDetails(TableMetadata detailsTable)
+        String mergeDetails(DetailsNode node)
         {
-            var updateFields = detailsTable.AllColumns(c => c.IsRowFieldUpdated());
-            var kindField = detailsTable.Columns.FirstOrDefault(c => c.Type == ColumnType.RowKind)
-                ?? throw new InvalidOperationException("Kind field not found");
+            var table = node.Table;
+            List<TableColumn> updateFields = [.. table.AllColumns(c => c.IsRowFieldUpdated())];
+            var kindField = table.Kinds.Count > 0 ? table.RowKindField : null;
 
-            var usingDetails = detailsTable.Kinds.Keys.Select(k =>
-                $"select [$Kind] = N'{k}', * from @{detailsTable.KindCollectionName(k)}"
-            );
-            var declaredKinds = String.Join(", ", detailsTable.Kinds.Keys.Select(k => $"N'{k}'"));
+            var with = String.Empty;
+            var source = $"@{table.DetailsKey}";
+            var master = "@Id";
+            var ofMaster = "= @Id";
+            if (kindField != null)
+            {
+                with = $"""
+				with ST as (
+				    {String.Join("\nunion all\n", table.Kinds.Keys.Select(k => $"select [$Kind] = N'{k}', * from @{table.KindCollectionName(k)}"))}
+				)
+
+				""";
+                source = "ST";
+            }
+            else if (table.IsNested)
+            {
+                var ids = maps[node.Master];
+                source = $"(select [$Master] = m.[Id], r.* from {node.NestedParam} r inner join {ids} m on m.[{Constants.FieldNames.Guid}] = r.[{Constants.FieldNames.ParentGuid}])";
+                master = "s.[$Master]";
+                ofMaster = $"in (select [Id] from {ids})";
+            }
+
+            var declare = String.Empty;
+            var output = String.Empty;
+            if (table.Details.Count > 0)
+            {
+                maps.Add(table, node.IdMap);
+                declare = $"declare {node.IdMap} table([Id] {table.KeyColumn.SqlDataType()} null, [{Constants.FieldNames.Guid}] uniqueidentifier null);{Environment.NewLine}";
+                output = $"{Environment.NewLine}output inserted.[Id], s.[{Constants.FieldNames.Guid}] into {node.IdMap}([Id], [{Constants.FieldNames.Guid}])";
+            }
+
+            List<String> insertFields = [$"[{table.MasterField}]", .. updateFields.Select(f => $"[{f.Name}]")];
+            List<String> insertValues = [master, .. updateFields.Select(f => f.SentValue("s"))];
+            var declaredOnly = String.Empty;
+            if (kindField != null)
+            {
+                insertFields.Insert(1, $"[{kindField}]");
+                insertValues.Insert(1, "s.[$Kind]");
+                declaredOnly = $" and t.[{kindField}] in ({String.Join(", ", table.Kinds.Keys.Select(k => $"N'{k}'"))})";
+            }
 
             return $"""
-				with ST as (
-				    {String.Join("\nunion all\n", usingDetails)}
-				)
-				merge {detailsTable.SqlTableName} as t
-				using ST as s
-				on t.[Id] = s.[Id] and t.[{detailsTable.MasterField}] = @Id
+				{declare}{with}merge {table.SqlTableName} as t
+				using {source} as s
+				on t.[Id] = s.[Id] and t.[{table.MasterField}] = {master}
 				when matched then update set
-					{String.Join(',', updateFields.Select(f => $"t.[{f.Name}] = {f.SentValue("s")}"))}
+				    {String.Join(',', updateFields.Select(f => $"t.[{f.Name}] = {f.SentValue("s")}"))}
 				when not matched then insert
-					([{detailsTable.MasterField}], [{kindField.Name}], {String.Join(',', updateFields.Select(f => $"[{f.Name}]"))}) values
-					(@Id, s.[$Kind], {String.Join(',', updateFields.Select(f => f.SentValue("s")))})
-				when not matched by source and t.[{detailsTable.MasterField}] = @Id and t.[{kindField.Name}] in ({declaredKinds}) then delete;
+				    ({String.Join(',', insertFields)}) values
+				    ({String.Join(',', insertValues)})
+				when not matched by source and t.[{table.MasterField}] {ofMaster}{declaredOnly} then delete{output};
 				""";
         }
 
-        foreach (var details in Table.Details)
+        // a master before what is inside it: the walk goes in that order
+        foreach (var node in Table.AllDetails())
         {
-            if (details.Value.Kinds.Count == 0)
-                sb.AppendLine(mergeOneDetails(details.Value, details.Key));
-            else
-                sb.AppendLine(mergeMultiDetails(details.Value));
+            sb.AppendLine(mergeDetails(node));
             sb.AppendLine();
         }
         return sb.ToString();
@@ -734,6 +779,39 @@ internal partial class SqlBuilder
         return buildSqlUpdateText();
     }
 
+    /* The rows of every collection as the parameters MergeDetailsSql reads: one per row set of the record,
+     * and one per collection inside a row, whatever kind the row is of - its rows know their master by GUID.
+     * An empty one is sent as well: the text names it.
+     */
+    internal List<(String Name, String TypeName, DataTable Table)> SentDetails(ExpandoObject? item)
+    {
+        List<(String Name, String TypeName, DataTable Table)> sent = [];
+
+        void Collect(DetailsNode node, IReadOnlyList<SentRow> masters)
+        {
+            var table = node.Table;
+            var builder = new DataTableBuilder(table, PlatformId, AllowEmptyStrings);
+            List<SentRow> all = [];
+            /* The parameter is named after the collection it carries, not after the kind:
+             * 'Stock' declared in both Rows and Links is legal and would give two @Stock
+             * in one batch. The table type is one either way - one table, one shape.
+             */
+            foreach (var (_, collection, _) in table.RowSets())
+            {
+                List<SentRow> rows = [.. masters.SelectMany(m => (m.Row.Get<List<Object>>(collection) ?? [])
+                    .OfType<ExpandoObject>().Select(r => new SentRow(r, Guid.NewGuid(), m.Guid)))];
+                sent.Add((table.IsNested ? node.NestedParam : $"@{collection}", table.SqlTableTypeName, builder.BuildDataTable(rows)));
+                all.AddRange(rows);
+            }
+            foreach (var (key, inner) in table.Details)
+                Collect(new DetailsNode($"{node.Path}.{key}", inner, table), all);
+        }
+
+        foreach (var (key, details) in Table.Details)
+            Collect(new DetailsNode(key, details, Table), item == null ? [] : [new SentRow(item, Guid.Empty, Guid.Empty)]);
+        return sent;
+    }
+
     public async Task<ExpandoObject> SavePlainModelAsync(ExpandoObject data, ExpandoObject savePrms)
     {
         var sqlText = SaveSqlText();
@@ -742,25 +820,7 @@ internal partial class SqlBuilder
         var tableBuilder = new DataTableBuilder(Table, PlatformId, AllowEmptyStrings);
         var dtable = tableBuilder.BuildDataTable(item);
 
-        List<(String name, String typeName, DataTable table)> detailsTables = [];
-
-        if (Table.Details.Count > 0)
-        {
-            foreach (var t in Table.Details)
-            {
-                var detailsTableBuilder = new DataTableBuilder(t.Value, PlatformId, AllowEmptyStrings);
-                /* The parameter is named after the collection it carries, not after the kind:
-                 * 'Stock' declared in both Rows and Links is legal and would give two @Stock
-                 * in one batch. The table type is one either way - one table, one shape.
-                 */
-                foreach (var (_, name, _) in t.Value.RowSets())
-                {
-                    var rows = item?.Get<List<Object>>(name);
-                    var dt = detailsTableBuilder.BuildDataTable(rows);
-                    detailsTables.Add(($"@{name}", t.Value.SqlTableTypeName, dt));
-                }
-            }
-        }
+        var detailsTables = SentDetails(item);
 
         var dm = await _dbContext.LoadModelSqlAsync(DataSource, sqlText, dbprms =>
         {

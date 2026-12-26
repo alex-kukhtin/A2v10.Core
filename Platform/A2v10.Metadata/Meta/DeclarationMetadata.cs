@@ -192,8 +192,8 @@ public sealed record PrintFormMetadata(String Path, String Title, String? Header
  */
 public sealed record InheritDescriptor(TableColumn Field, TableColumn Ref, String Source);
 
-/* The field a rule 'owner' names, resolved: in the scope of the reference, or in the header beyond it -
- * the order in which an owner is found (MetadataExtensions.OwnerLinks). Which owner column of the
+/* The field a rule 'owner' names, resolved: in the scope of the reference, or outwards to the header -
+ * the order in which an owner is found (MetadataExtensions.OwnerLinks). 'Header' - it is the record's. Which owner column of the
  * target it holds is the far half, matched there by target.
  */
 public sealed record OwnerDescriptor(TableColumn Field, Boolean Header);
@@ -509,6 +509,10 @@ public sealed record DeclarationMetadata
      */
     [JsonIgnore]
     public IReadOnlyList<RowSetDeclaration> RowSets { get; init; } = [];
+
+    // a collection by its address, 'Rows.Parts' (FormElement.DetailsPath); baked, so every collection of the shape is here
+    internal DeclarationMetadata DetailsAt(String path) =>
+        path.Split('.').Aggregate(this, (declaration, key) => declaration.Details[key]);
 
     /* The two ways of pointing elsewhere answer one question, so the loader asks them as one: a
      * path, and the key it was written under. The key travels with the path because every message

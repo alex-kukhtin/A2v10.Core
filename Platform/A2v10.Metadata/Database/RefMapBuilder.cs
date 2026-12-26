@@ -38,7 +38,7 @@ internal class RefMapBuilder
         _isPlain = isPlain;
         _hasDefaults = hasDefaults;
         rows ??= LoadRows.Stored;
-        _flat = [.. Flatten(table, $"Id = {rows.Key}", rows)];
+        _flat = [.. Flatten(table, $"Id = {rows.Key}", $"= {rows.Key}", rows)];
         _tableStruct = BuildTableStructure();
         _carriedStruct = BuildCarriedStructure();
     }
@@ -76,16 +76,20 @@ internal class RefMapBuilder
                 .ToDictionary(g => g.Key, g => g.ToArray())
         );
 
-    private IEnumerable<RefMapItem> Flatten(TableMetadata table, String where, LoadRows rows)
+    // 'ofMaster' - whose rows a collection of this table takes: the record is named by its key, the rows of a collection by a query
+    private IEnumerable<RefMapItem> Flatten(TableMetadata table, String where, String ofMaster, LoadRows rows)
     {
         // the baseline too (a ledger's Acc); not the link to the header, which is nobody's display
         yield return RefsOf(rows.From(table), where, table.AllColumns(c => c.Type != ColumnType.Master));
 
         if (!_isPlain)
             yield break;
-        foreach (var detail in table.Details ?? [])
-            foreach (var item in Flatten(detail.Value, $"[{detail.Value.MasterField}] = {rows.Key}", rows))
+        foreach (var detail in table.Details.Values)
+        {
+            var ofThis = $"[{detail.MasterField}] {ofMaster}";
+            foreach (var item in Flatten(detail, ofThis, $"in (select [{Constants.FieldNames.Id}] from {rows.From(detail)} where {ofThis})", rows))
                 yield return item;
+        }
     }
 
     // the card only: it is the place a target is chosen, an index shows it (CarriedColumns)

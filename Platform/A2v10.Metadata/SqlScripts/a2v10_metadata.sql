@@ -138,16 +138,29 @@ begin
 	/* Aliased to the PROPERTY names of TableReferrer: the list loader matches them ordinally, so
 	   a lower-case one fills nothing and the row arrives empty instead of failing.
 	   left, not inner - a missing Tables row must not DROP the referrer, which would be a
-	   permitted delete of something already referenced. */
-	select [Schema] = c.[schema], [Table] = c.[table], [Column] = c.[column],
-		[MasterSchema] = t.[master_schema], [MasterTable] = t.[master_table],
-		[MasterColumn] = t.[master_column]
-	from a2meta.Columns c
-		left join a2meta.Tables t on t.[schema] = c.[schema] and t.[table] = c.[table]
-	where c.ref_schema = @Schema and c.ref_table = @Table and c.datatype = N'platformid'
-	/* Tables posting writes: no Void, and a row exists only while its document is posted - the
-	   document references the same record itself. Every such kind is listed here (reg with it). */
-	and c.[schema] not in (N'jrn', N'led');
+	   permitted delete of something already referenced.
+	   A row per step up to the record (Level): the record alone has Void, and a collection inside
+	   a collection is two steps from it. */
+	with TRef as (
+		select [schema] = c.[schema], [table] = c.[table], [column] = c.[column], [level] = 0,
+			t.[master_schema], t.[master_table], t.[master_column]
+		from a2meta.Columns c
+			left join a2meta.Tables t on t.[schema] = c.[schema] and t.[table] = c.[table]
+		where c.ref_schema = @Schema and c.ref_table = @Table and c.datatype = N'platformid'
+		/* Tables posting writes: no Void, and a row exists only while its document is posted - the
+		   document references the same record itself. Every such kind is listed here (reg with it). */
+		and c.[schema] not in (N'jrn', N'led')
+		union all
+		select r.[schema], r.[table], r.[column], r.[level] + 1,
+			t.[master_schema], t.[master_table], t.[master_column]
+		from TRef r
+			inner join a2meta.Tables t on t.[schema] = r.[master_schema] and t.[table] = r.[master_table]
+		where t.[master_table] is not null
+	)
+	select [Schema] = [schema], [Table] = [table], [Column] = [column], [Level] = [level],
+		[MasterSchema] = [master_schema], [MasterTable] = [master_table],
+		[MasterColumn] = [master_column]
+	from TRef;
 end
 go
 ------------------------------------------------

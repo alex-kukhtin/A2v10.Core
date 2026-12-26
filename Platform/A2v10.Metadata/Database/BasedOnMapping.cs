@@ -80,6 +80,10 @@ internal static class BasedOnMapping
      * come from the source's collection of the same name. Kinds meet by name, and a source without kinds
      * pours into the one kind named. A source with kinds into a target without - which of its rows go is
      * written nowhere, so it is refused rather than guessed.
+     *
+     * What is inside a row is not copied, and a row that could have brought it is refused: the new
+     * document would open without them and nothing on the card would say so. A collection only one side
+     * has is no loss - as a column only one side has.
      */
     internal static BasedOnRows? Rows(String head, BasedOnMetadata entry, TableMetadata targetTable, TableMetadata sourceTable)
     {
@@ -90,6 +94,9 @@ internal static class BasedOnMapping
         if (!sourceTable.Details.TryGetValue(each.Details, out var source))
             throw new InvalidOperationException(
                 $"{head}: 'each' names '{each.Details}', and {sourceTable.Path} has no collection of that name to copy from");
+        if (target.Details.Keys.FirstOrDefault(source.Details.ContainsKey) is { } inner)
+            throw new InvalidOperationException(
+                $"{head}: the rows of '{each.Details}' hold '{inner}' in both {sourceTable.Path} and {targetTable.Path}, and a birth copies no rows inside a row - they would be lost. Drop 'each', and the rows are entered by hand");
         if (target.Kinds.Count == 0)
         {
             if (source.Kinds.Count > 0)

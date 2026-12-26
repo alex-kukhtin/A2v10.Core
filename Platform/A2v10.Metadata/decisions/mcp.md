@@ -24,6 +24,7 @@
 - **What `*_info` shows, and named as the rows of `*_query` and `*_load` come.** Every column but `TableColumn.IsMcpColumn`'s exclusions: `rv`, `Void`, `Master` and `RowKind` of a collection row, the stamps (a bare user id and a time; "posted or not" is `Done`, "entered yesterday" is a filter).
 - **A reference as `{Id, Name}`**, `Name` the target's presentation. **Record data is named as in the shape; the tool's own vocabulary is camelCase** (`rows`, `totalCount`, `type`, `values: [{id, name}]`): the model writes back what it reads. **An enum or a state as its code** (`IsSetRef`); what it means is in `*_info`.
 - **Row kinds are their composed collections** (`StockRows`, `ServiceRows`), each with its own rules (`RowSetDeclaration`). A flat collection would say "required when Kind = Stock". On write the platform sets `Kind` from the collection's name.
+- **A collection inside a row is `collections` of its collection,** told under every kind of the row: that is where the model puts it. Every check over sent rows goes by one walk, `RecordTool.Rows`, and names the place: `StockRows[1].Parts[2].Item`.
 - **Not the form:** a form is a screen and may hide a field for layout. Price over a shared `/document`: `waybillout` shows `StoreTo` of the move.
   - **Open:** every run stumbled on this price, sighted and blind — why a receipt has `StoreFrom`, a move `Agent`, `Contract` and `ServiceRows`. Not yet weighed against "not the form".
 
@@ -65,7 +66,7 @@
 
 - **Create: the instance the screen starts from with the fields laid over it** (`DataResult.With`). `Id` or `rv` in the record is refused: the merge would rewrite that record. `operation` and `basedOn` are the url of a new document (`?Op=`, `?BasedOn=&Base=`), so the builder refuses what is not offered; the source is resolved among the listed, a hidden one reads as absent. `document_info` names under `basedOn` what can be born. With `basedOn` the record is optional.
 - **Save: the record back, whole,** separate from create by schema and risk. **No overlay:** a key left out would mean "keep", and the whole question of a partial row set with it.
-- **Save refuses, as a list, when a key would be erased:** `Id`, `rv`, every `IsFieldUpdated` column, `Tags`, every row set, every `IsRowFieldUpdated` column of a row with an `Id`. A row with no `Id` is new. The builder has no such rule: it was written for a browser that sends the model entire.
+- **Save refuses, as a list, when a key would be erased:** `Id`, `rv`, every `IsFieldUpdated` column, `Tags`, every row set, every `IsRowFieldUpdated` column and every inner collection of a row with an `Id`. A row with no `Id` is new. The builder has no such rule: it was written for a browser that sends the model entire.
 - **Save loads first:** the merge inserts an id it does not find, so a record gone meanwhile would come back as new.
 - **`required`, by both,** refused as a list, over the instance on a create. The builder trusts the browser. A `when` is not checked: its test is an expression for the browser.
 - **Rows are numbered by the tools** (`RowNo` by position in each row set).

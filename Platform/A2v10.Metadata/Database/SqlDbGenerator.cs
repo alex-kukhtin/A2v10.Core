@@ -430,8 +430,8 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
                 yield return (TableMetadataDefaults.CreateFoldersTable(table), null);
             if (table.Kind == TableKind.Autonum)
                 yield return (TableMetadataDefaults.CreateAutonumValuesTable(table), table);
-            foreach (var d in table.Details.Values)
-                yield return (d, table);
+            foreach (var d in table.AllDetails())
+                yield return (d.Table, d.Master);
         }
         if (tables.Any(t => t.HasTags))
             yield return (TableMetadataDefaults.TagsTable(), null);
@@ -675,8 +675,8 @@ public class SqlDbGenerator(IAppCodeProvider _appCodeProvider, IDbContext _dbCon
         foreach (var table in tables.Where(t => !t.IsWrittenByPost && !t.IsTags && !t.IsTagEntries))
         {
             yield return table;
-            foreach (var d in table.Details)
-                yield return d.Value;
+            foreach (var d in table.AllDetails())
+                yield return d.Table;
         }
         if (tables.Any(t => t.HasTags))
             yield return TableMetadataDefaults.TagsTable();

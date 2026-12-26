@@ -140,7 +140,7 @@ internal partial class ScriptBuilder(BuilderDescriptor desciptor, Boolean isTs)
     {
         // not a row's link to its header: nobody's display, and it resolves to nothing (RefMapBuilder.Flatten)
         var columns = withDetails
-            ? Table.AllColumns().Concat(Table.Details.Values.SelectMany(d => d.AllColumns(c => c.Type != ColumnType.Master)))
+            ? Table.AllColumns().Concat(Table.AllDetails().SelectMany(d => d.Table.AllColumns(c => c.Type != ColumnType.Master)))
             : Table.AllColumns();
         var direct = columns.AllRefs().Select(r => r.Table).ToList();
         var inherited = direct.SelectMany(t => RefMapBuilder.InheritSources(Endpoint.Declaration, t))

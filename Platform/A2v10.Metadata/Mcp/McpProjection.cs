@@ -43,7 +43,9 @@ internal sealed record McpField(String Name, String Type)
     public IReadOnlyList<McpSetValue>? Values { get; init; }
 }
 
-internal sealed record McpCollection(String Name, IReadOnlyList<McpField> Fields);
+// 'Collections' - what each row of this one holds: its rows are sent inside the row, under the name
+internal sealed record McpCollection(String Name, IReadOnlyList<McpField> Fields,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<McpCollection>? Collections);
 
 // one filter *_query takes: the name is the key under its 'filter'
 internal sealed record McpFilter(String Name, String Kind);
@@ -56,7 +58,8 @@ internal sealed record McpEntityInfo(String Entity, String Kind,
 
 /* What a record is for the model (catalog_info, document_info). Every column but TableColumn.IsMcpColumn's
  * exclusions, named as in the shape; not the form. A collection with kinds is one collection per kind, under its
- * composed name (StockRows), each with its own rules - the model sets no Kind.
+ * composed name (StockRows), each with its own rules - the model sets no Kind. A collection inside rows with
+ * kinds is therefore told under every kind: that is where its rows go.
  */
 internal static class McpProjection
 {
@@ -78,13 +81,15 @@ internal static class McpProjection
         var initials = endpoint.AllInitials();
         var fields = endpoint.Storage.AllColumns(c => c.IsMcpColumn)
             .Select(c => Field(c, declaration.Rules, declaration.Properties, declaration, initials, header: true, entityOf));
-        var collections = endpoint.Storage.Details.SelectMany(d => declaration.Details[d.Key].RowSets
-            .Select(rs => new McpCollection(rs.Collection, [.. d.Value.AllColumns(c => c.IsMcpColumn)
-                .Select(c => Field(c, rs.Rules, rs.Properties, declaration, null, header: false, entityOf))])));
+        List<McpCollection> collectionsOf(TableMetadata master, DeclarationMetadata owner) =>
+            [.. master.Details.SelectMany(d => owner.Details[d.Key].RowSets
+                .Select(rs => new McpCollection(rs.Collection, [.. d.Value.AllColumns(c => c.IsMcpColumn)
+                        .Select(c => Field(c, rs.Rules, rs.Properties, declaration, null, header: false, entityOf))],
+                    d.Value.Details.Count > 0 ? collectionsOf(d.Value, owner.Details[d.Key]) : null)))];
         var filters = endpoint.Storage.Filters(declaration)
             .Select(f => new McpFilter(f.Name, JsonNamingPolicy.CamelCase.ConvertName(f.Kind.ToString())));
         List<String> births = [.. declaration.BasedOn.Select(b => entityOf(b.Target)).OfType<McpEntity>().Select(e => e.Name)];
-        return new McpEntityInfo(entity.Name, entity.Kind, entity.Mcp?.Description, [.. fields], [.. collections], [.. filters],
+        return new McpEntityInfo(entity.Name, entity.Kind, entity.Mcp?.Description, [.. fields], collectionsOf(endpoint.Storage, declaration), [.. filters],
             births.Count > 0 ? births : null);
     }
 

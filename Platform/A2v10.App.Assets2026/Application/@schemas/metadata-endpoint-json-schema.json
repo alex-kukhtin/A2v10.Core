@@ -645,6 +645,14 @@
             ]
         },
 
+        "formRows": {
+            "description": "Inside a row set: the collections declared in it, and nothing else.",
+            "allOf": [
+                { "$ref": "#/definitions/formElement" },
+                { "properties": { "is": { "const": "rows" } } }
+            ]
+        },
+
         "toolbarSlot": {
             "allOf": [
                 { "$ref": "#/definitions/formElement" },
@@ -667,7 +675,7 @@
                 "is": { "$ref": "#/definitions/formElementKind" },
                 "scope": {
                     "type": "string",
-                    "description": "The collection this node is anchored to."
+                    "description": "The collection this node is anchored to: of the record on a tab, of the enclosing row set on 'rows'."
                 },
                 "kind": {
                     "type": "string",
@@ -724,7 +732,10 @@
                         "properties": { "filters": false, "commands": false },
                         "if": { "required": [ "scope" ] },
                         "then": {
-                            "properties": { "name": false, "elements": false, "axis": false, "labelAt": false }
+                            "properties": {
+                                "name": false, "axis": false, "labelAt": false,
+                                "elements": { "items": { "$ref": "#/definitions/formRows" } }
+                            }
                         },
                         "else": {
                             "required": [ "name" ],
@@ -732,6 +743,16 @@
                                 "kind": false,
                                 "elements": { "items": { "$ref": "#/definitions/formNode" } }
                             }
+                        }
+                    }
+                },
+                {
+                    "if": { "properties": { "is": { "const": "rows" } }, "required": [ "is" ] },
+                    "then": {
+                        "required": [ "scope" ],
+                        "properties": {
+                            "kind": false, "name": false, "filters": false, "commands": false, "axis": false, "labelAt": false,
+                            "elements": { "items": { "$ref": "#/definitions/formRows" } }
                         }
                     }
                 },
@@ -857,18 +878,19 @@
         "formElementKind": {
             "type": "string",
             "enum": [
-                "group", "tabs", "tab", "dataGrid", "treeGrid", "taskpad", "toolbar", "pager", "filters"
+                "group", "tabs", "tab", "dataGrid", "treeGrid", "taskpad", "toolbar", "pager", "filters", "rows"
             ],
             "enumDescriptions": [
                 "A layout panel: the editors it carries ('fields') and the groups under it ('elements'). Reads 'axis' and 'labelAt', as a tab of the record does.",
                 "A tab strip. Holds tabs and nothing else; no two tabs of one strip switch on the same row set or name.",
-                "One tab of a strip, drawn only by it. With 'scope' (and 'kind') - a row set, shown as its grid ('fields'); with 'name' instead - a page of the record, laid out as a group ('fields', 'elements', 'axis', 'labelAt').",
+                "One tab of a strip, drawn only by it. With 'scope' (and 'kind') - a row set, shown as its grid ('fields') with the collections inside each row ('elements', 'rows' only); with 'name' instead - a page of the record, laid out as a group ('fields', 'elements', 'axis', 'labelAt').",
                 "A grid over the collection this form is scoped to. Shows 'fields'.",
                 "A tree over the collection this form is scoped to, read whole. Shows 'fields'.",
                 "The side panel. Holds 'elements'.",
                 "A command bar. Holds 'commands' - the author's own; the standard bar is the template's and no form declares it.",
                 "The pager of the grid. Shows nothing of its own.",
-                "The filter panel. 'filters' are references into the endpoint's filter namespace, not fields."
+                "The filter panel. 'filters' are references into the endpoint's filter namespace, not fields.",
+                "A collection declared inside a row set ('details' of 'details'), shown under each row with its own grid ('fields'). Stands only in the 'elements' of a tab with 'scope' or of another 'rows'; 'scope' is read from the row set it stands in: 'Parts', not 'Rows.Parts'."
             ]
         },
 

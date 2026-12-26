@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Dynamic;
+using System.Linq;
 
 using A2v10.Infrastructure;
 
@@ -13,6 +14,12 @@ namespace A2v10.Metadata;
  * Important! The order in which columns are added to the DataTable must match
  * their order in the table type!
 */
+
+/* A row on its way to a table type, with what ties it to the rows inside it (TableMetadata.LinkColumns).
+ * Written only where the type has the columns.
+ */
+internal readonly record struct SentRow(ExpandoObject Row, Guid Guid, Guid ParentGuid);
+
 internal class DataTableBuilder(TableMetadata table, AppPlatformId platformId, Boolean allowEmptyStrings)
 {
     public DataTable BuildDataTable(ExpandoObject? data)
@@ -35,6 +42,20 @@ internal class DataTableBuilder(TableMetadata table, AppPlatformId platformId, B
         {
             if (src is ExpandoObject srcEo)
                 AddRow(dtable, srcEo);
+        }
+        return dtable;
+    }
+
+    public DataTable BuildDataTable(IEnumerable<SentRow> rows)
+    {
+        var dtable = CreateDataTable();
+        foreach (var name in table.LinkColumns)
+            dtable.Columns.Add(new DataColumn(name, typeof(Guid)));
+        foreach (var sent in rows)
+        {
+            var r = AddRow(dtable, sent.Row);
+            foreach (var name in table.LinkColumns)
+                r[name] = name == Constants.FieldNames.Guid ? sent.Guid : sent.ParentGuid;
         }
         return dtable;
     }
@@ -82,13 +103,15 @@ internal class DataTableBuilder(TableMetadata table, AppPlatformId platformId, B
      * hex, a string is parsed invariantly. A conversion of our own wrote '' where the classic one wrote
      * NULL, threw on '' in a date or a number, and parsed '12.5' in the process's culture.
      */
-    private void AddRow(DataTable dtable, ExpandoObject src)
+    private DataRow AddRow(DataTable dtable, ExpandoObject src)
     {
         var r = dtable.NewRow();
         dtable.Rows.Add(r);
-        foreach (DataColumn col in dtable.Columns)
+        // a link is the platform's: what a client sent under its name is not read
+        foreach (var col in dtable.Columns.Cast<DataColumn>().Where(c => !table.LinkColumns.Contains(c.ColumnName)))
             r[col] = src.HasProperty(col.ColumnName)
                 ? A2v10.Data.SqlExtensions.ConvertTo(src.Get<Object>(col.ColumnName), col.DataType, allowEmptyStrings, col.ColumnName)
                 : DBNull.Value;
+        return r;
     }
 }

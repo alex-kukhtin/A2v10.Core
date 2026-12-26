@@ -9,7 +9,7 @@ A name from a file — `schema`, `table`, `model`, `fields`, `details` keys and 
 - **A whitelist, not a ban on `$`.** SQL brackets a name; a TS type, a model member and a binding path do not; `.` and `!` are data-model metacharacters, `]` breaks the brackets.
 - **`$` is why it exists:** an author name holding one could spell `cat.[Agent$TagEntries]`, and two `CREATE TABLE`s would collapse silently.
 - **Letters of any script.** A JS identifier allows them, SQL quotes them.
-- **A row set's table is `<owner model><key>`, and no key writes it** (`SetDetailDefaults`). A row set has no endpoint, folder or file. A `table` key there would be overwritten silently, and a schema cannot catch that, so the key is not in the schema.
+- **A row set's table is `<owner model><key>`, inside a row `<row's table><key>`, and no key writes it** (`SetDetailDefaults`). A row set has no endpoint, folder or file. A `table` key there would be overwritten silently, and a schema cannot catch that, so the key is not in the schema.
 - An alias inside generated SQL takes `$` too (`[$Kind]`). Tables built in code never pass the check.
 
 ## NOT NULL: the domain's zero
@@ -73,6 +73,22 @@ A details row and a tag entry are **part of** their record: platform-emitted, de
 - **`MasterField` is held, not derived; exactly two factories write it** — `SetDetailDefaults` and `CreateTagEntriesTable`, where the master is in hand. An empty string is an answer: hangs under nobody. Price: the tag SQL spells `Table.Model` at the reader sites, as `TagEntriesTableName(Table.Model)` does.
 - **`master` cannot be declared in a file** and is not in the schema's `ColumnType` enum. `owner` is declared like any reference.
 
+## Nested details: a row holds rows
+
+`details` inside `details`, any depth: a collection that is part of a row. A general mechanism, it knows nothing of what the inner rows mean. Norm: skill `metadata.md` → `details`, `forms.md` → `rows`.
+
+- **One walk, `TableMetadata.AllDetails`:** a master before what is inside it, each node by its path of keys (`Rows.Parts`, `DetailsNode`). A key alone is no address: two collections may each hold `Parts`. Deploy, checks, load, save, template and TS read it; a walker that stops at the first level loses rows silently.
+- **Names.** The table is `<master's table><key>`: the model of a row is `Row` in every document, and `RowParts` of two documents of one schema would be one table. The type is the whole path of models. A row model is unique across the record (`CheckNames`), and two collections landing in one table are refused.
+- **The foreign key to the row cascades.** The save deletes the rows the card no longer has, and what is inside goes with them. Nothing cascades from the record: it is voided, never deleted.
+- **The save ties a new row to its inner rows by GUID** (`TableMetadata.LinkColumns`: `GUID`, `ParentGUID` of the table types, written by `DataTableBuilder`, a client's value is not read). The merge of the master outputs `inserted.Id` beside the GUID sent (`DetailsNode.IdMap`), the merge of the inner rows joins to it. Ids are not issued ahead: on a guid base the key is `newsequentialid()`, which is only a default.
+  - Master first, then what is inside: a step between the two merges has its place.
+  - Under a master with kinds the inner rows arrive in one parameter: their row knows its kind.
+- **The load writes a collection once per type of its master** (`!TStockRow.Parts!ParentId`), right after the master's rows: the reader puts a row into an object already read.
+- **On the form it is `is: rows`, the content of a row and not one more tab.** It stands in a tab with `scope` or in another `rows`, `scope` is read from there. Drawn as a `TableRow` of its own across all columns (`ControlsXaml.InnerRowsLine`): a line and not a cell, so that a condition on the row can take the whole of it away.
+- **A rule lands on a type or on a path** (`RuleScript.RowSets`, `RowPaths`): under kinds one type stands at two paths, so a property is written once and a validator or an event per path.
+- **Refused at load:** `kinds` (a strip of tabs inside a row is a screen nobody designed), `vat` (its functions walk a collection of the record).
+- **Not built:** posting over inner rows (`each.details` names a collection of the record); collapsing the block; copying them on birth ([documents.md](documents.md), Birth on basis).
+
 ## Owner: the picker filters, the save holds
 
 A reference to an owned record picks among those whose owner is the value of the matching field beside it — a contract by the document's agent. Norm: skill `metadata.md` → `Owner`.
@@ -81,13 +97,13 @@ A reference to an owned record picks among those whose owner is the value of the
 - **Only a catalog is subordinate.** `MetadataExtensions.OwnerColumns` is the one answer (read by `OwnerLinks` and `FetchOwners`): `Owner` and `Company` of a catalog, nothing of any other kind; `owner` elsewhere is refused at load (`CheckOwnerColumn`). A document's `Company` is the enterprise of its books (counter, `{p}`, posting); "the same company as the referenced document" is a match of values, which the platform does for nothing.
 - **`Company` of a catalog is an owner with a fixed target.** The counter and `{p}` are its extra.
 - **An empty owner is everyone's** — a store of every company. `SqlExtensions.OwnerMatch` (`owner = value or owner is null`) is one predicate for the fetch, the browse and, negated, the save. Where "shared" is meaningless the record holds its owner by `required`.
-- **The field is found, not declared** (`MetadataExtensions.OwnerLinks`): Company by TYPE, Owner by TARGET compared as the table (a second address over the same catalog still holds the owner). Where the reference sits first, then the header. None is no filter; two throw, naming the rule below. Resolved where SQL and screens are written, never in the bake.
+- **The field is found, not declared** (`MetadataExtensions.OwnerLinks`): Company by TYPE, Owner by TARGET compared as the table (a second address over the same catalog still holds the owner). Where the reference sits first, then outwards — the row it is inside of, the header (`TableMetadata.ScopesAt`, `OwnerLink.Level`); the nearest scope that has the field ends the search, an empty field too. None is no filter; two throw, naming the rule below. Resolved where SQL and screens are written, never in the bake.
 - **Where it cannot be found, the scope names it — rule `owner`:** `"rules": { "owner": { "Contract": "Debtor" } }`, reference → the field holding its owner. A rule and not a key of the field: one column `Contract` holds the debtor's contract in a debit row and the creditor's in a credit row. Layered by key as `inherit`.
   - Near half in the bake (`DeclarationBake.BuildOwners` → `OwnerDescriptor`), far half in `OwnerLinks` before the search: a named field whose target is no `Owner` target of the picked records is refused, not left to the guess.
   - Company is never named. Refused under `when` and in an operation file: the check is SQL over what was sent, no condition runs there.
   - Each reader takes the rules of its row set: `OwnerCheck(table, declaration)`, `EditTemplate.OwnerProperties`, `Reach.Owners`.
-- **Two roads to the candidates, one query.** The template gives the record `$<Ref>Owners` — `{ Agent: this.Agent.$id }`, `this.$root.<Model>` for a header owner — bound to the selector's `Data`: the browse turns it into its url, the fetch receives it as arguments (`SqlBuilder.FetchOwners`). The id and not the element: the fetch reads JSON, where an element arrives whole. An empty id is no filter.
-- **The check runs over what was SENT, before the merge** (`SqlBuilder.OwnerCheck`). An empty field checks nothing. Message `UI:@[Error.Owner]`.
+- **Two roads to the candidates, one query.** The template gives the record `$<Ref>Owners` — `{ Agent: this.Agent.$id }`, `this.$parent.$parent` for one in the row that holds this one, `this.$root.<Model>` for a header owner — bound to the selector's `Data`: the browse turns it into its url, the fetch receives it as arguments (`SqlBuilder.FetchOwners`). The id and not the element: the fetch reads JSON, where an element arrives whole. An empty id is no filter.
+- **The check runs over what was SENT, before the merge** (`SqlBuilder.OwnerCheck`), an inner row joined to its holder by the GUID both were sent with. An empty field checks nothing. Message `UI:@[Error.Owner]`.
 - **Not built: the page of an owner** — its subordinates as tabs (`show` in the skill). A tab is the index of another endpoint filtered by this record, which the index does by url.
 
 ## Stamps: typed by what a walk asks, written by name

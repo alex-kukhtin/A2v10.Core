@@ -66,12 +66,13 @@ internal static class DeclarationBake
     }
 
     /* The rule 'owner' of one scope, names turned into columns - the near half. The key is a reference
-     * of this scope, as every rule's key is; the value is found where an owner is found, here and then in
-     * the header, so a contract in a row names the debtor of the document. Whether the target has an
+     * of this scope, as every rule's key is; the value is found where an owner is found, here and then
+     * outwards to the header, so a contract in a row names the debtor of the document. Whether the target has an
      * owner the field can hold is the far half, asked where the links are (MetadataExtensions.OwnerLinks).
      */
-    private static Dictionary<String, OwnerDescriptor> BuildOwners(TableMetadata table, TableMetadata? header, RuleMetadata rules)
+    private static Dictionary<String, OwnerDescriptor> BuildOwners(IReadOnlyList<TableMetadata> scopes, RuleMetadata rules)
     {
+        var table = scopes[0];
         Dictionary<String, OwnerDescriptor> owners = [];
         foreach (var (name, holder) in rules.Owner)
         {
@@ -82,19 +83,14 @@ internal static class DeclarationBake
             var head = $"owner: '{name}' -> '{holder}'";
             if (holder == name)
                 throw new InvalidOperationException($"{head}: a reference is not its own owner");
-            var field = table.AllColumns().FirstOrDefault(c => c.Name == holder && !ReferenceEquals(c, reference));
-            var inHeader = false;
-            if (field == null && header != null)
-            {
-                field = header.AllColumns().FirstOrDefault(c => c.Name == holder);
-                inHeader = field != null;
-            }
+            var (field, holds) = scopes.Select(s => (Field: s.AllColumns().FirstOrDefault(c => c.Name == holder), Scope: s))
+                .FirstOrDefault(x => x.Field != null);
             if (field == null)
                 throw new InvalidOperationException(
-                    $"{head}: field '{holder}' not found in {table.SqlTableName}{(header != null ? $" nor in the header {header.SqlTableName}" : "")}");
+                    $"{head}: field '{holder}' not found in {String.Join(" nor in ", scopes.Select(s => s.SqlTableName))}");
             if (!field.IsRef)
                 throw new InvalidOperationException($"{head}: '{holder}' is not a reference, and an owner is a record");
-            owners[name] = new OwnerDescriptor(field, inHeader);
+            owners[name] = new OwnerDescriptor(field, scopes.Count > 1 && ReferenceEquals(holds, scopes[^1]));
         }
         return owners;
     }
@@ -326,17 +322,32 @@ internal static class DeclarationBake
                 var target = kinds.GetValueOrDefault(name) ?? new();
                 kinds[name] = target with { Rules = Under(target.Rules, kind.Rules, test) };
             }
-            return into with { Rules = Under(into.Rules, rules.Rules, test), Kinds = kinds };
+            return into with
+            {
+                Rules = Under(into.Rules, rules.Rules, test),
+                Kinds = kinds,
+                Details = Collections(into.Details, rules.Details, test)
+            };
+        }
+
+        static Dictionary<String, DeclarationMetadata> Collections(Dictionary<String, DeclarationMetadata> into,
+            Dictionary<String, DeclarationMetadata> rules, String test)
+        {
+            var details = new Dictionary<String, DeclarationMetadata>(into);
+            foreach (var (name, collection) in rules)
+                details[name] = Collection(details.GetValueOrDefault(name) ?? new(), collection, test);
+            return details;
         }
 
         var result = declaration;
         foreach (var operation in declaration.OperationDeclarations)
         {
             var test = $"this.$root.{table.Model}.{column.Name}.Id === '{operation.Id}'";
-            var details = new Dictionary<String, DeclarationMetadata>(result.Details);
-            foreach (var (name, rules) in operation.Details)
-                details[name] = Collection(details.GetValueOrDefault(name) ?? new(), rules, test);
-            result = result with { Rules = Under(result.Rules, operation.Rules, test), Details = details };
+            result = result with
+            {
+                Rules = Under(result.Rules, operation.Rules, test),
+                Details = Collections(result.Details, operation.Details, test)
+            };
         }
         return result;
     }
@@ -389,7 +400,7 @@ internal static class DeclarationBake
         NoLeftovers(table, declaration.Kinds.Keys, [], "kinds");
         CheckFilterNames(table, declaration);
         DeclarationMetadata.CheckFill(table, declaration.Fill);
-        var baked = declaration.BakeNode(table, table);
+        var baked = declaration.BakeNode([table]);
         foreach (var rowSet in baked.AllRowSets())
             if (rowSet.Vat is { } vat)
                 CheckVatNotProperty(vat, declaration.Properties, root: true);
@@ -524,15 +535,15 @@ internal static class DeclarationBake
             }
         }
 
-        static List<MemberDescriptor> plainRows(String scope, TableMetadata rows, String? kind) => rows.RowMembers();
+        static List<MemberDescriptor> plainRows(String path, TableMetadata rows, String? kind) => rows.RowMembers();
 
-        List<MemberDescriptor> editRows(String scope, TableMetadata rows, String? kind)
+        List<MemberDescriptor> editRows(String path, TableMetadata rows, String? kind)
         {
-            var collection = declaration.Details.GetValueOrDefault(scope);
+            var collection = declaration.DetailsAt(path);
             return rows.RowMembers()
                 .WithChannels()
-                .WithProperties(collection?.PropertiesFor(kind) ?? [])
-                .WithVat(collection?.RowSets.FirstOrDefault(rs => rs.Kind == kind)?.Vat);
+                .WithProperties(collection.PropertiesFor(kind))
+                .WithVat(collection.RowSets.First(rs => rs.Kind == kind).Vat);
         }
 
         /* The one place that says which form sees what: the index forms show columns, the edit form
@@ -558,20 +569,22 @@ internal static class DeclarationBake
     /* A required field the edit form has no place for: the record is refused for it, and the user has
      * nowhere to type it. Asked of the baked form - the shown one, own or the storage's - against every
      * rule in force: the record's and the storage's, each operation's (folded into 'when' by now), each
-     * row set's. A row field has its place on a tab of its row set; a tab with no fields carries the
+     * row set's. A row field has its place on a tab of its row set, one of a collection inside a row on
+     * its 'rows' - per tab: the same collection stands under each kind; a node with no fields carries the
      * whole row. No exception for a field a mechanism fills: neither 'inherit' from an empty source nor
      * an 'initialValues' from an empty slot guarantees a value, and a hidden field cannot be corrected.
      */
     private static void CheckRequiredPlaced(DeclarationMetadata declaration, FormMetadata form)
     {
         HashSet<String> header = [];
-        // the row set -> the fields its tabs place; null - a tab carries the whole row
+        // the row set by its path in the model, 'StockRows.Parts' -> the fields placed for it; null - the whole row
         Dictionary<String, HashSet<String>?> rows = [];
 
-        void Walk(FormElement el)
+        void Walk(FormElement el, String prefix)
         {
-            if (el.RowSet is { } rowSet)
+            if (el.RowSet != null)
             {
+                var rowSet = $"{prefix}{el.RowSet}";
                 var names = el.Members.Select(m => m.Name);
                 if (el.Fields.Count == 0)
                     rows[rowSet] = null;
@@ -579,14 +592,15 @@ internal static class DeclarationBake
                     placed?.UnionWith(names);
                 else
                     rows[rowSet] = [.. names];
-                return;
+                prefix = $"{rowSet}.";
             }
-            header.UnionWith(el.Members.Select(m => m.Name));
+            else
+                header.UnionWith(el.Members.Select(m => m.Name));
             foreach (var child in el.Elements)
-                Walk(child);
+                Walk(child, prefix);
         }
         foreach (var el in form.Body.Append(form.Taskpad))
-            Walk(el);
+            Walk(el, String.Empty);
 
         static IEnumerable<String> Required(RuleMetadata rules) =>
             rules.Required.Concat(rules.When.SelectMany(w => w.Required)).Distinct();
@@ -595,33 +609,42 @@ internal static class DeclarationBake
         /* Only a row set the form shows: one it does not gets no row from it, and a rule over rows that
          * never come has nothing to require - a payment over the shared table has no goods.
          */
-        foreach (var rowSet in declaration.Details.Values.SelectMany(d => d.RowSets))
+        void CheckRows(DeclarationMetadata owner, String prefix)
         {
-            if (!rows.TryGetValue(rowSet.Collection, out var placed) || placed == null)
-                continue;
-            missing.AddRange(Required(rowSet.Rules).Where(name => !placed.Contains(name)).Select(name => $"{rowSet.Collection}.{name}"));
+            foreach (var details in owner.Details.Values)
+                foreach (var rowSet in details.RowSets)
+                {
+                    var path = $"{prefix}{rowSet.Collection}";
+                    if (rows.TryGetValue(path, out var placed) && placed != null)
+                        missing.AddRange(Required(rowSet.Rules).Where(name => !placed.Contains(name)).Select(name => $"{path}.{name}"));
+                    CheckRows(details, $"{path}.");
+                }
         }
+        CheckRows(declaration, String.Empty);
         if (missing.Count > 0)
             throw new InvalidOperationException(
                 $"form '{Constants.FormNames.Edit}': required [{String.Join(", ", missing)}] - not on the form, so the record is refused for a field the user cannot fill. "
-                + "Place each on the form (a row field on a tab of its row set), or drop it from 'required'.");
+                + "Place each on the form (a row field where the form shows its row set), or drop it from 'required'.");
     }
 
-    private static DeclarationMetadata BakeNode(this DeclarationMetadata declaration, TableMetadata table, TableMetadata root)
+    // 'scopes' - the node's own table and what it is inside of, out to the record (TableMetadata.ScopesAt)
+    private static DeclarationMetadata BakeNode(this DeclarationMetadata declaration, IReadOnlyList<TableMetadata> scopes)
     {
+        var table = scopes[0];
         NoLeftovers(table, declaration.Details.Keys, table.Details.Keys, "details");
         return declaration with
         {
             Inherits = BuildInherits(table, declaration.Rules),
-            Owners = BuildOwners(table, ReferenceEquals(table, root) ? null : root, declaration.Rules),
+            Owners = BuildOwners(scopes, declaration.Rules),
             Details = table.Details.ToDictionary(
                 kp => kp.Key,
-                kp => (declaration.Details.GetValueOrDefault(kp.Key) ?? new()).BakeCollection(kp.Value, root))
+                kp => (declaration.Details.GetValueOrDefault(kp.Key) ?? new()).BakeCollection([kp.Value, .. scopes]))
         };
     }
 
-    private static DeclarationMetadata BakeCollection(this DeclarationMetadata declaration, TableMetadata table, TableMetadata root)
+    private static DeclarationMetadata BakeCollection(this DeclarationMetadata declaration, IReadOnlyList<TableMetadata> scopes)
     {
+        var (table, root) = (scopes[0], scopes[^1]);
         // symmetric to 'array' on the root: 'details' holds the very same record type, so a key it
         // has no answer for would deserialize and then vanish
         if (declaration.Forms.Count > 0)
@@ -636,7 +659,7 @@ internal static class DeclarationBake
                 $"initialValues: declared on '{table.DetailsKey}', which is a collection. A new row is made on the client, "
                 + "and the load of a record has no row to carry starting values to.");
         NoLeftovers(table, declaration.Kinds.Keys, table.Kinds.Keys, "kinds");
-        return declaration.BakeNode(table, root) with
+        return declaration.BakeNode(scopes) with
         {
             RowSets = [.. table.RowSets().Select(rs =>
             {
@@ -648,11 +671,15 @@ internal static class DeclarationBake
                 CheckVisibleRequired(rules, $" of {rs.Collection}");
                 CheckProperties(table, properties, rules);
                 CheckArrayProperties(arrayProperties);
+                // the generated functions walk a collection of the record (RuleScript)
+                if (rules.Vat != null && table.MasterField != root.Model)
+                    throw new InvalidOperationException(
+                        $"vat: declared on '{rs.Collection}' inside '{table.MasterField}'. VAT is computed on the rows of the record itself, not on a collection inside a row");
                 var vat = BuildVat(table, root, rules);
                 if (vat != null)
                     CheckVatNotProperty(vat, properties, root: false);
                 return new RowSetDeclaration(rs.Kind, rs.Collection, rs.Type, rules, properties,
-                    arrayProperties, BuildInherits(table, rules), BuildOwners(table, root, rules), vat);
+                    arrayProperties, BuildInherits(table, rules), BuildOwners(scopes, rules), vat);
             })]
         };
     }

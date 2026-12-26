@@ -58,7 +58,7 @@ public class RecordTabTests
         Assert.Equal("'tab' declares 'filters', which nothing reads. It shows 'fields', 'elements' and nothing else.", ex.Message);
         ex = Assert.Throws<InvalidOperationException>(() => FormElement.CheckElement(FormElementKind.Tabs,
             Tab(scope: "Rows") with { Elements = [new FormElement() { Is = FormElementKind.Group }] }));
-        Assert.Contains("'tab' declares 'elements', which nothing reads", ex.Message);
+        Assert.Contains("'group' inside the row set 'Rows'", ex.Message);
     }
 
     public static TheoryData<FormElementKind?, FormElement, String> Refused => new()

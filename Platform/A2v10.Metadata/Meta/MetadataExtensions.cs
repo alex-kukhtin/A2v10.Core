@@ -47,8 +47,8 @@ internal static class ColumnTypePredicates
         column is ColumnType.Amount or ColumnType.Price or ColumnType.Money;
 }
 
-// an owner column of the target, and the field that holds its value - of the record itself when Header
-internal record OwnerLink(TableColumn Owner, TableColumn Field, Boolean Header);
+// an owner column of the target, and the field that holds its value - Level steps out of the scope of the reference
+internal record OwnerLink(TableColumn Owner, TableColumn Field, Int32 Level);
 
 internal static class MetadataExtensions
 {
@@ -188,10 +188,12 @@ internal static class MetadataExtensions
      * owner. The one answer for the three readers: the picker's query (XamlBuilder, ScriptBuilder),
      * the fetch it types into (SqlBuilder.FetchAsync) and the check on save (SqlBuilder.OwnerCheck).
      *
-     * Found where the reference sits, then in the header: a contract in a row is picked by the
-     * agent of the document. Company by TYPE, as everywhere - a second reference to the company
-     * catalog is not the company of the record. Owner by TARGET, compared as the table and not the
-     * address, so a reference to a second address over the same catalog still holds the owner.
+     * Found where the reference sits, then outwards - the row it is inside of, the header
+     * (TableMetadata.ScopesAt): a contract in a row is picked by the agent of the document. The nearest
+     * scope with such a field ends the search, an empty field too. Company by TYPE, as everywhere - a
+     * second reference to the company catalog is not the company of the record. Owner by TARGET, compared
+     * as the table and not the address, so a reference to a second address over the same catalog still
+     * holds the owner.
      * No field is no filter; two are a guess, and refused.
      *
      * Unless the rule 'owner' of the scope names the field (declared, the bake's OwnerDescriptor): it
@@ -202,7 +204,7 @@ internal static class MetadataExtensions
      * Asked where the SQL and the screen are written, not in the bake: the owner columns are the
      * far half of the reference, linked after publication.
      */
-    internal static IReadOnlyList<OwnerLink> OwnerLinks(this TableColumn reference, TableMetadata scope, TableMetadata? header,
+    internal static IReadOnlyList<OwnerLink> OwnerLinks(this TableColumn reference, IReadOnlyList<TableMetadata> scopes,
         IReadOnlyDictionary<String, OwnerDescriptor> declared)
     {
         if (!reference.IsRef || reference.RefTable is not { } target)
@@ -213,16 +215,21 @@ internal static class MetadataExtensions
         // before the search: a rule that holds nothing is the author's error, not the guess it was written to end
         if (named != null && !target.Storage.OwnerColumns().Any(holds))
             throw new InvalidOperationException(
-                $"{scope.SqlTableName}: owner: '{reference.Name}' -> '{named.Field.Name}', and no owner of the records [{reference.Name}] picks among is of the target of [{named.Field.Name}]");
+                $"{scopes[0].SqlTableName}: owner: '{reference.Name}' -> '{named.Field.Name}', and no owner of the records [{reference.Name}] picks among is of the target of [{named.Field.Name}]");
         List<OwnerLink> links = [];
         foreach (var owner in target.Storage.OwnerColumns())
         {
-            if (holds(owner))
-                links.Add(new OwnerLink(owner, named!.Field, named.Header));
-            else if (OwnerField(reference, owner, scope) is { } field)
-                links.Add(new OwnerLink(owner, field, false));
-            else if (header != null && OwnerField(reference, owner, header) is { } headerField)
-                links.Add(new OwnerLink(owner, headerField, true));
+            for (var level = 0; level < scopes.Count; level++)
+            {
+                // a named field is a column of one of these scopes: the bake found it there (DeclarationBake.BuildOwners)
+                var field = holds(owner)
+                    ? scopes[level].AllColumns().FirstOrDefault(c => ReferenceEquals(c, named!.Field))
+                    : OwnerField(reference, owner, scopes[level]);
+                if (field == null)
+                    continue;
+                links.Add(new OwnerLink(owner, field, level));
+                break;
+            }
         }
         return links;
     }

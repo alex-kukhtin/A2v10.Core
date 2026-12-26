@@ -25,7 +25,7 @@ internal static class SetRows
          * identical silence, closed here rather than left to the schema, which is read by an editor
          * and not by the loader.
          */
-        foreach (var (key, detail) in storage.Details)
+        foreach (var (key, detail, _) in storage.AllDetails())
             if (detail.Values.Count > 0)
                 throw new InvalidOperationException(
                     $"{file}: 'values' inside details '{key}'. Rows of a collection are data; a closed list a column points at is a set of its own, declared in {Constants.SchemaNames.Enum}/<name> or {Constants.SchemaNames.State}/<name>");

@@ -35,10 +35,10 @@ public class OwnerTests
     {
         var documents = (await LoadNormalAsync("document", String.Empty)).Storage;
 
-        var links = Column(documents, "Contract").OwnerLinks(documents, null, NoRule);
+        var links = Column(documents, "Contract").OwnerLinks([documents], NoRule);
 
         Assert.Equal(["Agent:Agent", "Company:Company"], links.Select(l => $"{l.Owner.Name}:{l.Field.Name}").Order());
-        Assert.All(links, l => Assert.False(l.Header));
+        Assert.All(links, l => Assert.Equal(0, l.Level));
     }
 
     // a row holds neither, so both come from the document
@@ -48,10 +48,10 @@ public class OwnerTests
         var documents = (await LoadNormalAsync("document", String.Empty)).Storage;
         var rows = documents.Details["Rows"];
 
-        var links = Column(rows, "Contract").OwnerLinks(rows, documents, NoRule);
+        var links = Column(rows, "Contract").OwnerLinks([rows, documents], NoRule);
 
         Assert.Equal(2, links.Count);
-        Assert.All(links, l => Assert.True(l.Header));
+        Assert.All(links, l => Assert.Equal(1, l.Level));
     }
 
     // no owner column on the target - no filter, and nothing is asked
@@ -60,7 +60,7 @@ public class OwnerTests
     {
         var documents = (await LoadNormalAsync("document", String.Empty)).Storage;
 
-        Assert.Empty(Column(documents, "Agent").OwnerLinks(documents, null, NoRule));
+        Assert.Empty(Column(documents, "Agent").OwnerLinks([documents], NoRule));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class OwnerTests
         foreach (var c in table.Columns.Where(c => c.IsRef))
             c.RefTable = c.Name == "Contract" ? contract : agent;
 
-        var ex = Assert.Throws<InvalidOperationException>(() => Column(table, "Contract").OwnerLinks(table, null, NoRule));
+        var ex = Assert.Throws<InvalidOperationException>(() => Column(table, "Contract").OwnerLinks([table], NoRule));
         Assert.Contains("[Agent], [Payer]", ex.Message);
         Assert.Contains("\"owner\": { \"Contract\": \"Agent\" }", ex.Message);
     }
@@ -166,7 +166,7 @@ public class OwnerTests
 
         Assert.Contains(order.AllColumns(), c => c.Type == ColumnType.Company);
         Assert.Empty(order.OwnerColumns());
-        Assert.Empty(Column(documents, "BaseOrder").OwnerLinks(documents, null, NoRule));
+        Assert.Empty(Column(documents, "BaseOrder").OwnerLinks([documents], NoRule));
         Assert.DoesNotContain("[BaseOrder]", SqlBuilder.OwnerCheck(documents, root.Declaration));
     }
 
@@ -244,7 +244,7 @@ public class OwnerTests
         var table = await TwoAgents();
         var declared = new Dictionary<String, OwnerDescriptor>() { ["Contract"] = new(Column(table, "Payer"), false) };
 
-        var link = Assert.Single(Column(table, "Contract").OwnerLinks(table, null, declared));
+        var link = Assert.Single(Column(table, "Contract").OwnerLinks([table], declared));
 
         Assert.Equal("Agent:Payer", $"{link.Owner.Name}:{link.Field.Name}");
     }
@@ -258,7 +258,7 @@ public class OwnerTests
         var table = await TwoAgents();
         var declared = new Dictionary<String, OwnerDescriptor>() { [reference] = new(Column(table, holder), false) };
 
-        var ex = Assert.Throws<InvalidOperationException>(() => Column(table, reference).OwnerLinks(table, null, declared));
+        var ex = Assert.Throws<InvalidOperationException>(() => Column(table, reference).OwnerLinks([table], declared));
         Assert.Contains($"owner: '{reference}' -> '{holder}'", ex.Message);
     }
 

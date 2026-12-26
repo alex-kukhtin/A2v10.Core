@@ -596,6 +596,26 @@ public sealed record TableMetadata
     [JsonIgnore]
     public String CollectionName => Model.Plural();
 
+    // a collection inside a row: its master is a collection too
+    [JsonIgnore]
+    internal Boolean IsNested { get; private set; }
+
+    /* What ties a row to the rows inside it while neither is stored: a new row has no Id, and the rows
+     * inside it need one. Columns of the table type alone, filled by the save (DataTableBuilder) and
+     * never by the client; the names are the core's, reserved in every model (FieldInfo.ReservedWords).
+     */
+    [JsonIgnore]
+    internal IEnumerable<String> LinkColumns
+    {
+        get
+        {
+            if (Kind == TableKind.Details && Details.Count > 0)
+                yield return Constants.FieldNames.Guid;
+            if (IsNested)
+                yield return Constants.FieldNames.ParentGuid;
+        }
+    }
+
     /* The key this collection was declared under in Details. Not the same thing as
      * CollectionName: that one is derived from Model, this one is what the author wrote, and
      * the envelope has always used the written key.
@@ -754,7 +774,7 @@ public sealed record TableMetadata
      * so the unqualified name gave every one of them doc.[Row.Meta.TableType]: the deploy emits
      * drop + create per collection, the last shape wins, and the saves of the others hand a
      * DataTable of another shape to a type that no longer describes it. The table itself never
-     * collided, because SetDetailDefaults prefixes it with the master's model.
+     * collided, because SetDetailDefaults prefixes it with the name of its master.
      *
      * Written rather than derived, for the reason MasterField is: the hanging table does not know
      * its master, and the one place that does is the factory below - so nothing has to be held
@@ -772,19 +792,19 @@ public sealed record TableMetadata
     internal IReadOnlyList<TableColumn> DefaultColumns { get; private set; } = default!;
 
     /* Every input of the baseline (Kind, Traits, MasterField) is set before the call, and so are
-     * the two the type name is composed of. The master's model is a PARAMETER and not a member:
+     * the two the type name is composed of. The master's path of models is a PARAMETER and not a member:
      * it is an input of one name and nothing else reads it, so a caller that has the master hands
      * it over instead of every table carrying a field for it. Null is the answer of everything
      * whose model already stands alone in its schema: a shape addressed by a folder, and the two
      * satellites built in code (tag entries, autonum counters), whose model is composed from the
      * master's at the factory.
      */
-    internal void Construct(String? masterModel = null)
+    internal void Construct(String? masterPath = null)
     {
         DefaultColumns = [.. this.CreateDefaultColumns()];
         Columns = [.. _fields.Select(kp => { kp.Value.SetName(kp.Key); return kp.Value; })];
         Autonums = [.. _autonums.Select(kp => kp.Value with { Id = kp.Key })];
-        var path = masterModel == null ? Model : $"{masterModel}.{Model}";
+        var path = masterPath == null ? Model : $"{masterPath}.{Model}";
         SqlTableTypeName = $"{SqlSchema}.[{path}.Meta.TableType]";
     }
 
@@ -882,19 +902,47 @@ public sealed record TableMetadata
         }
     }
 
-    internal void SetDetailDefaults(TableMetadata table, String key)
+    /* The table is named after the Model of the record and after the TABLE of a collection: the model of
+     * a row is 'Row' in every document, so 'RowParts' of two documents of one schema would be one table.
+     * 'modelPath' is the models from the record down to the master, the stem of the type name.
+     */
+    private void SetDetailDefaults(TableMetadata master, String key, TableMetadata root, String modelPath)
     {
-        // neither the deploy nor the load walks a second level: unrefused, its rows are lost without a word
-        if (Details.Count > 0)
+        IsNested = master.Kind == TableKind.Details;
+        // the data would carry them; a strip of tabs inside a row is a screen nobody designed
+        if (IsNested && Kinds.Count > 0)
             throw new InvalidOperationException(
-                $"{table.Path}: details '{key}' declares 'details' of its own ({String.Join(", ", Details.Keys)}). A collection inside a collection is not built yet");
-        Schema = table.Schema;
+                $"{root.Path}: details '{key}' inside '{master.DetailsKey}' declares kinds ({String.Join(", ", Kinds.Keys)}). Kinds split a collection of the record, not one inside a row");
+        Schema = master.Schema;
         Kind = TableKind.Details;
         DetailsKey = key;
-        MasterField = table.Model;
-        Table = $"{table.Model}{key}";
-        Construct(table.Model);
+        MasterField = master.Model;
+        Table = $"{(IsNested ? master.Table : master.Model)}{key}";
+        Construct(modelPath);
+        // the cascade from the master finds the rows by it, on every row a save deletes
+        if (IsNested)
+            _indexes.Add(new TableIndex(false, [MasterField]));
+        foreach (var d in Details)
+            d.Value.SetDetailDefaults(this, d.Key, root, $"{modelPath}.{Model}");
     }
+
+    /* Every collection under this table at any depth, a master before what hangs under it. The path is the
+     * declared keys ('Rows.Parts'): a key alone is no address, two collections may each hold 'Parts'.
+     */
+    internal IEnumerable<DetailsNode> AllDetails(String prefix = "") =>
+        Details.SelectMany(d => d.Value.AllDetails($"{prefix}{d.Key}.").Prepend(new DetailsNode($"{prefix}{d.Key}", d.Value, this)));
+
+    /* Where the rows at 'path' look for a value they do not hold: their own table, the row they are inside
+     * of, and so on out to the record - nearest first. The path is AllDetails'; none is the record alone.
+     */
+    internal IReadOnlyList<TableMetadata> ScopesAt(String? path)
+    {
+        List<TableMetadata> scopes = [this];
+        foreach (var key in path?.Split('.') ?? [])
+            scopes.Insert(0, scopes[0].Details[key]);
+        return scopes;
+    }
+
     /* The folders of a catalog: declared by the owner's trait and served by the owner's actions, so
      * the owner's address is theirs too. Shown by Name - Folder is a reference, and the map resolves
      * it by the presentation like any other.
@@ -1059,9 +1107,24 @@ public sealed record TableMetadata
         }
 
         foreach (var d in Details)
-            d.Value.SetDetailDefaults(this, d.Key);
+            d.Value.SetDetailDefaults(this, d.Key, this, Model);
     }
 }
+
+// a collection in the tree of 'details': where it is declared, its shape, the table it is a part of
+internal readonly record struct DetailsNode(String Path, TableMetadata Table, TableMetadata Master)
+{
+    /* The parameter the rows of a nested collection arrive in: composed by the path, since a key alone
+     * repeats ('Parts' of the rows and 'Parts' of the packages), and by '$', which no author's name holds.
+     */
+    internal String NestedParam => $"@{SqlPath}";
+
+    // where the merge of this collection leaves the Id each sent row got, for the merge of what is inside it
+    internal String IdMap => $"@$Map${SqlPath}";
+
+    private String SqlPath => Path.Replace('.', '$');
+}
+
 /* One index. The name is not written: it is composed from the table and the columns, so two
  * declarations of the same index are the same object and a renamed column cannot leave a name
  * behind that says something else.

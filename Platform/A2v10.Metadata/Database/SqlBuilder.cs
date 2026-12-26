@@ -128,7 +128,7 @@ internal partial class SqlBuilder(BuilderDescriptor desciptor, IServiceProvider 
     IEnumerable<TableMetadata> ReferencedSets(Boolean withDetails)
     {
         var columns = withDetails
-            ? Table.AllColumns().Concat(Table.Details.Values.SelectMany(d => d.AllColumns()))
+            ? Table.AllColumns().Concat(Table.AllDetails().SelectMany(d => d.Table.AllColumns()))
             : Table.AllColumns();
         return columns.Where(c => c.IsSetRef)
             .Select(c => c.RefTableCheck.Storage)

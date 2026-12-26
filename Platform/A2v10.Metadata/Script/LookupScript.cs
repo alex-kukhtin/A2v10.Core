@@ -17,20 +17,21 @@ internal partial class ScriptBuilder
 
     private IEnumerable<EqualChannel> EqualChannels()
     {
-        IEnumerable<EqualChannel> walk(FormElement el, RowSetDeclaration? rows)
+        IEnumerable<EqualChannel> walk(FormElement el, String path, Dictionary<String, InheritDescriptor[]> inherits)
         {
-            if (el.RowSet != null)
-                rows = RowSets.First(rs => rs.Collection == el.RowSet);
+            if (el.DetailsPath != null)
+            {
+                path = $"{path}.{el.RowSet}[]";
+                inherits = Endpoint.Declaration.DetailsAt(el.DetailsPath).RowSets.First(rs => rs.Kind == el.Kind).Inherits;
+            }
             foreach (var m in el.Members.Where(m => m.Channel?.Match == LookupMatch.Equal))
-                yield return rows == null
-                    ? new($"{Table.Model}.{m.ModelName}", m, Endpoint.Declaration.Inherits)
-                    : new($"{Table.Model}.{rows.Collection}[].{m.ModelName}", m, rows.Inherits);
-            foreach (var x in el.Elements.SelectMany(e => walk(e, rows)))
+                yield return new($"{path}.{m.ModelName}", m, inherits);
+            foreach (var x in el.Elements.SelectMany(e => walk(e, path, inherits)))
                 yield return x;
         }
         var form = Endpoint.Form(Constants.FormNames.Edit);
         return form.Body.Append(form.Taskpad)
-            .SelectMany(el => walk(el, null))
+            .SelectMany(el => walk(el, Table.Model, Endpoint.Declaration.Inherits))
             .DistinctBy(x => x.Path);
     }
 

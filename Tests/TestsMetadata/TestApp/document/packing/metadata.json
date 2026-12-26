@@ -1,0 +1,62 @@
+{
+	"$schema": "../../../../../Platform/A2v10.App.Assets2026/Application/@schemas/metadata-endpoint-json-schema.json#",
+	"description": "A collection inside a collection: under rows with kinds and under rows without, both under one key",
+	"table": "Packings",
+	"model": "Packing",
+	"autonum": "order",
+	"fields": {
+		"Number": { "type": "Autonum" },
+		"Company": { "type": "Company", "target": "/catalog/company" },
+		"Agent": { "type": "Ref", "target": "/catalog/agent" }
+	},
+	"details": {
+		"Rows": {
+			"model": "Row",
+			"fields": {
+				"Kind": { "type": "RowKind" },
+				"Item": { "type": "Ref", "target": "/catalog/item" },
+				"Agent": { "type": "Ref", "target": "/catalog/agent" },
+				"Qty": { "type": "Qty" }
+			},
+			"kinds": { "Stock": {}, "Service": {} },
+			"properties": { "$PartsQty": { "type": "Qty", "get": "this.Parts.$sum(p => p.Qty)" } },
+			"details": {
+				"Parts": {
+					"model": "Part",
+					"fields": {
+						"Item": { "type": "Ref", "target": "/catalog/item" },
+						"Unit": { "type": "Ref", "target": "/catalog/unit" },
+						"VatRate": { "type": "Enum", "target": "/enum/vatrate" },
+						"Contract": { "type": "Ref", "target": "/catalog/contract" },
+						"Qty": { "type": "Qty" }
+					},
+					"rules": {
+						"required": [ "Item" ],
+						"inherit": { "Unit": { "ref": "Item", "field": "Unit" } },
+						"when": [ { "test": "this.$Double > 10", "required": [ "Unit" ] } ]
+					},
+					"properties": {
+						"$Double": { "type": "Qty", "get": "this.Qty * 2" },
+						"$OfRow": { "type": "Qty", "get": "this.Qty * this.$parent.$parent.Qty" }
+					},
+					"array": { "properties": { "$Total": { "type": "Qty", "get": "this.$sum(r => r.Qty)" } } }
+				}
+			}
+		},
+		"Packages": {
+			"model": "Package",
+			"fields": {
+				"Weight": { "type": "Qty" }
+			},
+			"details": {
+				"Parts": {
+					"model": "PackagePart",
+					"fields": {
+						"Code": { "type": "String", "length": 32 },
+						"Qty": { "type": "Qty" }
+					}
+				}
+			}
+		}
+	}
+}

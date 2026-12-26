@@ -36,23 +36,29 @@ internal partial class ScriptBuilder
      */
     private IEnumerable<String> OwnerProperties()
     {
-        String query(IReadOnlyList<OwnerLink> links, TableColumn reference, String type)
+        String query(IReadOnlyList<OwnerLink> links, IReadOnlyList<TableMetadata> scopes, TableColumn reference, String type)
         {
-            var owners = links.Select(l =>
-                $"{l.Owner.Name}: {(l.Header ? $"this.$root.{Table.Model}" : "this")}.{l.Field.ModelName}.$id");
+            // a row's parent is the array it is in, and the array's - the row that holds it
+            String at(Int32 level) => level == 0 ? "this"
+                : level == scopes.Count - 1 ? $"this.$root.{Table.Model}"
+                : $"this{String.Concat(Enumerable.Repeat(".$parent.$parent", level))}";
+            var owners = links.Select(l => $"{l.Owner.Name}: {at(l.Level)}.{l.Field.ModelName}.$id");
             return $$"""'{{type}}.{{reference.OwnersName()}}'({{Self(type)}}) { return { {{String.Join(", ", owners)}} }; }""";
         }
 
         foreach (var column in Table.AllColumns())
-            if (column.OwnerLinks(Table, null, Endpoint.Declaration.Owners) is { Count: > 0 } links)
-                yield return query(links, column, Table.TypeName);
+            if (column.OwnerLinks([Table], Endpoint.Declaration.Owners) is { Count: > 0 } links)
+                yield return query(links, [Table], column, Table.TypeName);
 
         // a property of the TYPE, and a kind is its own type - with its own rule 'owner'
-        foreach (var (collection, rows) in Table.Details)
-            foreach (var rs in Endpoint.Declaration.Details[collection].RowSets)
-                foreach (var column in rows.AllColumns())
-                    if (column.OwnerLinks(rows, Table, rs.Owners) is { Count: > 0 } links)
-                        yield return query(links, column, rs.Type);
+        foreach (var node in Table.AllDetails())
+        {
+            var scopes = Table.ScopesAt(node.Path);
+            foreach (var rs in Endpoint.Declaration.DetailsAt(node.Path).RowSets)
+                foreach (var column in node.Table.AllColumns())
+                    if (column.OwnerLinks(scopes, rs.Owners) is { Count: > 0 } links)
+                        yield return query(links, scopes, column, rs.Type);
+        }
     }
 
     /* A declared property lands on the TYPE, and a kind is its own type - which is why the types had
@@ -68,7 +74,7 @@ internal partial class ScriptBuilder
 
         foreach (var (key, p) in Endpoint.Declaration.Properties)
             yield return property(Table.TypeName, key, p);
-        foreach (var rs in Endpoint.Declaration.Details.Values.SelectMany(d => d.RowSets))
+        foreach (var rs in RowSets)
         {
             foreach (var (key, p) in rs.Properties)
                 yield return property(rs.Type, key, p);
@@ -135,9 +141,9 @@ internal partial class ScriptBuilder
                     yield return $$"""'{{Table.Model}}.{{col.Name}}': {valid: {{col.Name.ToLowerInvariant()}}Duplicate, async: true, msg: `@[Error.{{Table.CollectionName}}.Duplicate.{{col.Name}}]`}""";
             }
 
-            foreach (var rs in Endpoint.Declaration.Details.Values.SelectMany(d => d.RowSets))
+            foreach (var (path, rs) in RowPaths())
                 foreach (var (f, rule) in RequiredRules(rs.Rules, rs.Type))
-                    yield return $"'{Table.Model}.{rs.Collection}[].{f}': {rule}";
+                    yield return $"'{path}.{f}': {rule}";
         }
 
         IEnumerable<String> functions()
@@ -212,9 +218,9 @@ internal partial class ScriptBuilder
                 yield return $"'{Table.Model}.{f}': {rule}";
 
             // required lands on the PATH, and each row set has its own
-            foreach (var rs in Endpoint.Declaration.Details.Values.SelectMany(d => d.RowSets))
+            foreach (var (path, rs) in RowPaths())
                 foreach (var (f, rule) in RequiredRules(rs.Rules, rs.Type))
-                    yield return $"'{Table.Model}.{rs.Collection}[].{f}': {rule}";
+                    yield return $"'{path}.{f}': {rule}";
         }
 
         const String jsDivider = ",\n\t\t";
