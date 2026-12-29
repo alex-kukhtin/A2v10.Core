@@ -21,7 +21,7 @@ internal sealed class AppUserAdmin(IServiceProvider _serviceProvider, UserManage
 	public async Task<Int64> CreateAsync(String userName, String password)
 	{
 		var user = new AppUser<Int64>() { UserName = userName, Email = userName };
-		Check(await _userManager.CreateAsync(user, password));
+		Check(await _userManager.CreateWithEmailAsync(user, password));
 		var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 		Check(await _userManager.ConfirmEmailAsync(user, token));
 		return user.Id;
@@ -30,7 +30,7 @@ internal sealed class AppUserAdmin(IServiceProvider _serviceProvider, UserManage
 	public async Task<Int64> InviteAsync(String userName)
 	{
 		var user = new AppUser<Int64>() { UserName = userName, Email = userName };
-		Check(await _userManager.CreateAsync(user));
+		Check(await _userManager.CreateWithEmailAsync(user));
 		await new EmailSender(_serviceProvider).SendInviteEMail(user);
 		return user.Id;
 	}

@@ -30,6 +30,9 @@ internal static class UsersTemplateBuilder
     // a backtick: the translation may carry an apostrophe ("Обов'язкове"), which ends a quoted string
     private const String Required = "`@[Error.Required]`";
 
+    // the login is an address: the sign-in page takes nothing else, and Identity refuses to create it
+    private const String InvalidEmail = "`@[InvalidEMailError]`";
+
     private static String Url(String action) => $"/{Constants.SchemaNames.Admin}/{UserAdminEndpointMetadata.ScreenName}/{action}";
 
     internal static String IndexTemplate => $$"""
@@ -135,7 +138,7 @@ internal static class UsersTemplateBuilder
     internal static String CreateTemplate => $$"""
         const template = {
             validators: {
-                'User.UserName': {{Required}},
+                'User.UserName': [{{Required}}, { valid: 'email', msg: {{InvalidEmail}} }],
                 'User.PersonName': {{Required}},
                 'User.Password': {{Required}},
                 'User.Confirm': confirmValid

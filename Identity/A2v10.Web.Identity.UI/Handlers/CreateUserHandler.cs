@@ -44,7 +44,7 @@ public class CreateUserHandler(IServiceProvider serviceProvider) : IClrInvokeTar
         user.Email ??= user.UserName;
 
         var password = src.GetNotNull<String>("Password");  
-        var result = await _userManager.CreateAsync(user, password);
+        var result = await _userManager.CreateWithEmailAsync(user, password);
         if (result.Succeeded)
         {
 

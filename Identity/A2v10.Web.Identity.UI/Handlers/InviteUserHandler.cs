@@ -39,7 +39,7 @@ public class InviteUserHandler(IServiceProvider serviceProvider) : IClrInvokeTar
         if (IsMultiTenant)
             user.Tenant = args.Get<Int32>("TenantId");
 
-        var identityResult = await _userManager.CreateAsync(user);
+        var identityResult = await _userManager.CreateWithEmailAsync(user);
         if (!identityResult.Succeeded)
             return Error(String.Join(",", identityResult.Errors.Select(e => e.Code)));
 

@@ -42,7 +42,7 @@ public class AccountController(
     IConfiguration _configuration, IAppTenantManager _appTenantManager, 
 	ILogger<AccountController> _logger, UrlEncoder _urlEncoder,
     IDataProtectionProvider protectionProvider,
-	ICurrentUser _currentUser,
+	ICurrentUser _currentUser, IAppUserProfile _userProfile,
 	IAppCodeProvider _appCodeProvider,
     IOptions<AppUserStoreOptions<Int64>> userStoreOptions,
 	IOptions<AppOptions> appOptions,
@@ -138,12 +138,7 @@ public class AccountController(
 		var isAuth = User?.Identity?.IsAuthenticated;
 		if (!isAuth.HasValue || !isAuth.Value)
 			throw new InvalidOperationException("Invalid Request");
-		var appUser = await _userManager.FindByIdAsync(User!.Identity.GetUserId<Int64>().ToString()) ??
-			throw new InvalidOperationException("User not found");
-		appUser.Theme = theme; // Dark/Light/Auto	
-        appUser.Flags = UpdateFlags.Theme;
-		await _userManager.UpdateAsync(appUser);
-        await _signInManager.RefreshSignInAsync(appUser);
+		await _userProfile.SetPersonalAsync(null, null, theme); // UserTheme
         return Ok();
     }
 

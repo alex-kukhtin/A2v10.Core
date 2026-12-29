@@ -35,8 +35,10 @@ public static class ServicesExtensions
 		si.RequireConfirmedAccount = true;
 		si.RequireConfirmedPhoneNumber = false;
 
-		var us = options.User;
-		us.RequireUniqueEmail = true;
+		/* RequireUniqueEmail stays off. It is checked on every UserManager update, so a user without an Email
+		 * (User.EnsureExternalLogin creates one) could change nothing. The login is what is unique, and nothing
+		 * is looked up by Email; the address is checked where an admin creates the user (CreateWithEmailAsync).
+		 */
 
 		options.Tokens.AuthenticatorIssuer = "NovaEra";
 	}

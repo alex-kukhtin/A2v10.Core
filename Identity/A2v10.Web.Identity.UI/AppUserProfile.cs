@@ -38,7 +38,7 @@ internal sealed class AppUserProfile(UserManager<AppUser<Int64>> _userManager, S
 		}
 		var result = await _userManager.UpdateAsync(user);
 		if (!result.Succeeded)
-			throw new InvalidOperationException(String.Join(", ", result.Errors.Select(e => e.Code)));
+			throw new InvalidOperationException(String.Join(", ", result.Errors.Select(e => e.Description)));
 		await _signInManager.RefreshSignInAsync(user);
 	}
 }
