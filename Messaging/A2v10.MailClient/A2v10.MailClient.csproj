@@ -1,8 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+﻿ <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-		<Version>10.1.8681</Version>
+		<TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+		<Version>10.2.8700</Version>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<Product>A2v10</Product>
@@ -10,7 +10,7 @@
 		<Authors>Oleksandr Kukhtin</Authors>
 		<Company>Oleksandr Kukhtin</Company>
 		<Description>A2v10 Platform core</Description>
-		<Copyright>Copyright © 2015-2026 Oleksandr Kukhtin. All rights reserved.</Copyright>
+		<Copyright>Copyright © 2015-2027 Oleksandr Kukhtin. All rights reserved.</Copyright>
 		<RepositoryType>git</RepositoryType>
 		<RepositoryUrl>https://github.com/alex-kukhtin/A2v10.Core</RepositoryUrl>
 		<PackageTags>A2v10 Platform</PackageTags>
@@ -29,11 +29,11 @@
 
 	<ItemGroup>
 		<PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-		<PackageReference Include="MailKit" Version="5.2.0" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
-		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+		<PackageReference Include="MailKit" Version="5.2.1" />
+		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
 		<!-- GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7: MimeKit 4.18.1 pulls Pkcs 10.0.0 on every target; drop once a MimeKit release brings the patched one 
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
 		-->
